@@ -2,6 +2,8 @@ package ours
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -63,5 +65,17 @@ func TestDatasetDuplicatesAreRejected(t *testing.T) {
 	_, problems, err := ValidateDataset(dup)
 	if err != nil || len(problems) != 1 || problems[0].Reason != "duplicate title and platform" {
 		t.Fatalf("problems = %v err = %v", problems, err)
+	}
+}
+
+// The sample overrides file documented in docs/curation.md must itself be valid.
+func TestOverridesExampleIsValid(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "data", "overrides.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, problems, err := parseLayer(data, "overrides")
+	if err != nil || len(problems) != 0 || len(entries) == 0 {
+		t.Fatalf("entries=%d problems=%v err=%v", len(entries), problems, err)
 	}
 }

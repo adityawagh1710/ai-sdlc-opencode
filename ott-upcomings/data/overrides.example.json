@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Panchayat",
+    "type": "series",
+    "season": 5,
+    "tmdb_id": 101352,
+    "tmdb_type": "tv",
+    "platform": "prime-video",
+    "release_date": "2026-12-03",
+    "languages": ["hi"],
+    "genres": ["comedy", "drama"],
+    "reference_url": "https://variety.com/2026/tv/news/panchayat-season-5-december-date-prime-video-1236950181/",
+    "note": "Example: copy this file to data/overrides.json and edit. Entries replace shipped ones with the same title and platform.",
+    "curated_at": "2026-12-09"
+  }
+]
