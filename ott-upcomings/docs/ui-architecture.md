@@ -40,7 +40,8 @@ Next runs Go route handlers in a separate process, so page renders reach the API
 - `instrumentation.ts` generates a 256-bit `CATALOG_INTERNAL_TOKEN` at server start, before the Go process inherits the environment. An operator-set value is kept.
 - `lib/catalog/api.ts` sends it as `X-Catalog-Internal` on its health and catalog reads.
 - The Go `guard` in `internal/api/catalog.go` skips the per-IP limiter only on a constant-time match (`httpx.IsInternal`). A missing or short token never matches, so a misconfiguration falls back to normal limits.
-- Browser calls to `/api/*`, including search suggestions, keep their per-IP limits.
+- Browser calls to `/api/*`, including search suggestions, keep their existing limits: per client when `TRUSTED_PROXIES` is set behind a reverse proxy, otherwise one shared bucket (see [API rate limiting](api.md#client-ip-and-rate-limiting)).
+- **Known gap:** page requests themselves have no per-visitor limit, so one client can force many uncached catalog reads (for example `/browse?q=<random>`). A per-visitor limit on page requests belongs at the reverse proxy and is planned with the deployment change.
 
 The token never leaves the server: it is not a `NEXT_PUBLIC_` variable, and the browser never calls the API with it.
 
