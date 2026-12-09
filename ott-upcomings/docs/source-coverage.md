@@ -75,3 +75,62 @@ This matches the date and metadata precedence already decided for `add-daily-rel
 ## Re-running the check
 
 The numbers change daily. To refresh them, run the queries in [Method](#method) with a TMDB read access token (`Authorization: Bearer $TMDB_READ_TOKEN`) or API key from `.env`, using a new 90-day window, and update the tables and the run date.
+
+## TMDB release-date notes (sync, 2026-12-09)
+
+The provider-only counts above understate TMDB. The sync reads each film's India release dates, and their `note` often names the platform ("Netflix", "Zee5", "SonyLIV", "Sun NXT", "Apple TV") before any watch-provider link exists. Series come from the platforms' TMDB networks. In the first real sync, TMDB placed 115 releases on platforms; 23 titles stayed unplaced.
+
+## Watchmode free plan (task 2.7, 2026-12-09)
+
+Checked with the user's free key (`X-API-Key` header, `regions=IN`):
+
+| Call                                                                                                             | Result                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET /v1/sources/?regions=IN`                                                                                    | 30 India sources, 27 of them `sub` or `free`                                                             |
+| `GET /v1/list-titles/?source_ids=203&regions=IN&release_date_start=20261202&release_date_end=20270309` (Netflix) | 10 titles in the window, each with a TMDB id (for example _O Saathi Re_). Results carry no release date. |
+| `GET /v1/title/movie-1440539/sources/?regions=IN` (_Itllu Arjuna_, streaming on JioHotstar from 11 Dec)          | `[]`: Watchmode lists a title's sources only once it is available                                        |
+| `GET /v1/title/movie-<id>/sources/` for TMDB ids Watchmode doesn't know                                          | `404`: treated as "unknown title", not as a failed request                                               |
+
+How India sources map to platforms:
+
+| Platform    | Watchmode sources                                 |
+| ----------- | ------------------------------------------------- |
+| Netflix     | Netflix (203)                                     |
+| Prime Video | Prime Video (26), Prime Video Free with Ads (365) |
+| JioHotstar  | JioHotstar (447)                                  |
+| SonyLIV     | Sony LIV (459)                                    |
+| ZEE5        | Zee5 (450)                                        |
+| Apple TV    | AppleTV+ (371)                                    |
+| Sun NXT     | Sun Nxt (433)                                     |
+| MX Player   | Amazon MX Player (461)                            |
+
+Channels resold through another service, such as "Discovery+ (Via Amazon Prime)" or "AMC+ Amazon Channel", are not mapped, so they are never counted as Prime Video premieres.
+
+**Decision:** discovery stays enabled. List-titles returns titles on each platform with release dates in the window, and the sync dates them from TMDB (no credit) or one details lookup. Platform resolution stays as well, but it mainly helps titles at or after release, because Watchmode has no sources for unreleased titles.
+
+## First real sync (task 5.3, 2026-12-09)
+
+`npm run sync` with the real TMDB and Watchmode keys on an empty database finished as `success` in 35 s.
+
+| Source      | Status | Titles |                 Releases |                   Requests |
+| ----------- | ------ | -----: | -----------------------: | -------------------------: |
+| `tmdb`      | ok     |    139 | 115 (23 titles unplaced) |                        223 |
+| `watchmode` | ok     |      8 |                       14 | 41 credits (budget 80/day) |
+| `ours`      | ok     |     43 |                       43 |                       none |
+
+Catalog releases by platform after the merge:
+
+| Platform    | Releases | Date taken from               |
+| ----------- | -------: | ----------------------------- |
+| Netflix     |       70 | tmdb 52, ours 12, watchmode 6 |
+| Prime Video |       39 | tmdb 26, ours 12, watchmode 1 |
+| JioHotstar  |       11 | ours 8, tmdb 3                |
+| Apple TV    |        9 | tmdb 9                        |
+| SonyLIV     |        7 | ours 5, tmdb 2                |
+| ZEE5        |        7 | ours 6, tmdb 1                |
+| hoichoi     |        1 | tmdb                          |
+| Sun NXT     |        1 | tmdb                          |
+
+All five named platforms have releases. 164 titles in all; 141 have a TMDB poster. A second run the same day stopped Watchmode cleanly at the daily budget (`budget_exhausted` at 80 credits) while TMDB and `ours` still applied.
+
+As expected from the coverage check above, the curated dataset supplies most of the JioHotstar, SonyLIV and ZEE5 releases.

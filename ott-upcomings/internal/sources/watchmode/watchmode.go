@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,6 +41,9 @@ const (
 	StatusBudgetExhausted = "budget_exhausted"
 )
 
+// channelName matches Watchmode sources that are channels inside another service.
+var channelName = regexp.MustCompile(`(?i)\(via |\bchannel\b`)
+
 var (
 	// ErrUnauthorized means the key was rejected; the source failed.
 	ErrUnauthorized   = errors.New("watchmode: API key rejected")
@@ -47,6 +51,9 @@ var (
 	errPlan           = errors.New("watchmode: endpoint not in plan")
 	errRateLimited    = errors.New("watchmode: rate limited")
 	errEndpointFailed = errors.New("watchmode: request failed")
+	// errUnknownTitle is a 404 from a per-title endpoint: Watchmode doesn't know
+	// the title (common for TMDB ids of new releases). It is an answer, not a failure.
+	errUnknownTitle = errors.New("watchmode: title not known")
 )
 
 // Getter is the subset of outbound.Client the adapter uses.
@@ -114,6 +121,17 @@ type run struct {
 	sources  map[int]string
 	titles   map[string]bool
 	releases map[string]bool
+	// issues counts why the batch became incomplete, reported as skips.
+	issues map[string]int
+}
+
+// note records one reason the batch is incomplete.
+func (r *run) note(kind, reason string) {
+	r.b.Complete = false
+	if r.issues == nil {
+		r.issues = map[string]int{}
+	}
+	r.issues[kind+": "+reason]++
 }
 
 // FetchWith runs discovery and platform resolution.
@@ -152,6 +170,14 @@ func (a *Adapter) FetchWith(ctx context.Context, w sources.Window, in Input) (so
 	if ctx.Err() != nil {
 		return b, ctx.Err()
 	}
+	reasons := make([]string, 0, len(r.issues))
+	for k := range r.issues {
+		reasons = append(reasons, k)
+	}
+	sort.Strings(reasons)
+	for _, k := range reasons {
+		b.Skipped = append(b.Skipped, sources.Skip{Entry: "watchmode " + k, Reason: strconv.Itoa(r.issues[k]) + "x"})
+	}
 	sort.Slice(b.Titles, func(i, j int) bool { return b.Titles[i].Key < b.Titles[j].Key })
 	sort.Slice(b.Releases, func(i, j int) bool {
 		if b.Releases[i].TitleKey != b.Releases[j].TitleKey {
@@ -189,13 +215,13 @@ func (r *run) call(ctx context.Context, kind, path string, params url.Values, ou
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		r.b.Complete = false
+		r.note(kind, "request failed")
 		return errEndpointFailed
 	}
 	switch {
 	case res.Status == http.StatusOK:
-		if json.Unmarshal(res.Body, out) != nil {
-			r.b.Complete = false
+		if err := json.Unmarshal(res.Body, out); err != nil {
+			r.note(kind, "unexpected response shape")
 			return errEndpointFailed
 		}
 		return nil
@@ -205,18 +231,22 @@ func (r *run) call(ctx context.Context, kind, path string, params url.Values, ou
 		return errPlan
 	case res.Status == http.StatusUnauthorized:
 		return ErrUnauthorized
+	case res.Status == http.StatusNotFound && (kind == "title-sources" || kind == "details"):
+		return errUnknownTitle
 	case res.Status == http.StatusTooManyRequests:
 		r.stopped = errRateLimited
+		r.note(kind, "rate limited (HTTP 429)")
 		return errRateLimited
 	default:
-		r.b.Complete = false
+		r.note(kind, "HTTP "+strconv.Itoa(res.Status))
 		return errEndpointFailed
 	}
 }
 
 // soft reports whether err only affects this call (the run continues).
 func soft(err error) bool {
-	return errors.Is(err, errPlan) || errors.Is(err, errBudget) || errors.Is(err, errRateLimited) || errors.Is(err, errEndpointFailed)
+	return errors.Is(err, errPlan) || errors.Is(err, errBudget) || errors.Is(err, errRateLimited) ||
+		errors.Is(err, errEndpointFailed) || errors.Is(err, errUnknownTitle)
 }
 
 type wmSource struct {
@@ -240,7 +270,9 @@ func (r *run) loadSources(ctx context.Context) error {
 	}
 	m := map[int]string{}
 	for _, s := range list {
-		if s.Type != "sub" && s.Type != "free" {
+		// Channels resold through another service (e.g. "Discovery+ (Via Amazon
+		// Prime)", "AMC+ Amazon Channel") are not premieres on that service.
+		if (s.Type != "sub" && s.Type != "free") || channelName.MatchString(s.Name) {
 			continue
 		}
 		if slug, ok := sources.PlatformForName(s.Name); ok && releases.ValidPlatform(slug) {
@@ -332,7 +364,7 @@ func (r *run) discover(ctx context.Context, w sources.Window, in Input) error {
 					continue
 				}
 				if lookups >= maxDetailLookups {
-					r.b.Complete = false
+					r.note("details", "lookup cap reached")
 					continue
 				}
 				lookups++
@@ -344,7 +376,7 @@ func (r *run) discover(ctx context.Context, w sources.Window, in Input) error {
 				break
 			}
 			if page == maxPagesPerPlatform {
-				r.b.Complete = false
+				r.note("list-titles", "page cap reached for "+slug)
 			}
 		}
 	}

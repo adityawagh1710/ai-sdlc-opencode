@@ -1,0 +1,152 @@
+[
+  {
+    "id": 203,
+    "name": "Netflix",
+    "type": "sub"
+  },
+  {
+    "id": 26,
+    "name": "Prime Video",
+    "type": "sub"
+  },
+  {
+    "id": 371,
+    "name": "AppleTV+",
+    "type": "sub"
+  },
+  {
+    "id": 365,
+    "name": "Prime Video Free with Ads",
+    "type": "free"
+  },
+  {
+    "id": 80,
+    "name": "Crunchyroll Premium",
+    "type": "sub"
+  },
+  {
+    "id": 349,
+    "name": "AppleTV",
+    "type": "purchase"
+  },
+  {
+    "id": 24,
+    "name": "Amazon",
+    "type": "purchase"
+  },
+  {
+    "id": 613,
+    "name": "AMC+ Amazon Channel",
+    "type": "sub"
+  },
+  {
+    "id": 612,
+    "name": "AppleTV+ Amazon Channel",
+    "type": "sub"
+  },
+  {
+    "id": 649,
+    "name": "BBC Player Amazon Channel",
+    "type": "sub"
+  },
+  {
+    "id": 661,
+    "name": "Sony Pictures Amazon Channel",
+    "type": "sub"
+  },
+  {
+    "id": 461,
+    "name": "Amazon MX Player",
+    "type": "free"
+  },
+  {
+    "id": 572,
+    "name": "Anime Times Amazon Channel",
+    "type": "sub"
+  },
+  {
+    "id": 491,
+    "name": "Crunchyroll Premium (Via Amazon Prime)",
+    "type": "sub"
+  },
+  {
+    "id": 421,
+    "name": "Curiosity Stream",
+    "type": "sub"
+  },
+  {
+    "id": 445,
+    "name": "Discovery+",
+    "type": "sub"
+  },
+  {
+    "id": 493,
+    "name": "Discovery+ (Via Amazon Prime)",
+    "type": "sub"
+  },
+  {
+    "id": 772,
+    "name": "Filmzie",
+    "type": "free"
+  },
+  {
+    "id": 401,
+    "name": "GuideDoc",
+    "type": "sub"
+  },
+  {
+    "id": 447,
+    "name": "JioHotstar",
+    "type": "sub"
+  },
+  {
+    "id": 460,
+    "name": "Hungama Play",
+    "type": "sub"
+  },
+  {
+    "id": 533,
+    "name": "Lionsgate+ (Via Amazon Prime)",
+    "type": "sub"
+  },
+  {
+    "id": 375,
+    "name": "MGM+ (Via Amazon Prime)",
+    "type": "sub"
+  },
+  {
+    "id": 181,
+    "name": "MUBI",
+    "type": "sub"
+  },
+  {
+    "id": 463,
+    "name": "Plex",
+    "type": "purchase"
+  },
+  {
+    "id": 459,
+    "name": "Sony LIV",
+    "type": "sub"
+  },
+  {
+    "id": 433,
+    "name": "Sun Nxt",
+    "type": "sub"
+  },
+  {
+    "id": 597,
+    "name": "VI movies and tv",
+    "type": "sub"
+  },
+  {
+    "id": 540,
+    "name": "WOW Presents Plus",
+    "type": "sub"
+  },
+  {
+    "id": 450,
+    "name": "Zee5",
+    "type": "sub"
+  }
+]
