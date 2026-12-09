@@ -1,0 +1,156 @@
+package mail
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"ott-tracker/internal/db"
+)
+
+type fakeSender struct {
+	mu   sync.Mutex
+	fail bool
+	sent []Message
+}
+
+func (f *fakeSender) Send(_ context.Context, m Message) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail {
+		return errors.New("smtp: connection refused")
+	}
+	f.sent = append(f.sent, m)
+	return nil
+}
+
+func openStore(t *testing.T) *db.Store {
+	t.Helper()
+	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "mail.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
+type row struct {
+	status   string
+	attempts int
+	next     string
+}
+
+func readRow(t *testing.T, s *db.Store) row {
+	t.Helper()
+	var r row
+	if err := s.Writer.QueryRow(`SELECT status, attempts, next_attempt_at FROM email_outbox`).Scan(&r.status, &r.attempts, &r.next); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+var t0 = time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+
+func enqueueOne(t *testing.T, s *db.Store) {
+	t.Helper()
+	m, _ := LoginCode("asha@example.com", "", "123456")
+	if err := Enqueue(context.Background(), s.Writer, m, KindLoginCode, 0, t0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDeliverSendsDueRows(t *testing.T) {
+	s, f := openStore(t), &fakeSender{}
+	enqueueOne(t, s)
+	res, err := Deliver(context.Background(), s.Writer, f, t0, 10)
+	if err != nil || res != (Result{Sent: 1}) || len(f.sent) != 1 || f.sent[0].To != "asha@example.com" {
+		t.Fatalf("res=%+v err=%v sent=%d", res, err, len(f.sent))
+	}
+	if r := readRow(t, s); r.status != "sent" || r.attempts != 1 {
+		t.Errorf("row %+v", r)
+	}
+	// A sent row is never sent again.
+	if res, _ := Deliver(context.Background(), s.Writer, f, t0.Add(time.Hour), 10); res != (Result{}) {
+		t.Errorf("second run %+v", res)
+	}
+}
+
+func TestDeliverBacksOffThenFails(t *testing.T) {
+	s, f := openStore(t), &fakeSender{fail: true}
+	enqueueOne(t, s)
+	now := t0
+	for i, wait := range []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute} {
+		if res, err := Deliver(context.Background(), s.Writer, f, now, 10); err != nil || res.Retried != 1 {
+			t.Fatalf("attempt %d: %+v %v", i+1, res, err)
+		}
+		want := now.Add(wait).Format(timeLayout)
+		if r := readRow(t, s); r.status != "pending" || r.attempts != i+1 || r.next != want {
+			t.Fatalf("attempt %d row %+v, want next %s", i+1, r, want)
+		}
+		// Not due a second before the backoff ends.
+		if res, _ := Deliver(context.Background(), s.Writer, f, now.Add(wait-time.Second), 10); res != (Result{}) {
+			t.Fatalf("attempt %d retried early: %+v", i+1, res)
+		}
+		now = now.Add(wait)
+	}
+	if res, _ := Deliver(context.Background(), s.Writer, f, now, 10); res.Failed != 1 {
+		t.Fatalf("fifth attempt %+v", res)
+	}
+	if r := readRow(t, s); r.status != "failed" || r.attempts != MaxAttempts {
+		t.Errorf("row %+v", r)
+	}
+	if total := now.Sub(t0); total > time.Hour {
+		t.Errorf("retries span %v, more than an hour", total)
+	}
+}
+
+func TestDeliverReclaimsAnAbandonedSend(t *testing.T) {
+	s, f := openStore(t), &fakeSender{}
+	enqueueOne(t, s)
+	// A worker claimed the row and crashed before recording the result.
+	if _, err := claim(context.Background(), s.Writer, t0, 10); err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := Deliver(context.Background(), s.Writer, f, t0.Add(time.Minute), 10); res != (Result{}) {
+		t.Fatalf("claimed row resent inside its lease: %+v", res)
+	}
+	if res, _ := Deliver(context.Background(), s.Writer, f, t0.Add(sendLease), 10); res.Sent != 1 {
+		t.Fatalf("row not reclaimed after the lease: %+v", res)
+	}
+}
+
+func TestConcurrentDeliverSendsEachRowOnce(t *testing.T) {
+	s, f := openStore(t), &fakeSender{}
+	for range 20 {
+		enqueueOne(t, s)
+	}
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			if _, err := Deliver(context.Background(), s.Writer, f, t0, 20); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if len(f.sent) != 20 {
+		t.Fatalf("sent %d messages for 20 rows", len(f.sent))
+	}
+}
+
+func TestEnqueueLinksTheUser(t *testing.T) {
+	s := openStore(t)
+	if _, err := s.Writer.Exec(`INSERT INTO users (email, status, consent_at, notice_version, created_at) VALUES ('a@example.com', 'active', 't', 'v', 't')`); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := LoginCode("a@example.com", "", "123456")
+	if err := Enqueue(context.Background(), s.Writer, m, KindLoginCode, 1, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := Enqueue(context.Background(), s.Writer, m, KindLoginCode, 99, t0); err == nil {
+		t.Error("row linked to a missing user accepted")
+	}
+}

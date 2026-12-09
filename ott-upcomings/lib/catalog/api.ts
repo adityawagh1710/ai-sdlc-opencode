@@ -6,7 +6,7 @@ export class CatalogNotFound extends Error {}
 
 // Marks reads as the server's own (see instrumentation.ts), so they skip the
 // per-visitor rate limits that every render would otherwise share over loopback.
-function internalHeaders(): Record<string, string> {
+export function internalHeaders(): Record<string, string> {
   const token = process.env.CATALOG_INTERNAL_TOKEN
   return token ? { 'X-Catalog-Internal': token } : {}
 }

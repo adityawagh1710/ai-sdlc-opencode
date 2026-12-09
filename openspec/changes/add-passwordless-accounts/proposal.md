@@ -61,7 +61,7 @@ The watchlist, reminders and calendar highlights need to know who the user is. P
   - `internal/auth` (codes, limits, sessions, CSRF), `internal/mail` (outbox, SMTP/HTTP senders, templates), `internal/account`, `internal/maintenance`;
   - Go routes under `app/api/auth/*`, `app/api/sessions/*`, `app/api/me/*`, `app/api/admin/maintenance`;
   - pages `app/(auth)/signin`, `app/(auth)/signup`, `app/account`, `app/privacy`;
-  - migration 003.
+  - migration 004 (`004_accounts.sql`).
 - New env vars: `APP_URL`, `AUTH_SECRET` (and optional `AUTH_SECRET_PREVIOUS` for rotation), `JOBS_TOKEN`, `EMAIL_FROM`, `SMTP_URL` (default `smtp://localhost:1025`, Mailpit), optional `EMAIL_API_KEY`, and `PRIVACY_CONTACT_EMAIL`.
 - Local tooling: Mailpit (one binary or `docker run axllent/mailpit`), documented in `docs/auth.md`. Playwright reads codes through Mailpit's API in e2e tests.
 - Needs from the user: nothing for local use. A real email provider with SPF, DKIM and DMARC is needed only before going public.

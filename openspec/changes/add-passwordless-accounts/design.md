@@ -28,7 +28,7 @@ The app runs locally on `http://localhost:3000`, where Chrome and Firefox treat 
    - `internal/maintenance`: retention clean-up.
    - Routes are thin: `app/api/auth/{signup,request-code,verify-code,logout,logout-all}/route.go`, `app/api/sessions/route.go`, `app/api/sessions/[id]/route.go`, `app/api/me/route.go`, `app/api/me/export/route.go`, `app/api/admin/maintenance/route.go`.
 
-2. **Schema (migration 003).**
+2. **Schema (migration 004, `004_accounts.sql`; 003 is the curated reference migration).**
    - `users(id, email UNIQUE, display_name, status CHECK(pending|active), consent_at, notice_version, created_at)`;
    - `login_codes(email PRIMARY KEY, code_hmac, key_id, expires_at, attempts, used_at, created_at)`. One row per email means a new code replaces the old one by upsert;
    - `auth_events(email_hash, kind CHECK(code_sent|verify_failed), at)`, indexed on `(email_hash, kind, at)` and used for the hourly, daily and failure caps across processes;
@@ -121,7 +121,7 @@ The app runs locally on `http://localhost:3000`, where Chrome and Firefox treat 
 
 ## Migration Plan
 
-Migration 003 is additive. Rollback means removing the auth routes; the catalog is unaffected. Rotating `AUTH_SECRET` works by moving the old value to `AUTH_SECRET_PREVIOUS` for 10 minutes.
+Migration 004 is additive. Rollback means removing the auth routes; the catalog is unaffected. Rotating `AUTH_SECRET` works by moving the old value to `AUTH_SECRET_PREVIOUS` for 10 minutes.
 
 ## Open Questions
 

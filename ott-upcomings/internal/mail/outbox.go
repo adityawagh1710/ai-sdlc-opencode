@@ -1,0 +1,117 @@
+package mail
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+)
+
+// Retry policy (design 9): 5 attempts, waiting 1, 5, 15 and 30 minutes between them.
+const MaxAttempts = 5
+
+var backoff = [MaxAttempts - 1]time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
+
+const (
+	// sendLease keeps a claimed row from being picked up twice; a crash mid-send frees it after the lease.
+	sendLease   = 2 * time.Minute
+	sendTimeout = 30 * time.Second
+	timeLayout  = "2006-01-02T15:04:05Z"
+)
+
+// Sender delivers one message.
+type Sender interface {
+	Send(ctx context.Context, m Message) error
+}
+
+// Execer is satisfied by *sql.DB and *sql.Tx, so callers can enqueue inside their own transaction.
+type Execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// Enqueue adds m to the outbox, due now. userID links the row for account deletion (0 = none).
+func Enqueue(ctx context.Context, ex Execer, m Message, kind string, userID int64, now time.Time) error {
+	var uid any
+	if userID > 0 {
+		uid = userID
+	}
+	ts := now.UTC().Format(timeLayout)
+	_, err := ex.ExecContext(ctx, `INSERT INTO email_outbox
+		(to_email, kind, subject, body_text, body_html, next_attempt_at, created_at, user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.To, kind, m.Subject, m.Text, m.HTML, ts, ts, uid)
+	if err != nil {
+		return fmt.Errorf("mail: enqueue: %w", err)
+	}
+	return nil
+}
+
+// Result counts what one Deliver call did.
+type Result struct {
+	Sent, Retried, Failed int
+}
+
+type claimed struct {
+	id       int64
+	m        Message
+	attempts int
+}
+
+// Deliver sends up to limit due rows. Failed sends are retried with backoff,
+// and marked failed after MaxAttempts. Send errors are counted, not returned,
+// since they may name the recipient.
+func Deliver(ctx context.Context, w *sql.DB, s Sender, now time.Time, limit int) (Result, error) {
+	rows, err := claim(ctx, w, now, limit)
+	if err != nil {
+		return Result{}, err
+	}
+	var res Result
+	for _, c := range rows {
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		sendErr := s.Send(sendCtx, c.m)
+		cancel()
+		attempts := c.attempts + 1
+		switch {
+		case sendErr == nil:
+			_, err = w.ExecContext(ctx, `UPDATE email_outbox SET status = 'sent', attempts = ? WHERE id = ?`, attempts, c.id)
+			res.Sent++
+		case attempts >= MaxAttempts:
+			_, err = w.ExecContext(ctx, `UPDATE email_outbox SET status = 'failed', attempts = ? WHERE id = ?`, attempts, c.id)
+			res.Failed++
+		default:
+			next := now.Add(backoff[attempts-1]).UTC().Format(timeLayout)
+			_, err = w.ExecContext(ctx, `UPDATE email_outbox SET status = 'pending', attempts = ?, next_attempt_at = ? WHERE id = ?`,
+				attempts, next, c.id)
+			res.Retried++
+		}
+		if err != nil {
+			return res, fmt.Errorf("mail: record send result: %w", err)
+		}
+	}
+	return res, nil
+}
+
+// claim marks due rows as sending, in one statement so two workers never take the same row.
+func claim(ctx context.Context, w *sql.DB, now time.Time, limit int) ([]claimed, error) {
+	ts := now.UTC().Format(timeLayout)
+	rows, err := w.QueryContext(ctx, `UPDATE email_outbox SET status = 'sending', next_attempt_at = ?
+		WHERE id IN (SELECT id FROM email_outbox
+			WHERE status IN ('pending', 'sending') AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT ?)
+		RETURNING id, to_email, subject, body_text, body_html, attempts`,
+		now.Add(sendLease).UTC().Format(timeLayout), ts, limit)
+	if err != nil {
+		return nil, fmt.Errorf("mail: claim: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []claimed
+	for rows.Next() {
+		var c claimed
+		if err := rows.Scan(&c.id, &c.m.To, &c.m.Subject, &c.m.Text, &c.m.HTML, &c.attempts); err != nil {
+			return nil, fmt.Errorf("mail: claim: %w", err)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("mail: claim: %w", err)
+	}
+	return out, nil
+}
