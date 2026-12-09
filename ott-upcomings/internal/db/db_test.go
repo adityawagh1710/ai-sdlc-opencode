@@ -76,7 +76,7 @@ func TestMigrateTwiceAndSchema(t *testing.T) {
 		t.Fatal("second migrate:", err)
 	}
 	var v int
-	if err := s.Writer.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil || v != 1 {
+	if err := s.Writer.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil || v != 2 {
 		t.Fatalf("user_version = %d %v", v, err)
 	}
 	if _, err := s.Writer.ExecContext(ctx, `INSERT INTO titles (title_key, name, name_norm, type, metadata_source)
