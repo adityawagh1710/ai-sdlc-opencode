@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { Suspense, type ReactNode } from 'react'
 import { Attribution } from '@/components/catalog/Attribution'
+import { AccountLink } from '@/components/layout/AccountLink'
 import { LastUpdated } from '@/components/layout/LastUpdated'
 import { SearchBox } from '@/components/layout/SearchBox'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
@@ -63,6 +64,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <div className="w-44 text-right">
                 <Suspense fallback={null}>
                   <LastUpdated />
+                </Suspense>
+              </div>
+              <div className="w-28 text-right">
+                <Suspense fallback={null}>
+                  <AccountLink />
                 </Suspense>
               </div>
               <ThemeToggle />

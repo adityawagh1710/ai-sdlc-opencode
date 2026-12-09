@@ -7,7 +7,8 @@
 // Every key is set explicitly, because next start would otherwise read a
 // developer's real keys from .env.
 import { spawn } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -15,6 +16,8 @@ import fakes from '../e2e/fakes/config.json' with { type: 'json' }
 
 const port = process.env.E2E_PORT ?? '3300'
 const children = []
+// One random auth secret per run; sign-in codes go to the e2e Mailpit (scripts/mailpit.mjs).
+const authSecret = randomBytes(32).toString('hex')
 
 function start(cmd, args, env) {
   const child = spawn(cmd, args, { stdio: 'inherit', env: { ...process.env, ...env } })
@@ -43,6 +46,13 @@ function app(appPort, env, overrides) {
     WATCHMODE_API_KEY: '',
     TMDB_BASE_URL: '',
     WATCHMODE_BASE_URL: '',
+    APP_URL: `http://127.0.0.1:${appPort}`,
+    AUTH_SECRET: authSecret,
+    AUTH_SECRET_PREVIOUS: '',
+    JOBS_TOKEN: '',
+    EMAIL_FROM: 'OTT Tracker <no-reply@localhost>',
+    SMTP_URL: 'smtp://127.0.0.1:1025',
+    EMAIL_API_KEY: '',
     ...env,
   })
 }
@@ -122,7 +132,8 @@ app(fakes.noKeysPort, { SYNC_TOKEN: fakes.syncToken })
 // every catalog read fails and health answers 503 (the process stays up).
 app(fakes.brokenPort, { DATABASE_PATH: join(tmpdir(), 'ott-e2e-missing-dir', 'nested', 'releases.db') })
 // Empty-catalog app (no seed, never synced) for empty states and the no-hero home.
-app(fakes.emptyPort, {})
+// It also runs without AUTH_SECRET, so the auth routes' 503 can be tested.
+app(fakes.emptyPort, { AUTH_SECRET: '' })
 await Promise.all([
   ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort].map((p) =>
     waitFor(`http://127.0.0.1:${p}/api/health`),
@@ -130,7 +141,11 @@ await Promise.all([
   waitFor(`http://127.0.0.1:${fakes.brokenPort}/api/health`, (status) => status === 503),
 ])
 // The main app starts last: Playwright waits for its health check.
-app(port, { SEED_DEV_DATA: '1' })
+// The main app's database lives at a known path so UI tests can expire a code.
+const mainDir = join(tmpdir(), `ott-e2e-main-${port}`)
+rmSync(mainDir, { recursive: true, force: true })
+mkdirSync(mainDir)
+app(port, { SEED_DEV_DATA: '1', JOBS_TOKEN: fakes.jobsToken, DATABASE_PATH: join(mainDir, 'releases.db') })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {

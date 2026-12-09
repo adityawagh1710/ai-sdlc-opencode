@@ -12,11 +12,22 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'npm run -s build && node scripts/e2e-server.mjs',
-    url: `http://127.0.0.1:${port}/api/health`,
-    timeout: 300_000,
-    reuseExistingServer: !process.env.CI,
-    env: { E2E_PORT: port },
-  },
+  webServer: [
+    {
+      // Local mail catcher for sign-in codes (docs/auth.md).
+      command: 'node scripts/mailpit.mjs',
+      url: 'http://127.0.0.1:8025/api/v1/info',
+      timeout: 120_000,
+      // SIGTERM lets scripts/mailpit.mjs remove its Docker container; the default SIGKILL would leak it.
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'npm run -s build && node scripts/e2e-server.mjs',
+      url: `http://127.0.0.1:${port}/api/health`,
+      timeout: 300_000,
+      reuseExistingServer: !process.env.CI,
+      env: { E2E_PORT: port },
+    },
+  ],
 })

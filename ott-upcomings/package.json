@@ -28,7 +28,8 @@
     "sync": "node scripts/sync.mjs",
     "sync:if-stale": "node scripts/sync.mjs --if-stale",
     "perf:bundle": "node scripts/check-bundle.mjs",
-    "perf:lighthouse": "lhci autorun"
+    "perf:lighthouse": "lhci autorun",
+    "mailpit": "node scripts/mailpit.mjs"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",
