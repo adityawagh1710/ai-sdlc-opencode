@@ -1,0 +1,106 @@
+schema: spec-driven
+githubCopilot:
+  cloudAgent: false
+
+context: |
+  Product: OTT Upcoming Releases Tracker for India (Netflix, Prime Video, JioHotstar, SonyLIV, Zee5 and others).
+  Repository layout: the application (Next.js app and Go module together) lives in ott-upcomings/. All application paths in
+  OpenSpec artifacts are relative to ott-upcomings/ (e.g. app/api/releases/route.go means ott-upcomings/app/api/releases/route.go).
+  Repo-root paths are written with a leading "/" (e.g. /.github/workflows/ci.yml). Run all app commands from ott-upcomings/.
+  Source of truth: "OTT Upcoming Releases Tracker: Goals, Technical Specification and Security" v0.1 (2026-12-09).
+  Stack is fixed: Next.js 16.5.1 pinned exactly (App Router, Turbopack, React 19, TypeScript, Tailwind, shadcn/ui on Radix,
+  lucide-react, Motion) with experimental Go route handlers (route.go, experimental.goRoutes) and SQLite via modernc.org/sqlite.
+  Go route constraints: CGO disabled; all Go routes compile into one shared process in production; package init runs at startup;
+  runtime file reads are not traced into the build (use go:embed or copy explicitly); deps must be pre-downloaded (go mod download).
+  Keep business logic in internal/ packages so handlers stay thin and portable; route packages cannot be go-tested directly.
+  Toolchain: Go 1.27 targeted, Go 1.26 fallback (Next requires >= 1.24); Node 22.
+  Deployment target (decided 2026-12-09): local-first, personal, non-commercial use on the developer's machine.
+  - Runs with `npm run dev` and, later, as one local Docker container (Docker Compose adds only a scheduler) on localhost.
+    No public hosting, reverse proxy or TLS for now; keep designs proxy-ready (APP_URL, trusted-proxy setting) so it can go public later.
+  - Single SQLite writer, database on a mounted volume or ./data, never serverless.
+  - Free API tiers are acceptable under their non-commercial terms, with attribution shown in the UI.
+  - Email goes to a local SMTP catcher (Mailpit) by default; a real provider is optional and configured only via .env.
+  Performance is a first-class goal: prefer cached, prerendered and streamed pages, indexed SQLite queries, HTTP caching
+  with ETags, and small client bundles. Every performance target is measured in CI, not asserted.
+  Times stored in UTC, shown and bucketed in IST (Asia/Kolkata).
+  Data model: a title (film, or one season of a series) is the user-facing unit; each platform availability is a release row
+  under it. Watchlist and reminders attach to titles. Release dates carry a precision (day, month, tba).
+  Data sources (decided 2026-12-09): three sources feed the catalog, each kept as its own source record with provenance shown
+  in the API and UI: tmdb (discovery + metadata), watchmode (free plan: list-titles discovery + platform resolution within a
+  daily credit budget; never the paid /releases endpoint unless enabled), and ours (a curated dataset of real announced
+  releases with reference links, shipped in the app, plus local overrides). Date precedence: ours > tmdb > watchmode;
+  metadata precedence: tmdb > watchmode > ours. The fictional dev/test seed (source "seed") is never mixed into real data.
+  Out of scope for now: social login, 2FA, push notifications, mobile apps, public hosting.
+  Change order: add-releases-catalog-api -> add-daily-release-sync -> add-tracker-web-ui -> add-passwordless-accounts
+  -> add-watchlist-and-reminders -> add-release-calendar -> add-docker-deployment.
+  External accounts needed from the user: the free TMDB API read access token and the free Watchmode API key (the user has
+  both), kept only in the git-ignored .env and never pasted in chat or committed. The app still works with neither, using
+  the shipped curated dataset. No email provider account is needed locally.
+  Quality bar (mandatory, enforced in CI on every push and pull request; CI is GitHub Actions, set up by add-releases-catalog-api):
+  - Coverage >= 80% lines, branches, functions and statements for TypeScript (Vitest + v8) and >= 80% statements for
+    Go internal/... (go test -race -coverprofile). The build fails below the threshold; thresholds never go down.
+  - Unit tests for all logic; property-based tests (Go: pgregory.net/rapid, TS: fast-check) for parsers, validators,
+    allow-lists, time/IST math, upsert/idempotency, rate limiters, code/session crypto and URL sanitising.
+  - End-to-end tests with Playwright against a production build (next build + next start) with seed data, covering every
+    user-facing flow and API contract, plus axe accessibility checks. External APIs and email are replaced by local fakes in tests.
+  - Lint and format: ESLint (next, typescript-eslint strict, jsx-a11y), Prettier --check, tsc --noEmit, gofmt, go vet,
+    golangci-lint (staticcheck, errcheck, gosec, revive).
+  - Security and vulnerability checks: npm audit --audit-level=high, govulncheck, gosec, CodeQL (JS/TS and Go), gitleaks
+    secret scanning, dependency review on pull requests, Dependabot; Trivy image scan once the Dockerfile exists.
+  - Quality checks: Lighthouse CI budgets (LCP < 2.5 s, CLS < 0.1, home first-load JS <= ~200 KB gzipped) once the UI exists.
+
+rules:
+  proposal:
+    - State which earlier changes this change depends on.
+    - List any external account, API key or manual step the change needs from the user.
+  specs:
+    - Every endpoint requirement covers validation failures with the {"error":{"code","message"}} envelope.
+    - Security and privacy rules from the source spec are normative requirements with scenarios, not notes.
+  design:
+    - Record any deviation from or gap in the source spec as an explicit decision with rationale.
+    - Name the internal/ package that owns each piece of logic.
+  tasks:
+    - Verification uses go test ./internal/..., npm run lint/typecheck/test, or a Playwright test against a production build.
+    - Every task group that adds logic lands its unit tests and property-based tests in the same group.
+    - Every change with user-facing behavior or a new endpoint adds Playwright e2e tests for it.
+    - The change's final group confirms the full CI pipeline is green, with coverage >= 80% (Go and TS).
+    - Never commit secrets, .env files or data/releases.db.
+
+operations:
+  apply:
+    guidance:
+      - Implement changes in the order listed in context; do not start one before its dependencies are applied.
+      - Run npm audit and govulncheck before marking a change's security tasks done.
+      - Do not mark a change complete while any CI job fails or coverage is below 80%.
+      - Never lower a coverage threshold or disable a lint or security rule to get a green build.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

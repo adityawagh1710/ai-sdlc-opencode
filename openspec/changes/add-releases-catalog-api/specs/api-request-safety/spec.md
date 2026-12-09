@@ -1,0 +1,57 @@
+# Spec Delta
+
+## Purpose
+
+Defines the shared input-validation, error, limit and rate-limit behavior that every Go API endpoint in the tracker follows, so each endpoint is safe by default.
+
+## ADDED Requirements
+
+### Requirement: Uniform error envelope
+Every API error SHALL be JSON of the form `{"error":{"code":"<code>","message":"<message>"}}` with an appropriate status. Messages MUST be generic and MUST NOT include stack traces, SQL, file paths or internal identifiers.
+
+#### Scenario: Validation failure
+- **WHEN** a request has an invalid query parameter
+- **THEN** the response is `400` with `Content-Type: application/json` and `{"error":{"code":"invalid_param","message":...}}` naming the parameter but not echoing raw input
+
+#### Scenario: Unexpected server failure
+- **WHEN** a handler hits an unexpected error
+- **THEN** the response is `500` with code `internal` and a generic message, and the detail is written only to the server log
+
+### Requirement: Unknown parameters are rejected
+List endpoints SHALL reject unknown query parameters and repeated values for single-value parameters with `400` `invalid_param`.
+
+#### Scenario: Unknown parameter
+- **WHEN** a client calls `GET /api/releases?orderBy=title`
+- **THEN** the response is `400` with code `invalid_param`
+
+### Requirement: Request size and time limits
+API endpoints SHALL reject request bodies over 16 KB with `413`, reject URLs with a query string over 2 KB with `414`, and stop database work for a request after 5 seconds, returning `503`.
+
+#### Scenario: Oversized body
+- **WHEN** a client sends a 1 MB body to any API endpoint
+- **THEN** the response is `413` with code `payload_too_large` and the body is not processed
+
+### Requirement: Per-IP rate limiting
+API endpoints SHALL apply a per-client-IP token bucket. Public list and detail reads SHALL allow at least 60 requests per minute per IP. Suggestions SHALL allow at least 120 per minute, since typing sends a request per pause. Exceeding a limit SHALL return `429` with code `rate_limited` and a `Retry-After` header. Forwarded-for headers SHALL be trusted only from configured proxies.
+
+#### Scenario: Burst over the limit
+- **WHEN** one IP sends 200 list requests within a minute
+- **THEN** requests beyond the allowance receive `429` with a `Retry-After` header, and other IPs are unaffected
+
+### Requirement: Database access is parameterized
+All values derived from requests SHALL reach the database only as bound parameters. Column names, sort orders and other SQL fragments MUST come from fixed allow-lists in code.
+
+#### Scenario: Injection attempt
+- **WHEN** a client sends `q=x'); DROP TABLE releases;--`
+- **THEN** the request is handled as an ordinary search and the `releases` table is unchanged
+
+### Requirement: Caching is opt-in per endpoint
+API responses SHALL include `Cache-Control: no-store`, unless an endpoint's spec explicitly defines public caching. The public catalog reads (list, suggest, detail) are the only endpoints that do. Responses for authenticated or administrative requests MUST NOT be publicly cacheable. Every API response SHALL include `X-Content-Type-Options: nosniff`.
+
+#### Scenario: Default response headers
+- **WHEN** a client calls `GET /api/health`
+- **THEN** the response includes `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`
+
+#### Scenario: Error responses are never cached
+- **WHEN** a catalog read returns `400`, `404`, `429` or `500`
+- **THEN** the response has `Cache-Control: no-store` and no `ETag`
