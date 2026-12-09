@@ -24,7 +24,7 @@
 
 ## 4. Endpoint and scheduler entry points
 
-- [ ] 4.1 Add `app/api/admin/sync/route.go` (`MaxDuration = 300`) with bearer auth (constant-time, disabled under 32 chars), DB-backed 5-per-hour limit, 409 on lock, `if_stale` body, `no-store`; verify `go vet` and golangci-lint pass
+- [x] 4.1 Add `app/api/admin/sync/route.go` (`MaxDuration = 300`) with bearer auth (constant-time, disabled under 32 chars), DB-backed 5-per-hour limit, 409 on lock, `if_stale` body, `no-store`; verify `go vet` and golangci-lint pass
 - [ ] 4.2 Add `scripts/sync.mjs` with `npm run sync` and `npm run sync:if-stale`, and `docs/sync.md` with `.env` keys, the hourly crontab line, overrides schema and TMDB/JustWatch attribution obligations; verify the script against `next dev` returns a run summary using the fake source
 - [ ] 4.3 Add `.env.example` entries `SYNC_TOKEN`, `TMDB_READ_TOKEN`, `WATCHMODE_API_KEY`, `WATCHMODE_DAILY_CREDITS`, `WATCHMODE_PAID`, `OVERRIDES_PATH` and a sample `data/overrides.example.json`; verify gitleaks passes and `data/overrides.json` is git-ignored
 
