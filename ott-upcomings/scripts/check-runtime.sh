@@ -16,11 +16,12 @@ check() {
 in_app() { "${compose[@]}" exec -T app sh -c "$1" >/dev/null 2>&1; }
 fails_in_app() { ! in_app "$1"; }
 on_loopback() { [[ "$1" == 127.0.0.1:* ]]; }
-# `compose port` prints ":0" (and exits 0) for a port with no host binding.
+# `compose port` prints a host port of 0 for a port the image exposes but
+# Compose doesn't publish (":0", "0.0.0.0:0" or "[::]:0" by version).
 unpublished() {
   local b
   b="$("${compose[@]}" port "$1" "$2" 2>/dev/null || true)"
-  [[ -z "$b" || "$b" == ":0" ]]
+  [[ -z "$b" || "$b" =~ :0$ ]]
 }
 
 check "server process (pid 1) runs as uid 10001" in_app 'grep -Eq "^Uid:[[:space:]]+10001[[:space:]]" /proc/1/status'
