@@ -149,6 +149,12 @@ The app runs locally, often on a laptop that sleeps, under `next dev` (one proce
       - window filtering is correct for any date;
       - `redact()` never leaves a generated token in its output;
       - the lock never grants two holders when claims are interleaved.
+    - **E2e harness, as built (apply):**
+      - `scripts/e2e-server.mjs` starts four processes from one build: the fakes (`e2e/fakes`, run with `node --experimental-strip-types`), sync app A on the fakes with `NODE_ENV=test`, sync app B with no keys, and the main app, which has no `SYNC_TOKEN` and covers the 503 case.
+      - Every key is set explicitly (empty where unused), because `next start` would otherwise read a developer's real keys from `.env`.
+      - App A gets an overrides file with a fictional curated title dated relative to today, so `ours` provenance is tested even after the shipped dataset's dates pass.
+      - Go route workers inherit Next's environment, so `NODE_ENV=test` reaches them (checked 2026-12-09).
+      - The overrides use `outbound.TestOverride`, a client that can reach only loopback addresses.
     - **Playwright e2e:** the production build is started with `TMDB_BASE_URL` pointing at a local fake server. That is allowed only when `NODE_ENV=test` and the host is loopback; otherwise the value is ignored. The tests cover the endpoint (401, 409, 429, skipped, success) and confirm `/api/releases` shows the synced titles and the new `last_updated`.
 
 ## Risks / Trade-offs
