@@ -3,10 +3,14 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"ott-tracker/internal/httpx"
+	"ott-tracker/internal/ist"
+	"ott-tracker/internal/maintenance"
 )
 
 func maint(token string) *httptest.ResponseRecorder {
@@ -48,5 +52,16 @@ func TestAdminMaintenanceTokens(t *testing.T) {
 	w := maint(jobs)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"pending_accounts":1`) {
 		t.Fatalf("jobs token: %d %s", w.Code, w.Body)
+	}
+	// The first run of the IST day writes the snapshot next to the database; later runs don't.
+	file := "releases-" + ist.Today(now()).String() + ".db"
+	if !strings.Contains(w.Body.String(), `"backup":{"file":"`+file+`"`) {
+		t.Fatalf("no backup reported: %s", w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(maintenance.BackupDir(s.Path), file)); err != nil {
+		t.Fatal(err)
+	}
+	if w := maint(jobs); w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"file"`) {
+		t.Fatalf("second run: %d %s", w.Code, w.Body)
 	}
 }

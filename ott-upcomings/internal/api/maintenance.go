@@ -49,5 +49,16 @@ func AdminMaintenance(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, res)
+	// The daily snapshot rides on the hourly job; it runs once per IST day.
+	b, err := maintenance.Backup(r.Context(), store.Writer, maintenance.BackupDir(store.Path), now())
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, maintenanceResponse{Result: res, Backup: b})
+}
+
+type maintenanceResponse struct {
+	maintenance.Result
+	Backup maintenance.BackupResult `json:"backup"`
 }
