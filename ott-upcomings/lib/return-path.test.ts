@@ -19,6 +19,11 @@ describe('safeReturnPath', () => {
     'https://evil.example',
     'javascript:alert(1)',
     '/\tfoo',
+    '/.//evil.example',
+    '/..//evil.example',
+    '/%2F%2Fevil.example',
+    '/\t/evil.example',
+    '/%5Cevil.example',
     `/${'a'.repeat(600)}`,
   ])('falls back to /account for %j', (raw) => {
     expect(safeReturnPath(raw)).toBe('/account')

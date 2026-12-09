@@ -13,6 +13,9 @@ export function safeReturnPath(raw: string | string[] | null | undefined): strin
   try {
     const url = new URL(value, 'http://return.invalid')
     if (url.origin !== 'http://return.invalid') return FALLBACK
+    // Dot segments can normalise to `//host`, which browsers read as another host.
+    const decoded = decodeURIComponent(url.pathname)
+    if (url.pathname.startsWith('//') || decoded.startsWith('//') || decoded.includes('\\')) return FALLBACK
     return `${url.pathname}${url.search}${url.hash}`
   } catch {
     return FALLBACK
