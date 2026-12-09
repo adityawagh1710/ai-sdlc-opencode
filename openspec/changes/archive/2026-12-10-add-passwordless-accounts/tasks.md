@@ -35,4 +35,4 @@
 
 ## 6. CI gate
 
-- [ ] 6.1 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e (with Mailpit) and security pass, TypeScript and Go coverage are both at least 80%, and Lighthouse budgets still hold for catalog pages; verify on the pull request checks page
+- [x] 6.1 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e (with Mailpit) and security pass, TypeScript and Go coverage are both at least 80%, and Lighthouse budgets still hold for catalog pages; verify on the pull request checks page
