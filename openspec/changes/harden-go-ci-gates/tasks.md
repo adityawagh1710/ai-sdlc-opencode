@@ -29,8 +29,8 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Open a pull request and confirm the full CI pipeline is green: all 10 required checks pass (lint, unit, perf, e2e, audit, govulncheck, both CodeQL jobs, gitleaks, dependency-review), Go `internal/...` and TypeScript coverage are both at least 80% (the `unit` log shows more than 0 TypeScript statements measured), and the `govulncheck` job log shows the `[id]` skip line. Verify on the pull request checks page
-- [ ] 5.2 After merging, run `gh workflow run security.yml --ref main` and verify the `go-gates-selftest` job passes with all five gates "failed as expected"
+- [x] 5.1 Open a pull request and confirm the full CI pipeline is green: all 10 required checks pass (lint, unit, perf, e2e, audit, govulncheck, both CodeQL jobs, gitleaks, dependency-review), Go `internal/...` and TypeScript coverage are both at least 80% (the `unit` log shows more than 0 TypeScript statements measured), and the `govulncheck` job log shows the `[id]` skip line. Verify on the pull request checks page
+- [x] 5.2 After merging, run `gh workflow run security.yml --ref main` and verify the `go-gates-selftest` job passes with all five gates "failed as expected"
 
 ## Workflow follow-up
 
