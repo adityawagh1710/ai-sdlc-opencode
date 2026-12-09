@@ -41,17 +41,35 @@ Every push to `main` and every pull request runs the gates below in GitHub Actio
 
 ### `security` workflow (`/.github/workflows/security.yml`)
 
-Also runs weekly on Monday at 09:00 IST.
+Also runs weekly on Monday at 09:00 IST, and on demand with `gh workflow run security.yml`.
 
 | Job                                                           | Gate                                                                     |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `audit`                                                       | `npm audit --audit-level=high`                                           |
-| `govulncheck`                                                 | Called Go vulnerabilities                                                |
+| `govulncheck`                                                 | Called Go vulnerabilities (`npm run vuln:go`)                            |
+| `go-gates-selftest`                                           | The Go gate self-test (weekly and on demand only; not a required check)  |
 | `codeql (javascript-typescript, none)`, `codeql (go, manual)` | CodeQL static analysis                                                   |
 | `gitleaks`                                                    | Secrets in the git history                                               |
 | `dependency-review`                                           | New dependencies with high-severity vulnerabilities (pull requests only) |
 
 Dependabot (`/.github/dependabot.yml`) opens weekly updates for npm, Go modules and GitHub Actions. Actions are pinned by commit SHA.
+
+## Go gate self-test
+
+`npm run selftest:go` proves that the Go gates still catch bad code. In a throwaway worktree of `HEAD`, which never touches your checkout, it first requires every gate to pass. Then, one gate at a time, it plants a canary and requires the gate to fail **and** to print the expected reason:
+
+| Gate          | Canary                                                       | Expected in the output |
+| ------------- | ------------------------------------------------------------ | ---------------------- |
+| gofmt         | An unformatted file                                          | The canary's path      |
+| `vet:go`      | `fmt.Sprintf("%d", "not-an-int")`                            | `wrong type`           |
+| `lint:go`     | `crypto/md5` and an unchecked `os.Remove`                    | `G401` and `errcheck`  |
+| `coverage:go` | As many untested statements as the codebase already has      | `below 80%`            |
+| `vuln:go`     | `language.ParseAcceptLanguage` on `golang.org/x/text` v0.3.7 | `GO-2022-1059`         |
+
+- It takes about a minute, needs `golangci-lint` on `PATH`, and must run on Go 1.27.5 like CI. On older Go, the `vuln:go` baseline fails on standard-library advisories.
+- `SELFTEST_REF=<branch or commit> npm run selftest:go` tests a committed ref other than `HEAD`. Commit your gate changes first, because the self-test only sees committed files.
+- Run it whenever you change Go scripts in `package.json`, `.golangci.yml`, `scripts/` or `/.github/workflows/`. CI runs it only weekly and on demand.
+- A gate that passes on its canary, or fails without its marker (for example only `errcheck` after gosec was switched off), makes the self-test fail.
 
 ## Required status checks on `main`
 
