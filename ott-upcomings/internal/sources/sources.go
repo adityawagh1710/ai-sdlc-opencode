@@ -101,8 +101,8 @@ type Metadata struct {
 
 // Skip is an entry a source rejected, reported in the run record.
 type Skip struct {
-	Entry  string
-	Reason string
+	Entry  string `json:"entry"`
+	Reason string `json:"reason"`
 }
 
 // Batch is everything one source returned for a run.
