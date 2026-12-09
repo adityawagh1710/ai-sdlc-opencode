@@ -1,0 +1,13 @@
+# Repo-wide safety net. App-specific patterns live in ott-upcomings/.gitignore.
+
+# Never commit env files from any directory
+**/.env
+**/.env.*
+!**/.env.example
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
