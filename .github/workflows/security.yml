@@ -36,8 +36,12 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: ott-upcomings/go.sum
-      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - run: govulncheck ./internal/... ./app/api/releases ./app/api/health ./app/api/releases/suggest
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # govulncheck is pinned as a Go tool dependency in go.mod; packages come
+      # from scripts/go-packages.sh, so new route folders are scanned too.
+      - run: npm run vuln:go
 
   codeql:
     runs-on: ubuntu-latest
@@ -65,12 +69,15 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           source-root: ott-upcomings
       # Go has no build-mode none, and autobuild's `go build ./...` stops at the
-      # bracketed [id] route folder, so build every valid package like vet:go.
+      # bracketed [id] route folder, so build the shared package list instead.
       - name: Build Go packages
         if: matrix.language == 'go'
         env:
           CGO_ENABLED: '0'
-        run: go build $(go list -e -f '{{if not .Error}}{{.ImportPath}}{{end}}' ./internal/... ./app/...)
+        run: |
+          pkgs=$(bash scripts/go-packages.sh)
+          mapfile -t pkgs <<<"$pkgs"
+          go build "${pkgs[@]}"
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
 
   gitleaks:

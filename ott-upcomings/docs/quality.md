@@ -17,9 +17,16 @@ Every push to `main` and every pull request runs the gates below in GitHub Actio
 | `npm run perf:go`              | Read-latency budget on a generated 10,000-title catalog                                          |
 | `npm run e2e`                  | Playwright against a production build (`next build` + `next start`) with seed data               |
 | `npm audit --audit-level=high` | Known vulnerabilities in npm dependencies                                                        |
-| `govulncheck ./internal/...`   | Known vulnerabilities in Go code paths that are actually called                                  |
+| `npm run vuln:go`              | govulncheck (pinned in `go.mod` as a Go tool) on Go code paths that are actually called          |
 
-Bracketed route folders such as `app/api/releases/[id]` are not valid Go import paths, so `vet:go` and `lint:go` skip them and `next build` compiles them.
+`vuln:go` also scans the Go standard library of the Go you run it with. CI uses Go 1.27.5; on the Go 1.26 fallback it also reports standard-library advisories that CI doesn't see. Fix those by upgrading the local Go, not by ignoring them. Don't run a plain `govulncheck ./...`: it fails on bracketed route folders before scanning anything.
+
+### Which Go packages are checked
+
+`scripts/go-packages.sh` lists the Go packages for every Go gate: `vet:go`, `lint:go`, govulncheck and the CodeQL Go build. It prints import paths, or directories with `--dirs`, for every package under `internal/` and `app/`, so new route folders are picked up automatically.
+
+- Bracketed route folders such as `app/api/releases/[id]` are not valid Go import paths. The script skips them and prints `go-packages: skipped ...` on stderr; `next build` compiles them. Keep these route files to one-line forwards into `internal/api`, because no Go gate analyses them.
+- Any other `go list` error makes the script, and therefore the gate, fail. Never filter packages in a gate yourself.
 
 ## CI gates
 

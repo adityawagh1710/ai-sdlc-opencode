@@ -20,8 +20,9 @@
     "coverage:go": "bash scripts/go-coverage.sh",
     "perf:go": "PERF_BUDGET=1 go test -run TestPerfBudget -count=1 -v ./internal/releases/",
     "e2e": "playwright test",
-    "lint:go": "golangci-lint run $(go list -e -f '{{if not .Error}}{{.Dir}}{{end}}' ./internal/... ./app/...)",
-    "vet:go": "go vet $(go list -e -f '{{if not .Error}}{{.ImportPath}}{{end}}' ./... | grep -v /node_modules/)",
+    "lint:go": "dirs=$(bash scripts/go-packages.sh --dirs) && golangci-lint run $dirs",
+    "vet:go": "pkgs=$(bash scripts/go-packages.sh) && go vet $pkgs",
+    "vuln:go": "pkgs=$(bash scripts/go-packages.sh) && go tool govulncheck $pkgs",
     "dev:sample": "SEED_DEV_DATA=1 next dev --turbopack"
   },
   "dependencies": {
