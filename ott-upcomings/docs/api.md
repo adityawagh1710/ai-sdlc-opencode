@@ -86,7 +86,7 @@ Response:
 
 ### `GET /api/releases/{id}`
 
-One title with synopsis, cast, backdrop and trailer URLs, and all of its releases, including released and stale ones. Each release also has a `sources` list.
+One title with synopsis, cast, backdrop and trailer URLs, and all of its releases, including released and stale ones. Each release also has a `sources` list and a `reference_url`: the announcement for the winning curated date, or `null` when unavailable. Existing curated records gain their links on resync.
 
 ```bash
 curl 'http://localhost:3000/api/releases/1'

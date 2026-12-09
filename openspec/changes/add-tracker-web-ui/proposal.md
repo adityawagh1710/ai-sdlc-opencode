@@ -57,5 +57,5 @@ The catalog API and daily sync give the tracker current data, but people need a 
   - `proxy.ts` (nonce CSP and headers);
   - `components/ui/*` (shadcn), `components/catalog/*`, `lib/catalog/*` (typed API client, Zod URL schemas, IST grouping).
 - New dependencies, pinned: shadcn/ui primitives (Radix), lucide-react, motion, zod, `@lhci/cli` (dev), `@testing-library/react` (dev).
-- Config: `next.config.ts` gains `cacheComponents`, `reactCompiler`, `images.remotePatterns` for `image.tmdb.org`, `images.formats` and `poweredByHeader: false`.
+- Config: enable `reactCompiler`, restrict remote images to `image.tmdb.org`, configure image formats and keep `poweredByHeader: false`. Cache catalog reads independently of request-time HTML.
 - Needs from the user: nothing. Seed data is enough to build and test, and real data needs only the TMDB token from the sync change.

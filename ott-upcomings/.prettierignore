@@ -11,3 +11,4 @@ data/
 *.go
 go.mod
 go.sum
+.lighthouseci/

@@ -1,20 +1,26 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
   test: {
     include: ['**/*.test.{ts,tsx}'],
     exclude: ['node_modules/**', '.next/**', 'e2e/**', 'openspec/**'],
     coverage: {
       provider: 'v8',
-      include: ['app/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'scripts/**/*.{ts,mts}'],
+      include: [
+        'instrumentation.ts',
+        'app/**/*.{ts,tsx}',
+        'lib/**/*.{ts,tsx}',
+        'components/**/*.{ts,tsx}',
+        'scripts/**/*.{ts,mts}',
+      ],
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/*.d.ts',
         // Next.js entry files run inside the framework; e2e covers them against the production build.
         'app/**/{layout,page,loading,error,not-found}.tsx',
         'app/**/route.ts',
-        // Temporary preview component, replaced by add-tracker-web-ui; covered by e2e/ui/preview.spec.ts.
-        'app/_preview/ReleasePreview.tsx',
       ],
       // json-summary feeds scripts/check-coverage-nonempty.mjs.
       reporter: ['text-summary', 'lcov', 'json-summary'],

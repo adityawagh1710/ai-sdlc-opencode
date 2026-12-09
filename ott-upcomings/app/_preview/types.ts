@@ -9,6 +9,7 @@ export interface Release {
   status: 'upcoming' | 'released' | 'stale'
   source: string
   sources?: string[]
+  reference_url?: string | null
 }
 
 export interface TitleSummary {

@@ -12,6 +12,7 @@ import (
 
 	"ott-tracker/internal/db"
 	"ott-tracker/internal/ist"
+	"ott-tracker/internal/releases"
 	"ott-tracker/internal/sources"
 
 	"pgregory.net/rapid"
@@ -143,6 +144,30 @@ func TestMergedTitleProvenance(t *testing.T) {
 	got := releasesOf(t, s, k)
 	if len(got) != 2 || got[0].Platform != "netflix" || got[0].Source != "tmdb" || got[1].Platform != "zee5" || got[1].Source != "ours" {
 		t.Fatalf("releases = %+v", got)
+	}
+}
+
+func TestCuratedReferenceResync(t *testing.T) {
+	s := openStore(t)
+	const key = "tmdb:movie:1"
+	b := batch("ours", []sources.TitleRecord{title(key, "Film")}, rel(key, "zee5", nil, "tba"))
+	apply(t, s, testNow, b)
+	for _, url := range []string{"https://www.zee5.com/announcement", "https://www.zee5.com/correction"} {
+		version := dataVersion(t, s)
+		b.Releases[0].Reference = url
+		if !apply(t, s, testNow, b).Changed() {
+			t.Fatal("reference-only change missed")
+		}
+		if dataVersion(t, s) <= version {
+			t.Fatal("reference-only change reused the old cache revision")
+		}
+		d, err := releases.Get(context.Background(), s.Reader, 1, testNow)
+		if err != nil || len(d.Releases) != 1 || d.Releases[0].ReferenceURL == nil || *d.Releases[0].ReferenceURL != url {
+			t.Fatalf("reference after sync: %+v, %v", d.Releases, err)
+		}
+		if apply(t, s, testNow, b).Changed() {
+			t.Fatal("identical reference treated as a change")
+		}
 	}
 }
 

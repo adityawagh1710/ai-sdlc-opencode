@@ -31,6 +31,7 @@ function app(appPort, env, overrides) {
   if (overrides) writeFileSync(join(dir, 'overrides.json'), JSON.stringify(overrides))
   return start('npx', ['next', 'start', '-p', String(appPort)], {
     NODE_ENV: 'production',
+    PORT: String(appPort),
     DATABASE_PATH: join(dir, 'releases.db'),
     OVERRIDES_PATH: join(dir, 'overrides.json'),
     // Next forwards a client-sent X-Forwarded-For unchanged; tests use it to
@@ -46,11 +47,11 @@ function app(appPort, env, overrides) {
   })
 }
 
-async function waitFor(url) {
+async function waitFor(url, isUp = (status) => status < 500) {
   for (let i = 0; i < 240; i++) {
     try {
       const res = await fetch(url)
-      if (res.status < 500) return
+      if (isUp(res.status)) return
     } catch {
       // not up yet
     }
@@ -87,8 +88,47 @@ app(
   },
   curated,
 )
+// UI provenance app: fake sources plus one curated override linked to the fake
+// TMDB film, so that release is "Curated by us" and also reported by TMDB.
+// Only e2e/ui/detail.spec.ts syncs it, so the sync spec's budget is untouched.
+const premiereDate = new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10)
+app(
+  fakes.uiSyncPort,
+  {
+    NODE_ENV: 'test',
+    SYNC_TOKEN: fakes.syncToken,
+    TMDB_READ_TOKEN: fakes.tmdbToken,
+    WATCHMODE_API_KEY: fakes.watchmodeKey,
+    TMDB_BASE_URL: `http://127.0.0.1:${fakes.tmdbPort}`,
+    WATCHMODE_BASE_URL: `http://127.0.0.1:${fakes.watchmodePort}`,
+  },
+  [
+    {
+      name: 'E2E Fake Netflix Premiere',
+      type: 'movie',
+      tmdb_id: 900001,
+      tmdb_type: 'movie',
+      platform: 'netflix',
+      release_date: premiereDate,
+      languages: ['hi'],
+      genres: ['drama'],
+      reference_url: 'https://www.netflix.com/in/e2e-premiere',
+      curated_at: premiereDate,
+    },
+  ],
+)
 app(fakes.noKeysPort, { SYNC_TOKEN: fakes.syncToken })
-await Promise.all([fakes.syncPort, fakes.noKeysPort].map((p) => waitFor(`http://127.0.0.1:${p}/api/health`)))
+// Catalog-down app for error states: its database directory does not exist, so
+// every catalog read fails and health answers 503 (the process stays up).
+app(fakes.brokenPort, { DATABASE_PATH: join(tmpdir(), 'ott-e2e-missing-dir', 'nested', 'releases.db') })
+// Empty-catalog app (no seed, never synced) for empty states and the no-hero home.
+app(fakes.emptyPort, {})
+await Promise.all([
+  ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort].map((p) =>
+    waitFor(`http://127.0.0.1:${p}/api/health`),
+  ),
+  waitFor(`http://127.0.0.1:${fakes.brokenPort}/api/health`, (status) => status === 503),
+])
 // The main app starts last: Playwright waits for its health check.
 app(port, { SEED_DEV_DATA: '1' })
 

@@ -5,5 +5,8 @@
   "tmdbPort": 4310,
   "watchmodePort": 4311,
   "syncPort": 3302,
-  "noKeysPort": 3303
+  "noKeysPort": 3303,
+  "brokenPort": 3304,
+  "emptyPort": 3305,
+  "uiSyncPort": 3306
 }

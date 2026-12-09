@@ -47,7 +47,8 @@ type ListResult struct {
 // ReleaseDetail adds every contributing source to a release.
 type ReleaseDetail struct {
 	Release
-	Sources []string `json:"sources"`
+	Sources      []string `json:"sources"`
+	ReferenceURL *string  `json:"reference_url"`
 }
 
 // TitleDetail is the detail endpoint body.
@@ -421,7 +422,10 @@ func Get(ctx context.Context, r *sql.DB, id int64, now time.Time) (TitleDetail, 
 	todayStart := ist.Today(now).Start()
 	rows, err := r.QueryContext(ctx, `SELECT r.platform, r.release_at, r.date_precision, r.status, r.source,
 		COALESCE((SELECT group_concat(source, ',') FROM (SELECT DISTINCT s.source FROM release_sources s
-		          WHERE s.release_id = r.id ORDER BY s.source)), '')
+		          WHERE s.release_id = r.id ORDER BY s.source)), ''),
+		(SELECT s.reference_url FROM release_sources s WHERE s.release_id = r.id
+		 AND r.source = 'ours' AND s.source = r.source AND s.release_at IS r.release_at
+		 AND s.date_precision = r.date_precision ORDER BY s.stale, s.external_id LIMIT 1)
 		FROM releases r WHERE r.title_id = ? ORDER BY r.sort_key, r.platform`, id)
 	if err != nil {
 		return d, err
@@ -430,7 +434,7 @@ func Get(ctx context.Context, r *sql.DB, id int64, now time.Time) (TitleDetail, 
 	for rows.Next() {
 		var rd ReleaseDetail
 		var status, sources string
-		if err := rows.Scan(&rd.Platform, &rd.ReleaseDate, &rd.DatePrecision, &status, &rd.Source, &sources); err != nil {
+		if err := rows.Scan(&rd.Platform, &rd.ReleaseDate, &rd.DatePrecision, &status, &rd.Source, &sources, &rd.ReferenceURL); err != nil {
 			return d, err
 		}
 		rd.Status = DeriveStatus(status, rd.DatePrecision, rd.ReleaseDate, todayStart)
