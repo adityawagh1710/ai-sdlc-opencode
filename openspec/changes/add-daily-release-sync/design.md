@@ -93,6 +93,11 @@ The app runs locally, often on a laptop that sleeps, under `next dev` (one proce
      - **Plan rejection** is recognised as `401`/`402`/`403` with "plan" in the body. A `401` without it means a bad key and fails the source.
      - **Stopping:** a `429` stops Watchmode for the run, and the batch is incomplete.
      - **The source list** is cached in `meta` under `watchmode_sources` for 7 days.
+     - **Checked on the real free key (task 2.7):**
+       - `404` from title-sources or details means "Watchmode doesn't know this title" (common for new TMDB ids). It is treated as no data, not a failure. Before this fix, a run was marked incomplete every day.
+       - `200 []` means a known title with no sources yet.
+       - Source names containing "(Via ..." or "Channel" are resellers inside another service and are not mapped; otherwise "Discovery+ (Via Amazon Prime)" would count as Prime Video. `AppleTV+` (no space) is a synonym for `apple-tv`.
+       - Every reason a batch becomes incomplete is reported in the run record's `skipped` list, aggregated by endpoint and cause.
      - **Credits** are reserved atomically with `INSERT ... ON CONFLICT DO UPDATE ... WHERE used < budget RETURNING`, so concurrent runs can't overspend.
 
 6. **Merge, provenance and upsert.**
