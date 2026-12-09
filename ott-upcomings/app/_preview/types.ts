@@ -42,12 +42,12 @@ export interface TitleDetail extends TitleSummary {
 
 export const PLATFORMS: { slug: string; label: string; color: string }[] = [
   { slug: 'netflix', label: 'Netflix', color: 'bg-red-600' },
-  { slug: 'prime-video', label: 'Prime Video', color: 'bg-sky-600' },
+  { slug: 'prime-video', label: 'Prime Video', color: 'bg-sky-700' },
   { slug: 'jiohotstar', label: 'JioHotstar', color: 'bg-indigo-600' },
-  { slug: 'sonyliv', label: 'SonyLIV', color: 'bg-amber-600' },
+  { slug: 'sonyliv', label: 'SonyLIV', color: 'bg-amber-700' },
   { slug: 'zee5', label: 'Zee5', color: 'bg-fuchsia-700' },
-  { slug: 'aha', label: 'aha', color: 'bg-orange-600' },
-  { slug: 'sunnxt', label: 'Sun NXT', color: 'bg-yellow-600' },
+  { slug: 'aha', label: 'aha', color: 'bg-orange-700' },
+  { slug: 'sunnxt', label: 'Sun NXT', color: 'bg-yellow-700' },
   { slug: 'apple-tv', label: 'Apple TV', color: 'bg-zinc-600' },
   { slug: 'mx-player', label: 'MX Player', color: 'bg-blue-700' },
   { slug: 'hoichoi', label: 'hoichoi', color: 'bg-rose-700' },

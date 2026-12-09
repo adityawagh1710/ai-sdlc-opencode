@@ -148,7 +148,7 @@ function DetailPanel({ id, onClose }: { id: number; onClose: () => void }) {
                     <Chip slug={r.platform} />
                     <span className="text-sm">{formatRelease(r)}</span>
                   </div>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-zinc-400">
                     {r.status} · source: {SOURCE_LABEL[r.source] ?? r.source}
                   </p>
                 </li>
@@ -223,7 +223,7 @@ export default function ReleasePreview() {
           <h1 className="text-xl font-bold">
             OTT Upcoming Releases <span className="text-amber-400">preview</span>
           </h1>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             {data ? `${data.total} titles` : '…'} · Last updated:{' '}
             {data?.last_updated ? new Date(data.last_updated).toLocaleString('en-IN') : 'never synced (sample data)'}
           </p>
@@ -238,7 +238,7 @@ export default function ReleasePreview() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search titles…"
-            className="w-56 rounded bg-zinc-900 px-3 py-1.5 text-sm ring-1 ring-zinc-700 placeholder:text-zinc-500 focus:outline-2 focus:outline-amber-400"
+            className="w-56 rounded bg-zinc-900 px-3 py-1.5 text-sm ring-1 ring-zinc-700 placeholder:text-zinc-400 focus:outline-2 focus:outline-amber-400"
           />
           <label className="sr-only" htmlFor="type">
             Type
