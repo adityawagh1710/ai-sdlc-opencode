@@ -100,7 +100,7 @@ func newClient(hosts []string, tlsConfig *tls.Config, allowLoopback, anyPort boo
 }
 
 func (c *Client) checkURL(scheme, host string) error {
-	if scheme != "https" && !(c.loopbackOnly && scheme == "http") {
+	if scheme != "https" && (!c.loopbackOnly || scheme != "http") {
 		return ErrNotHTTPS
 	}
 	if !c.allowed[strings.ToLower(host)] {
