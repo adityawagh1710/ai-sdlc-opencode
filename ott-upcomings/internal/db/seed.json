@@ -1,0 +1,321 @@
+[
+  {
+    "key": "seed:monsoon-protocol",
+    "name": "Monsoon Protocol",
+    "type": "movie",
+    "languages": ["hi", "ta"],
+    "genres": ["thriller", "action"],
+    "popularity": 92.5,
+    "synopsis": "A Mumbai cyber-crime officer races a hacker collective during the first storm of the season.",
+    "cast": ["Aarav Mehta", "Ira Kapoor"],
+    "trailer": "https://www.youtube.com/watch?v=seed0000001",
+    "releases": [
+      { "platform": "netflix", "precision": "day", "day_offset": 2, "hour_ist": 12 },
+      { "platform": "prime-video", "precision": "day", "day_offset": 2, "hour_ist": 0 }
+    ]
+  },
+  {
+    "key": "seed:paper-kites:s2",
+    "name": "Paper Kites",
+    "type": "series",
+    "season": 2,
+    "languages": ["hi"],
+    "genres": ["drama", "family"],
+    "popularity": 71,
+    "synopsis": "Three siblings return to Jaipur to run their late grandmother's kite shop.",
+    "cast": ["Meera Rao", "Kabir Sethi"],
+    "releases": [{ "platform": "jiohotstar", "precision": "day", "day_offset": 4, "hour_ist": 20 }]
+  },
+  {
+    "key": "seed:the-last-ferry",
+    "name": "The Last Ferry",
+    "type": "movie",
+    "languages": ["ml"],
+    "genres": ["mystery", "drama"],
+    "popularity": 64.2,
+    "synopsis": "Passengers on a Kochi backwater ferry realise one of them never boarded.",
+    "cast": ["Anjali Nair"],
+    "releases": [
+      { "platform": "sonyliv", "precision": "day", "day_offset": 6, "hour_ist": 0 },
+      { "platform": "zee5", "precision": "day", "day_offset": 9, "hour_ist": 0 }
+    ]
+  },
+  {
+    "key": "seed:circuit-of-stars",
+    "name": "Circuit of Stars",
+    "type": "movie",
+    "languages": ["en", "hi"],
+    "genres": ["sci-fi", "adventure"],
+    "popularity": 88,
+    "synopsis": "An ISRO engineer intercepts a signal that predicts tomorrow's headlines.",
+    "cast": ["Rohan Das", "Tara Fernandes"],
+    "trailer": "https://www.youtube.com/watch?v=seed0000002",
+    "releases": [{ "platform": "prime-video", "precision": "day", "day_offset": 5, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:chai-and-chaos:s1",
+    "name": "Chai and Chaos",
+    "type": "series",
+    "season": 1,
+    "languages": ["hi", "en"],
+    "genres": ["comedy"],
+    "popularity": 55.4,
+    "synopsis": "A struggling Delhi cafe becomes the unlikely hub of a neighbourhood election.",
+    "cast": ["Neha Batra"],
+    "releases": [{ "platform": "netflix", "precision": "day", "day_offset": 12, "hour_ist": 12 }]
+  },
+  {
+    "key": "seed:river-of-ash",
+    "name": "River of Ash",
+    "type": "movie",
+    "languages": ["te"],
+    "genres": ["action", "drama"],
+    "popularity": 79.9,
+    "synopsis": "A farmer's son takes on a sand-mining syndicate along the Godavari.",
+    "cast": ["Varun Reddy"],
+    "releases": [
+      { "platform": "aha", "precision": "day", "day_offset": 7, "hour_ist": 18 },
+      { "platform": "prime-video", "precision": "day", "day_offset": 21, "hour_ist": 0 }
+    ]
+  },
+  {
+    "key": "seed:quiet-hours",
+    "name": "Quiet Hours",
+    "type": "movie",
+    "languages": ["bn"],
+    "genres": ["drama", "romance"],
+    "popularity": 33.1,
+    "synopsis": "Two night-shift radio hosts in Kolkata fall for each other's voices.",
+    "cast": ["Ritika Sen"],
+    "releases": [{ "platform": "hoichoi", "precision": "day", "day_offset": 15, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:code-saffron:s3",
+    "name": "Code Saffron",
+    "type": "series",
+    "season": 3,
+    "languages": ["hi"],
+    "genres": ["thriller", "crime"],
+    "popularity": 95.3,
+    "synopsis": "The anti-terror cell faces a mole inside its own ranks.",
+    "cast": ["Vikram Joshi", "Sana Qureshi"],
+    "trailer": "https://www.youtube.com/watch?v=seed0000003",
+    "releases": [{ "platform": "jiohotstar", "precision": "day", "day_offset": 3, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:code-saffron:s4",
+    "name": "Code Saffron",
+    "type": "series",
+    "season": 4,
+    "languages": ["hi"],
+    "genres": ["thriller", "crime"],
+    "popularity": 60,
+    "synopsis": "The cell is rebuilt after the events of season three.",
+    "cast": ["Vikram Joshi"],
+    "releases": [{ "platform": "jiohotstar", "precision": "tba" }]
+  },
+  {
+    "key": "seed:little-elephant",
+    "name": "Little Elephant",
+    "type": "movie",
+    "languages": ["ta", "en"],
+    "genres": ["animation", "family", "kids"],
+    "popularity": 47.8,
+    "synopsis": "A baby elephant in Mudumalai sets out to find her lost herd.",
+    "cast": [],
+    "releases": [
+      { "platform": "netflix", "precision": "month", "month_offset": 1 },
+      { "platform": "sunnxt", "precision": "month", "month_offset": 1 }
+    ]
+  },
+  {
+    "key": "seed:dabbawala-diaries:s1",
+    "name": "Dabbawala Diaries",
+    "type": "series",
+    "season": 1,
+    "languages": ["mr", "hi"],
+    "genres": ["documentary"],
+    "popularity": 22.5,
+    "synopsis": "A year with the lunchbox carriers who keep Mumbai fed.",
+    "cast": [],
+    "releases": [{ "platform": "zee5", "precision": "day", "day_offset": 18, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:velvet-heist",
+    "name": "Velvet Heist",
+    "type": "movie",
+    "languages": ["hi"],
+    "genres": ["crime", "comedy"],
+    "popularity": 68.3,
+    "synopsis": "A wedding planner and a jeweller plot the pettiest robbery in Udaipur.",
+    "cast": ["Arjun Malhotra", "Pooja Iyer"],
+    "releases": [
+      { "platform": "netflix", "precision": "day", "day_offset": -3, "hour_ist": 12 },
+      { "platform": "apple-tv", "precision": "day", "day_offset": 25, "hour_ist": 0 }
+    ]
+  },
+  {
+    "key": "seed:frontier-91:s1",
+    "name": "Frontier 91",
+    "type": "series",
+    "season": 1,
+    "languages": ["pa", "hi"],
+    "genres": ["war", "history"],
+    "popularity": 58.6,
+    "synopsis": "Border villages live through the winter of 1991.",
+    "cast": ["Gurpreet Sandhu"],
+    "releases": [{ "platform": "sonyliv", "precision": "month", "month_offset": 2 }]
+  },
+  {
+    "key": "seed:moonlit-mess",
+    "name": "Moonlit Mess",
+    "type": "movie",
+    "languages": ["kn"],
+    "genres": ["horror", "comedy"],
+    "popularity": 41,
+    "synopsis": "Roommates in Bengaluru discover their flat is haunted by a fussy landlord.",
+    "cast": ["Shreya Gowda"],
+    "releases": [
+      { "platform": "zee5", "precision": "day", "day_offset": 1, "hour_ist": 0 },
+      { "platform": "sunnxt", "precision": "day", "day_offset": 1, "hour_ist": 0 }
+    ]
+  },
+  {
+    "key": "seed:open-nets:s2",
+    "name": "Open Nets",
+    "type": "series",
+    "season": 2,
+    "languages": ["en", "hi"],
+    "genres": ["sport", "drama"],
+    "popularity": 37.2,
+    "synopsis": "A small-town women's cricket team reaches the national league.",
+    "cast": ["Divya Menon"],
+    "releases": [{ "platform": "prime-video", "precision": "day", "day_offset": 28, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:salt-road",
+    "name": "Salt Road",
+    "type": "movie",
+    "languages": ["gu"],
+    "genres": ["history", "drama"],
+    "popularity": 29.9,
+    "synopsis": "A retelling of a 1930 march through the eyes of a teenage volunteer.",
+    "cast": ["Hetal Shah"],
+    "releases": [{ "platform": "mx-player", "precision": "day", "day_offset": 10, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:glass-house:s1",
+    "name": "Glass House",
+    "type": "series",
+    "season": 1,
+    "languages": ["hi"],
+    "genres": ["reality"],
+    "popularity": 44.4,
+    "synopsis": "Twelve creators share one house and one shared phone.",
+    "cast": [],
+    "releases": [
+      { "platform": "jiohotstar", "precision": "day", "day_offset": 8, "hour_ist": 21 },
+      { "platform": "mx-player", "precision": "day", "day_offset": 9, "hour_ist": 0 }
+    ]
+  },
+  {
+    "key": "seed:echo-valley",
+    "name": "Echo Valley",
+    "type": "movie",
+    "languages": ["en"],
+    "genres": ["thriller", "mystery"],
+    "popularity": 51,
+    "synopsis": "A sound engineer hears a crime in the background of a podcast.",
+    "cast": ["Leah D'Souza"],
+    "releases": [
+      { "platform": "apple-tv", "precision": "day", "day_offset": 14, "hour_ist": 6 },
+      { "platform": "netflix", "precision": "day", "day_offset": 16, "hour_ist": 12 }
+    ]
+  },
+  {
+    "key": "seed:kitchen-kings:s4",
+    "name": "Kitchen Kings",
+    "type": "series",
+    "season": 4,
+    "languages": ["ta", "te"],
+    "genres": ["reality", "family"],
+    "popularity": 26.7,
+    "synopsis": "Home cooks from four states compete for a restaurant of their own.",
+    "cast": [],
+    "releases": [
+      { "platform": "sunnxt", "precision": "day", "day_offset": 11, "hour_ist": 19 },
+      { "platform": "aha", "precision": "day", "day_offset": 11, "hour_ist": 19 }
+    ]
+  },
+  {
+    "key": "seed:paper-moon-detective",
+    "name": "Paper Moon Detective",
+    "type": "movie",
+    "languages": ["hi"],
+    "genres": ["mystery", "comedy"],
+    "popularity": 62.2,
+    "synopsis": "A retired schoolteacher solves murders through crossword clues.",
+    "cast": ["Shabana Akhtar"],
+    "releases": [{ "platform": "netflix", "precision": "tba" }]
+  },
+  {
+    "key": "seed:sky-ladder",
+    "name": "Sky Ladder",
+    "type": "movie",
+    "languages": ["en", "hi"],
+    "genres": ["biography", "drama"],
+    "popularity": 73.7,
+    "synopsis": "The story of a Himalayan sherpa who trained India's first all-women summit team.",
+    "cast": ["Pema Lhamo"],
+    "releases": [{ "platform": "prime-video", "precision": "day", "day_offset": 20, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:neon-galli:s1",
+    "name": "Neon Galli",
+    "type": "series",
+    "season": 1,
+    "languages": ["hi"],
+    "genres": ["music", "drama"],
+    "popularity": 49.5,
+    "synopsis": "Street rappers from Dharavi chase a record deal.",
+    "cast": ["Imran Shaikh"],
+    "releases": [
+      { "platform": "zee5", "precision": "day", "day_offset": 24, "hour_ist": 0 },
+      { "platform": "mx-player", "precision": "month", "month_offset": 2 }
+    ]
+  },
+  {
+    "key": "seed:tide-runners",
+    "name": "Tide Runners",
+    "type": "movie",
+    "languages": ["ml", "ta"],
+    "genres": ["adventure", "family"],
+    "popularity": 35.3,
+    "synopsis": "Fishing village children build a raft to cross to a lighthouse island.",
+    "cast": [],
+    "releases": [{ "platform": "jiohotstar", "precision": "month", "month_offset": 1 }]
+  },
+  {
+    "key": "seed:silent-witness:s2",
+    "name": "Silent Witness",
+    "type": "series",
+    "season": 2,
+    "languages": ["hi", "bn"],
+    "genres": ["crime", "thriller"],
+    "popularity": 66,
+    "synopsis": "A deaf forensic artist reconstructs faces from courtroom sketches.",
+    "cast": ["Ananya Bose"],
+    "releases": [{ "platform": "sonyliv", "precision": "day", "day_offset": 13, "hour_ist": 0 }]
+  },
+  {
+    "key": "seed:balloon-wala",
+    "name": "Balloon Wala",
+    "type": "movie",
+    "languages": ["hi"],
+    "genres": ["comedy", "family"],
+    "popularity": 18.1,
+    "synopsis": "A balloon seller accidentally becomes the mascot of a cricket world cup.",
+    "cast": ["Rajpal Verma"],
+    "releases": [{ "platform": "hoichoi", "precision": "day", "day_offset": 30, "hour_ist": 0 }]
+  }
+]
