@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"syscall"
 	"time"
@@ -33,6 +34,29 @@ var (
 	ErrBodyTooLarge   = errors.New("outbound: response body too large")
 )
 
+// TestOverride returns a base URL and a client for a local fake API server,
+// for end-to-end tests. It applies only when nodeEnv is "test" and raw is an
+// http(s) URL whose host is 127.0.0.1, ::1 or localhost; the client can reach
+// nothing but loopback addresses. Anything else returns ok=false, so a stray
+// TMDB_BASE_URL outside tests is ignored.
+func TestOverride(raw, nodeEnv string) (base string, c *Client, ok bool) {
+	if nodeEnv != "test" || raw == "" {
+		return "", nil, false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Path != "" && u.Path != "/") {
+		return "", nil, false
+	}
+	host := strings.ToLower(u.Hostname())
+	if ip, err := netip.ParseAddr(host); (err != nil || !ip.IsLoopback()) && host != "localhost" {
+		return "", nil, false
+	}
+	c = newClient([]string{host}, nil, true, true)
+	c.loopbackOnly = true
+	return u.Scheme + "://" + u.Host, c, true
+}
+
 // Response is a fully read, size-capped response.
 type Response struct {
 	Status int
@@ -47,6 +71,8 @@ type Client struct {
 	// Set only by tests in this package, so httptest servers work.
 	allowLoopback bool
 	anyPort       bool
+	// Set only by TestOverride: plain http to loopback fakes, and nothing else.
+	loopbackOnly bool
 }
 
 // New returns a client restricted to the given host names (no ports).
@@ -74,7 +100,7 @@ func newClient(hosts []string, tlsConfig *tls.Config, allowLoopback, anyPort boo
 }
 
 func (c *Client) checkURL(scheme, host string) error {
-	if scheme != "https" {
+	if scheme != "https" && !(c.loopbackOnly && scheme == "http") {
 		return ErrNotHTTPS
 	}
 	if !c.allowed[strings.ToLower(host)] {
@@ -87,7 +113,7 @@ func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {
 		return ErrRedirect
 	}
-	if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) || req.URL.Scheme != "https" {
+	if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) || req.URL.Scheme != via[0].URL.Scheme {
 		return ErrRedirect
 	}
 	return nil
@@ -103,6 +129,9 @@ func (c *Client) checkDial(_, address string, _ syscall.RawConn) error {
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
 		return ErrBlockedAddress
+	}
+	if c.loopbackOnly && !ip.IsLoopback() {
+		return fmt.Errorf("%w: %s", ErrBlockedAddress, ip)
 	}
 	if c.allowLoopback && ip.IsLoopback() {
 		return nil

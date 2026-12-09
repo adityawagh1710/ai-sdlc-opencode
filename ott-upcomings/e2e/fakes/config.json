@@ -1,0 +1,9 @@
+{
+  "syncToken": "e2e-sync-token-0123456789abcdef0123456789",
+  "tmdbToken": "e2e-fake-tmdb-read-token",
+  "watchmodeKey": "e2e-fake-watchmode-key",
+  "tmdbPort": 4310,
+  "watchmodePort": 4311,
+  "syncPort": 3302,
+  "noKeysPort": 3303
+}

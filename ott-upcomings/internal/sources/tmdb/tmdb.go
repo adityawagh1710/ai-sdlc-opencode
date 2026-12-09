@@ -59,6 +59,14 @@ func New(token string) *Adapter {
 	}
 }
 
+// NewWithClient returns an adapter for another base URL and client; it is
+// used only with outbound.TestOverride for end-to-end tests.
+func NewWithClient(token, base string, get Getter) *Adapter {
+	a := New(token)
+	a.base, a.get = base, get
+	return a
+}
+
 // Name implements sources.Source.
 func (a *Adapter) Name() string { return sources.TMDB }
 
