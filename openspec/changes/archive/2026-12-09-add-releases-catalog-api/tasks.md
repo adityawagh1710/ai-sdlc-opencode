@@ -56,4 +56,4 @@
 ## 8. Day 1 checks and CI gate
 
 - [x] 8.1 With the user's TMDB token, query TMDB discover for region IN (digital releases and OTT networks, next 90 days) and record per-platform counts for Netflix, Prime Video, JioHotstar, SonyLIV and Zee5 in `docs/source-coverage.md`; verify the file lists which platforms need Watchmode resolution or entries in our curated dataset
-- [ ] 8.2 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e and security jobs pass, and Go `internal/...` and TypeScript coverage are both at least 80%; verify on the pull request checks page
+- [x] 8.2 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e and security jobs pass, and Go `internal/...` and TypeScript coverage are both at least 80%; verify on the pull request checks page
