@@ -78,6 +78,14 @@ func New(cfg Config, writer *sql.DB) *Adapter {
 	return &Adapter{cfg: cfg, base: BaseURL, get: outbound.New(Host), db: writer, now: time.Now}
 }
 
+// NewWithClient returns an adapter for another base URL and client; it is
+// used only with outbound.TestOverride for end-to-end tests.
+func NewWithClient(cfg Config, writer *sql.DB, base string, get Getter) *Adapter {
+	a := New(cfg, writer)
+	a.base, a.get = base, get
+	return a
+}
+
 // Name implements sources.Source.
 func (a *Adapter) Name() string { return sources.Watchmode }
 

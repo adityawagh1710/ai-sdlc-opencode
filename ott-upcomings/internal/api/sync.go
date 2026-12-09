@@ -20,6 +20,7 @@ import (
 	"ott-tracker/internal/db"
 	"ott-tracker/internal/httpx"
 	"ott-tracker/internal/ist"
+	"ott-tracker/internal/outbound"
 	"ott-tracker/internal/sources/ours"
 	"ott-tracker/internal/sources/tmdb"
 	"ott-tracker/internal/sources/watchmode"
@@ -50,12 +51,17 @@ func envRunner(store *db.Store) *catalogsync.Runner {
 	if err != nil || credits < 0 {
 		credits = 0 // the adapter's default budget
 	}
+	wmCfg := watchmode.Config{APIKey: wmKey, DailyCredits: credits, Paid: getenv("WATCHMODE_PAID") == "1"}
+	tm, wm := tmdb.New(tmdbToken), watchmode.New(wmCfg, store.Writer)
+	// Local fake servers for end-to-end tests: honoured only with NODE_ENV=test and a loopback host.
+	if base, c, ok := outbound.TestOverride(getenv("TMDB_BASE_URL"), getenv("NODE_ENV")); ok {
+		tm = tmdb.NewWithClient(tmdbToken, base, c)
+	}
+	if base, c, ok := outbound.TestOverride(getenv("WATCHMODE_BASE_URL"), getenv("NODE_ENV")); ok {
+		wm = watchmode.NewWithClient(wmCfg, store.Writer, base, c)
+	}
 	return &catalogsync.Runner{
-		Store: store,
-		TMDB:  tmdb.New(tmdbToken),
-		Watchmode: watchmode.New(watchmode.Config{
-			APIKey: wmKey, DailyCredits: credits, Paid: getenv("WATCHMODE_PAID") == "1",
-		}, store.Writer),
+		Store: store, TMDB: tm, Watchmode: wm,
 		Ours:    ours.New(getenv("OVERRIDES_PATH")),
 		Secrets: []string{tmdbToken, wmKey, getenv("SYNC_TOKEN")},
 	}
