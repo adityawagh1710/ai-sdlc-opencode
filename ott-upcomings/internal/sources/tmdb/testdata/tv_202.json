@@ -1,34 +1,31 @@
 {
- "id": 202,
- "name": "Hotstar Show",
- "original_language": "hi",
- "languages": [
-  "hi",
-  "en"
- ],
- "overview": "Show Hotstar Show.",
- "popularity": 50.0,
- "genres": [
-  {
-   "id": 10759
-  },
-  {
-   "id": 10763
-  }
- ],
- "networks": [
-  {
-   "id": 3919
-  },
-  {
-   "id": 8036
-  }
- ],
- "seasons": [
-  {
-   "air_date": "2027-02-14",
-   "season_number": 1,
-   "overview": ""
-  }
- ]
+  "id": 202,
+  "name": "Hotstar Show",
+  "original_language": "hi",
+  "languages": ["hi", "en"],
+  "overview": "Show Hotstar Show.",
+  "popularity": 50.0,
+  "genres": [
+    {
+      "id": 10759
+    },
+    {
+      "id": 10763
+    }
+  ],
+  "networks": [
+    {
+      "id": 3919
+    },
+    {
+      "id": 8036
+    }
+  ],
+  "seasons": [
+    {
+      "air_date": "2027-02-14",
+      "season_number": 1,
+      "overview": ""
+    }
+  ]
 }

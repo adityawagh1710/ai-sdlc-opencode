@@ -1,49 +1,49 @@
 {
- "id": 103,
- "title": "No Platform Film",
- "original_language": "te",
- "overview": "Synopsis of No Platform Film.",
- "popularity": 89.7,
- "genres": [
-  {
-   "id": 18
-  }
- ],
- "spoken_languages": [
-  {
-   "iso_639_1": "te"
-  }
- ],
- "release_dates": {
-  "results": [
-   {
-    "iso_3166_1": "US",
-    "release_dates": [
-     {
-      "release_date": "2026-12-20T00:00:00.000Z",
-      "type": 4,
-      "note": "Hulu"
-     }
+  "id": 103,
+  "title": "No Platform Film",
+  "original_language": "te",
+  "overview": "Synopsis of No Platform Film.",
+  "popularity": 89.7,
+  "genres": [
+    {
+      "id": 18
+    }
+  ],
+  "spoken_languages": [
+    {
+      "iso_639_1": "te"
+    }
+  ],
+  "release_dates": {
+    "results": [
+      {
+        "iso_3166_1": "US",
+        "release_dates": [
+          {
+            "release_date": "2026-12-20T00:00:00.000Z",
+            "type": 4,
+            "note": "Hulu"
+          }
+        ]
+      },
+      {
+        "iso_3166_1": "IN",
+        "release_dates": [
+          {
+            "release_date": "2026-12-18T00:00:00.000Z",
+            "type": 4,
+            "note": ""
+          }
+        ]
+      }
     ]
-   },
-   {
-    "iso_3166_1": "IN",
-    "release_dates": [
-     {
-      "release_date": "2026-12-18T00:00:00.000Z",
-      "type": 4,
-      "note": ""
-     }
-    ]
-   }
-  ]
- },
- "watch/providers": {
-  "results": {
-   "IN": {
-    "link": "https://www.themoviedb.org/x",
-    "flatrate": []
-   }
+  },
+  "watch/providers": {
+    "results": {
+      "IN": {
+        "link": "https://www.themoviedb.org/x",
+        "flatrate": []
+      }
+    }
   }
- }
 }

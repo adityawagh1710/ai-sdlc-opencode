@@ -1,49 +1,49 @@
 {
- "id": 104,
- "title": "Far Future Film",
- "original_language": "hi",
- "overview": "Synopsis of Far Future Film.",
- "popularity": 89.6,
- "genres": [
-  {
-   "id": 18
-  }
- ],
- "spoken_languages": [
-  {
-   "iso_639_1": "hi"
-  }
- ],
- "release_dates": {
-  "results": [
-   {
-    "iso_3166_1": "US",
-    "release_dates": [
-     {
-      "release_date": "2026-12-20T00:00:00.000Z",
-      "type": 4,
-      "note": "Hulu"
-     }
+  "id": 104,
+  "title": "Far Future Film",
+  "original_language": "hi",
+  "overview": "Synopsis of Far Future Film.",
+  "popularity": 89.6,
+  "genres": [
+    {
+      "id": 18
+    }
+  ],
+  "spoken_languages": [
+    {
+      "iso_639_1": "hi"
+    }
+  ],
+  "release_dates": {
+    "results": [
+      {
+        "iso_3166_1": "US",
+        "release_dates": [
+          {
+            "release_date": "2026-12-20T00:00:00.000Z",
+            "type": 4,
+            "note": "Hulu"
+          }
+        ]
+      },
+      {
+        "iso_3166_1": "IN",
+        "release_dates": [
+          {
+            "release_date": "2027-05-01T00:00:00.000Z",
+            "type": 4,
+            "note": "Netflix"
+          }
+        ]
+      }
     ]
-   },
-   {
-    "iso_3166_1": "IN",
-    "release_dates": [
-     {
-      "release_date": "2027-05-01T00:00:00.000Z",
-      "type": 4,
-      "note": "Netflix"
-     }
-    ]
-   }
-  ]
- },
- "watch/providers": {
-  "results": {
-   "IN": {
-    "link": "https://www.themoviedb.org/x",
-    "flatrate": []
-   }
+  },
+  "watch/providers": {
+    "results": {
+      "IN": {
+        "link": "https://www.themoviedb.org/x",
+        "flatrate": []
+      }
+    }
   }
- }
 }
