@@ -1,5 +1,5 @@
 // Reads the local Mailpit inbox through its API (scripts/mailpit.mjs).
-export const MAILPIT_URL = 'http://127.0.0.1:8025'
+export const MAILPIT_URL = 'http://127.0.0.1:8125'
 
 interface Address {
   Address: string

@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   <LastUpdated />
                 </Suspense>
               </div>
-              <div className="w-28 text-right">
+              <div className="w-24 text-right">
                 <Suspense fallback={null}>
                   <AccountLink />
                 </Suspense>
