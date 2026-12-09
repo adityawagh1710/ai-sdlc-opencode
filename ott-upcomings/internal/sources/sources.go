@@ -80,6 +80,25 @@ type Candidate struct {
 	Precision string
 }
 
+// EnrichRef asks for TMDB metadata for one title; RefreshedAt is when it was last enriched.
+type EnrichRef struct {
+	TitleKey    string
+	TMDBID      int
+	TMDBType    string
+	RefreshedAt *time.Time
+}
+
+// Metadata is a title's display metadata. URLs are https on allow-listed hosts, or empty.
+type Metadata struct {
+	TitleKey    string
+	Synopsis    string
+	Cast        []string
+	PosterURL   string
+	BackdropURL string
+	TrailerURL  string
+	Popularity  float64
+}
+
 // Skip is an entry a source rejected, reported in the run record.
 type Skip struct {
 	Entry  string
