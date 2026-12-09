@@ -17,10 +17,10 @@
 
 ## 3. CI pipeline (GitHub Actions)
 
-- [ ] 3.1 Add `/.github/workflows/ci.yml` (running in `ott-upcomings/`) with `lint`, `unit` (Vitest coverage and `go-coverage.sh`), `perf` and `e2e` (Playwright, report and traces uploaded on failure) jobs, setting up Node 22 and the pinned Go version with caches; verify all jobs pass on a pull request
-- [ ] 3.2 Add `/.github/workflows/security.yml` with `npm audit --audit-level=high`, `govulncheck ./...`, CodeQL (`javascript-typescript`, `go`), gitleaks and dependency review on pull requests, also scheduled weekly; verify all jobs pass and gitleaks flags a test commit containing a fake key
-- [ ] 3.3 Add `/.github/dependabot.yml` for npm and gomod (`directory: /ott-upcomings`) and github-actions (`/`), and pin all actions by commit SHA; verify GitHub's Dependabot page lists the three ecosystems
-- [ ] 3.4 Document local commands and CI gates in `docs/quality.md` and make `lint`, `unit`, `perf`, `e2e` and `security` required status checks; verify a pull request with a lint error cannot be merged
+- [x] 3.1 Add `/.github/workflows/ci.yml` (running in `ott-upcomings/`) with `lint`, `unit` (Vitest coverage and `go-coverage.sh`), `perf` and `e2e` (Playwright, report and traces uploaded on failure) jobs, setting up Node 22 and the pinned Go version with caches; verify all jobs pass on a pull request
+- [x] 3.2 Add `/.github/workflows/security.yml` with `npm audit --audit-level=high`, `govulncheck ./...`, CodeQL (`javascript-typescript`, `go`), gitleaks and dependency review on pull requests, also scheduled weekly; verify all jobs pass and gitleaks flags a test commit containing a fake key
+- [x] 3.3 Add `/.github/dependabot.yml` for npm and gomod (`directory: /ott-upcomings`) and github-actions (`/`), and pin all actions by commit SHA; verify GitHub's Dependabot page lists the three ecosystems
+- [x] 3.4 Document local commands and CI gates in `docs/quality.md` and make `lint`, `unit`, `perf`, `e2e` and `security` required status checks; verify a pull request with a lint error cannot be merged
 
 ## 4. Database
 
