@@ -236,3 +236,46 @@ func TestInternalReadsSkipThePublicRateLimit(t *testing.T) {
 		t.Fatalf("wrong token: %d, want 429", rec.Code)
 	}
 }
+
+func TestCalendarCounts(t *testing.T) {
+	s := setup(t)
+	rec := do(CalendarCounts, "/api/releases/calendar?month=2026-12")
+	var b struct {
+		Month string `json:"month"`
+		Days  []struct {
+			Date  string `json:"date"`
+			Count int    `json:"count"`
+		} `json:"days"`
+		MonthOnly *int `json:"month_only_count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); rec.Code != 200 || err != nil || b.Month != "2026-12" || len(b.Days) == 0 || b.MonthOnly == nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	etag := rec.Header().Get("ETag")
+	if etag == "" || rec.Header().Get("Cache-Control") != httpx.PublicCache {
+		t.Fatalf("caching headers %v", rec.Header())
+	}
+	if rec = do(CalendarCounts, "/api/releases/calendar?month=2026-12", "If-None-Match", etag); rec.Code != 304 {
+		t.Fatalf("conditional %d", rec.Code)
+	}
+	if rec = do(CalendarCounts, "/api/releases/calendar?month=2026-12&platform=netflix", "If-None-Match", etag); rec.Code != 200 {
+		t.Fatalf("filtered request matched the unfiltered etag: %d", rec.Code)
+	}
+	for _, target := range []string{
+		"/api/releases/calendar", "/api/releases/calendar?month=2026-13", "/api/releases/calendar?month=26-12",
+		"/api/releases/calendar?month=2029-01", "/api/releases/calendar?month=2026-12&page=2", "/api/releases/calendar?month=%zz",
+	} {
+		if rec = do(CalendarCounts, target); rec.Code != 400 || errCode(t, rec) != httpx.CodeInvalidParam || rec.Header().Get("ETag") != "" {
+			t.Errorf("%s -> %d %s", target, rec.Code, errCode(t, rec))
+		}
+	}
+	storeFn = func() (*db.Store, error) { return nil, errors.New("no db") }
+	if rec = do(CalendarCounts, "/api/releases/calendar?month=2026-12"); rec.Code != 503 {
+		t.Fatalf("no store: %d", rec.Code)
+	}
+	storeFn = func() (*db.Store, error) { return s, nil }
+	_ = s.Reader.Close()
+	if rec = do(CalendarCounts, "/api/releases/calendar?month=2026-12"); rec.Code != 500 || errCode(t, rec) != httpx.CodeInternal {
+		t.Fatalf("closed db: %d", rec.Code)
+	}
+}

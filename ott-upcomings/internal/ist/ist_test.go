@@ -7,6 +7,42 @@ import (
 	"pgregory.net/rapid"
 )
 
+func TestMonths(t *testing.T) {
+	m, err := ParseMonth("2026-12")
+	if err != nil || m != (Month{2026, time.December}) || m.String() != "2026-12" {
+		t.Fatalf("parse: %v %v", m, err)
+	}
+	for _, bad := range []string{"2026-13", "26-12", "2026-1", "2026-12-01", ""} {
+		if _, err := ParseMonth(bad); err == nil {
+			t.Errorf("ParseMonth(%q) should fail", bad)
+		}
+	}
+	if got := m.AddMonths(1); got != (Month{2027, time.January}) {
+		t.Errorf("AddMonths(1) = %v", got)
+	}
+	if got := m.AddMonths(-12); got != (Month{2025, time.December}) {
+		t.Errorf("AddMonths(-12) = %v", got)
+	}
+	if m.MonthsUntil(Month{2028, time.December}) != 24 || m.MonthsUntil(Month{2026, time.November}) != -1 {
+		t.Error("MonthsUntil")
+	}
+	for in, want := range map[Month]int{{2026, time.February}: 28, {2028, time.February}: 29, {2026, time.December}: 31, {2026, time.April}: 30} {
+		if got := DaysInMonth(in); got != want {
+			t.Errorf("DaysInMonth(%v) = %d, want %d", in, got, want)
+		}
+	}
+	start, end := MonthBounds(m)
+	if FormatUTC(start) != "2026-11-30T18:30:00Z" || FormatUTC(end) != "2026-12-31T18:30:00Z" {
+		t.Errorf("bounds %v %v", start, end)
+	}
+	if MonthOf(time.Date(2026, 11, 30, 19, 0, 0, 0, time.UTC)) != m {
+		t.Error("00:30 IST on 1 Dec is in December")
+	}
+	if !m.Contains(Date{2026, time.December, 19}) || m.Contains(Date{2027, time.January, 3}) || m.First() != (Date{2026, time.December, 1}) {
+		t.Error("Contains/First")
+	}
+}
+
 func TestParseDate(t *testing.T) {
 	good := []string{"2026-12-01", "2027-02-28", "2028-02-29"}
 	for _, s := range good {

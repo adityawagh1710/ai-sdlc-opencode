@@ -114,6 +114,45 @@ func ListReleases(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, res)
 }
 
+// CalendarCounts handles GET /api/releases/calendar.
+func CalendarCounts(w http.ResponseWriter, r *http.Request) {
+	if !guard(w, r, readLimiter) {
+		return
+	}
+	v, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam, "The query string is malformed.")
+		return
+	}
+	q, err := releases.ParseCalendar(v, now())
+	if err != nil {
+		paramError(w, err)
+		return
+	}
+	store, err := storeFn()
+	if err != nil {
+		unavailable(w)
+		return
+	}
+	etag, done, err := conditional(w, r, store, "calendar?"+q.CanonicalKey())
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if done {
+		return
+	}
+	ctx, cancel := httpx.DBContext(r)
+	defer cancel()
+	res, err := releases.MonthCounts(ctx, store.Reader, q)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	cacheable(w, etag)
+	httpx.JSON(w, http.StatusOK, res)
+}
+
 // SuggestReleases handles GET /api/releases/suggest.
 func SuggestReleases(w http.ResponseWriter, r *http.Request) {
 	if !guard(w, r, suggestLimiter) {
