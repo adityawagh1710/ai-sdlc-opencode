@@ -55,9 +55,11 @@ export function PersonalSections({ data }: { data: PersonalData }) {
     if (res.ok) router.refresh()
   }
 
+  // Optimistic, like the watchlist buttons: the switch moves at once and rolls back on failure.
   const setEmailSwitch = async (enabled: boolean) => {
+    setEmails(enabled)
     const res = await api('PUT', '/api/me/reminder-emails', { enabled })
-    if (res.ok) setEmails(enabled)
+    if (!res.ok) setEmails(!enabled)
     report(res.ok, enabled ? 'Reminder emails are on.' : 'Reminder emails are off.', res.ok ? undefined : res.error)
   }
 

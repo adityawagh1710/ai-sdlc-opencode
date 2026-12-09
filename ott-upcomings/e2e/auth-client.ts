@@ -19,6 +19,8 @@ export function uniqueEmail(tag = 'user'): string {
 }
 
 export interface CallOptions {
+  /** Another e2e app's origin; the main app by default. */
+  base?: string
   cookie?: string
   origin?: string | null
   ip?: string
@@ -28,11 +30,12 @@ export interface CallOptions {
 
 export async function call(method: string, path: string, body?: unknown, opts: CallOptions = {}): Promise<Response> {
   const headers: Record<string, string> = { 'X-Forwarded-For': opts.ip ?? uniqueIP() }
-  if (opts.origin !== null) headers.Origin = opts.origin ?? APP
+  const base = opts.base ?? APP
+  if (opts.origin !== null) headers.Origin = opts.origin ?? base
   if (opts.cookie) headers.Cookie = `__Host-ott_session=${opts.cookie}`
   const payload = opts.rawBody ?? (body === undefined ? undefined : JSON.stringify(body))
   if (payload !== undefined) headers['Content-Type'] = opts.contentType ?? 'application/json'
-  return fetch(`${APP}${path}`, { method, headers, body: payload, redirect: 'manual' })
+  return fetch(`${base}${path}`, { method, headers, body: payload, redirect: 'manual' })
 }
 
 /** The session token from a response's Set-Cookie, or "" if it clears the cookie. */

@@ -149,7 +149,7 @@ const personal: PersonalData = {
 }
 
 test('account sections manage the watchlist, reminders, platforms and the email switch', async () => {
-  const calls = mockFetch(204, 204, 200, 200, 500)
+  const calls = mockFetch(204, 204, 200, 200, 500, 500)
   render(<PersonalSections data={personal} />)
   expect(screen.getAllByRole('link', { name: 'Mirzapur · Season 4' })).toHaveLength(2)
   expect(screen.getByRole('link', { name: 'Title 5' })).toBeTruthy()
@@ -175,6 +175,9 @@ test('account sections manage the watchlist, reminders, platforms and the email 
 
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove Mirzapur' })))
   expect(screen.getByRole('alert')).toBeTruthy()
+
+  await act(async () => fireEvent.click(screen.getByLabelText('Send me reminder emails')))
+  expect((screen.getByLabelText('Send me reminder emails') as HTMLInputElement).checked).toBe(false)
   expect(screen.getAllByRole('link', { name: 'Mirzapur · Season 4' })).toHaveLength(1)
 })
 
