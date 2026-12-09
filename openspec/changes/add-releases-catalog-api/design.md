@@ -127,6 +127,7 @@ The target is local-first, personal use with performance as a first-class goal (
       - `perf`: the Go performance guard;
       - `e2e`: Playwright, uploading the report and traces on failure.
     - `security.yml`: `npm audit --audit-level=high`, `govulncheck ./...`, CodeQL (`javascript-typescript`, `go`), gitleaks and `actions/dependency-review-action`. It also runs weekly.
+      - **Found during apply:** CodeQL doesn't support `build-mode: none` for Go, and `autobuild` runs `go build ./...`, which stops at the `[id]` folder. The Go analysis therefore uses `build-mode: manual` and builds the same valid-package list as `vet:go`. JavaScript/TypeScript keeps `none`.
     - `dependabot.yml` covers npm, gomod and github-actions. Actions are pinned by SHA.
     - Lighthouse CI and Trivy are added by the web UI and Docker changes.
     - *Alternative:* SonarCloud. Rejected because it is an extra external account, and native thresholds plus golangci-lint cover the same ground.
