@@ -24,7 +24,9 @@
     "vet:go": "pkgs=$(bash scripts/go-packages.sh) && go vet $pkgs",
     "vuln:go": "pkgs=$(bash scripts/go-packages.sh) && go tool govulncheck $pkgs",
     "selftest:go": "bash scripts/go-gates-selftest.sh",
-    "dev:sample": "SEED_DEV_DATA=1 next dev --turbopack"
+    "dev:sample": "SEED_DEV_DATA=1 next dev --turbopack",
+    "sync": "node scripts/sync.mjs",
+    "sync:if-stale": "node scripts/sync.mjs --if-stale"
   },
   "dependencies": {
     "next": "16.5.1",
