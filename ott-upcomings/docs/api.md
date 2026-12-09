@@ -102,6 +102,41 @@ Up to 8 `{id, name, season, type}` suggestions, ordered by match quality (exact,
 curl 'http://localhost:3000/api/releases/suggest?q=pa'
 ```
 
+### `GET /api/releases/calendar?month=`
+
+Per-day counts of distinct upcoming titles for one IST month, for the release calendar.
+
+- `month` (`YYYY-MM`) is required, given once, and must be within 24 months of the current IST month.
+- The only other parameters allowed are the list's facet filters (`platform`, `genre`, `language`, `type`). They are validated in the same way.
+- `days` lists only the IST days that have releases, in date order. A title with several releases on one day counts once.
+- `month_only_count` counts the titles known only to the month ("sometime this month"). They are not on any day.
+- Stale releases are left out.
+
+```bash
+curl 'http://localhost:3000/api/releases/calendar?month=2026-12&platform=netflix'
+```
+
+```json
+{
+  "month": "2026-12",
+  "days": [{ "date": "2026-12-12", "count": 1 }],
+  "month_only_count": 0,
+  "last_updated": "2026-12-09T18:30:00Z"
+}
+```
+
+Any other parameter, a malformed month or an out-of-range month gives `400 invalid_param`. To list the titles behind a day, call `/api/releases?from=D&to=D` with the same filters.
+
+### Calendar page URL
+
+`/calendar` keeps its state in the URL, so a link restores the view exactly. The parameters are `month` (`YYYY-MM`), `day` (`YYYY-MM-DD`, inside `month`), `page` (the day list's page, used only with `day`), and the facet filters. For example:
+
+```text
+/calendar?month=2026-12&platform=netflix&day=2026-12-19
+```
+
+The page ignores invalid or out-of-range values and does not return an error. An invalid `month` falls back to the current IST month, and a `day` outside the month is dropped.
+
 ### `GET /api/health`
 
 `200 {"status":"ok"}` when the database is readable, otherwise `503 {"status":"unavailable"}`.
@@ -112,7 +147,7 @@ curl 'http://localhost:3000/api/health'
 
 ## Caching
 
-Successful list, detail and suggestion responses carry:
+Successful list, detail, calendar and suggestion responses carry:
 
 - `Cache-Control: public, max-age=60, stale-while-revalidate=600`;
 - a weak `ETag` built from the catalog data version, the IST date and the normalised request.
@@ -166,5 +201,8 @@ Every example above is exercised by `e2e/api/*.spec.ts` against a production bui
 | `/api/releases/1`, 404, bad id         | `detail and suggestions › detail …`                                                               |
 | `/api/releases/suggest?q=pa`           | `detail and suggestions › suggestions …`                                                          |
 | `/api/health`                          | `health reports ok without caching`                                                               |
+| Calendar counts, filters               | `calendar.spec › month counts …`, `calendar.spec › filters narrow the counts …`                   |
+| Calendar 400s, ETag / 304              | `calendar.spec › invalid months …`, `calendar.spec › a repeat request with the ETag …`            |
+| Calendar page URL                      | `ui/calendar.spec › a shared link restores …`, `ui/calendar.spec › invalid params are ignored …`  |
 | ETag / 304                             | `list › ETag and 304`                                                                             |
 | 400, 413, 414, 429                     | `validation and limits › …`                                                                       |

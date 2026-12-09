@@ -66,12 +66,12 @@ const facetSchemas: Record<FacetKey, z.ZodMiniType<string>> = {
 export type RawParams = URLSearchParams | Record<string, string | string[] | undefined>
 
 // isRealDay accepts only calendar dates that exist, e.g. rejects 2026-02-30.
-function isRealDay(s: string) {
+export function isRealDay(s: string): boolean {
   const ms = Date.parse(`${s}T00:00:00Z`)
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === s
 }
 
-function valuesOf(raw: RawParams, key: string): string[] {
+export function valuesOf(raw: RawParams, key: string): string[] {
   if (raw instanceof URLSearchParams) return raw.getAll(key)
   if (!Object.hasOwn(raw, key)) return []
   const v = raw[key]

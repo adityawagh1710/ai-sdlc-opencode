@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { istToday } from '../calendar-data'
 import { brokenApp, emptyApp, expectNoSeriousAxeViolations, uiClient } from './helpers'
 
 test.use(uiClient)
@@ -9,10 +10,17 @@ async function monsoonPath(page: Page) {
   return `/title/${items[0]?.id ?? 1}`
 }
 
+// The calendar with today's IST day selected, so grid, day list and agenda all render.
+const calendarDay = () => {
+  const day = istToday()
+  return `${day}&month=${day.slice(0, 7)}`
+}
+
 const pages: { name: string; url: (page: Page) => Promise<string> }[] = [
   { name: 'home', url: async () => '/' },
   { name: 'browse (filtered)', url: async () => '/browse?platform=netflix&genre=thriller&sort=popularity' },
   { name: 'detail', url: monsoonPath },
+  { name: 'calendar (day selected)', url: async () => '/calendar?day=' + calendarDay() },
   { name: 'empty', url: async () => `${emptyApp}/browse` },
   { name: 'error', url: async () => `${brokenApp}/` },
 ]
