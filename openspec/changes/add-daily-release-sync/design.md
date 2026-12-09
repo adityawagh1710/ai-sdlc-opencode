@@ -102,6 +102,11 @@ The app runs locally, often on a laptop that sleeps, under `next dev` (one proce
    - **Title matching:** by `title_key`. Watchmode and our records link through `tmdb_id` when present, so the same film from all three sources is one title.
    - **Upsert:** source records are upserted in batches of 200 per `BEGIN IMMEDIATE` transaction, using `INSERT ... ON CONFLICT DO UPDATE ... WHERE <any column differs>`. Affected `releases` rows are then recomputed in the same transaction, which keeps reruns idempotent.
    - `data_version` is bumped once, at the end, only if any `releases` or `titles` row changed.
+   - **Changed during apply:**
+     - **Package name:** the orchestrator lives in `internal/catalogsync`, not `internal/sync`, so it doesn't shadow the standard `sync` package that its heartbeat needs.
+     - **Version bumps:** `data_version` is bumped inside each write transaction that changed something, instead of once at the end. If a later transaction fails, the committed changes still invalidate ETags. A rerun with identical data still bumps nothing.
+     - **What counts as a change:** new or changed per-source records count too (`source_changes`), because they change the detail endpoint's contributing sources. A refreshed `last_seen_at` alone doesn't count.
+     - **Earlier titles:** a release whose title wasn't in this run's batches is linked to the stored title; it is skipped only when the title doesn't exist at all.
 
 7. **Lifecycle.**
    - After all batches, for each source with `Complete=true`: `UPDATE release_sources SET stale=1 WHERE source=? AND last_seen_at < run_start AND release in window`.
