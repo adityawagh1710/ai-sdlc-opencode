@@ -86,6 +86,14 @@ The app runs locally, often on a laptop that sleeps, under `next dev` (one proce
    - **Credit budget:** each run checks `watchmode_credits(day, used)` in the DB (default 80 a day, `WATCHMODE_DAILY_CREDITS`), and each request reserves a credit before it is sent. Once the budget is spent, the batch is marked incomplete. 80 × 30 = 2,400 credits a month, under the 2,500 allowance.
    - **Plan limits:** an endpoint rejected by the plan (`401`/`403` with a plan message) is skipped for the run and recorded as `plan_unsupported`. `/v1/releases/` is never called unless `WATCHMODE_PAID=1`.
    - **Freshness:** source records not refreshed within 30 days are deleted, as the free-plan terms require (decision 7). Task 2.6 verifies list-titles on the user's free key before relying on it.
+   - **Changed during apply (task 2.6):**
+     - **Discovery runs one list-titles query per platform,** with that platform's sub/free source ids and at most 2 pages each, instead of one combined query of up to 5 pages. A combined query doesn't say which of the services a hit is on, and finding out would cost a title-sources credit per hit. With about 10 mapped platforms, discovery costs about 10 credits a day, well within the budget.
+     - **List-titles hits carry no release date.** A hit TMDB already dated (`Input.Known`) uses TMDB's date at no cost. Otherwise one `/v1/title/{id}/details/` lookup (1 credit) supplies the date and Watchmode metadata, capped at 40 lookups per run. Hits beyond the cap make the batch incomplete.
+     - **Title keys:** a hit with a TMDB id links to `tmdb:movie:<id>`, or to `tmdb:tv:<id>:s1`, because list-titles filters a series by its first release. Hits without one get `wm:<id>`.
+     - **Plan rejection** is recognised as `401`/`402`/`403` with "plan" in the body. A `401` without it means a bad key and fails the source.
+     - **Stopping:** a `429` stops Watchmode for the run, and the batch is incomplete.
+     - **The source list** is cached in `meta` under `watchmode_sources` for 7 days.
+     - **Credits** are reserved atomically with `INSERT ... ON CONFLICT DO UPDATE ... WHERE used < budget RETURNING`, so concurrent runs can't overspend.
 
 6. **Merge, provenance and upsert.**
    - **Storage:** each source's data is stored as `release_sources(id, release_id, source, external_id, platform, release_at, date_precision, first_seen_at, last_seen_at, stale, UNIQUE(source, external_id, platform))`, which comes from catalog migration 001.
