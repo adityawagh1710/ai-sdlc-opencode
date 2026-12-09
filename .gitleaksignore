@@ -1,0 +1,7 @@
+# Reviewed gitleaks false positives, by exact fingerprint (commit:file:rule:line). The rules stay on everywhere else.
+# watchmode_test.go:24 is the fake Watchmode key used against the in-test fake server.
+# redact_test.go:13-16 are sample credentials fed to outbound.Redact on purpose, to prove they are scrubbed.
+f36e6504a2bec9a8a79af3582fe8bc51cef9f648:ott-upcomings/internal/sources/watchmode/watchmode_test.go:generic-api-key:24
+0edc7a3a661da85f0a25fbc08c3b340110a6cf70:ott-upcomings/internal/outbound/redact_test.go:generic-api-key:13
+0edc7a3a661da85f0a25fbc08c3b340110a6cf70:ott-upcomings/internal/outbound/redact_test.go:generic-api-key:15
+0edc7a3a661da85f0a25fbc08c3b340110a6cf70:ott-upcomings/internal/outbound/redact_test.go:generic-api-key:16
