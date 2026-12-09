@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -312,6 +313,11 @@ func TestErrorsAndStops(t *testing.T) {
 	if err != nil || b.Complete || len(b.Releases) != 1 {
 		t.Fatalf("broken endpoints: complete=%v releases=%v err=%v", b.Complete, b.Releases, err)
 	}
+	// Each reason the batch is incomplete is reported.
+	if got := fmt.Sprint(b.Skipped); !strings.Contains(got, "watchmode details: unexpected response shape 1x") ||
+		!strings.Contains(got, "watchmode title-sources: HTTP 500 1x") {
+		t.Fatalf("issues not reported: %v", got)
+	}
 
 	noSources := &fakeWM{override: map[string]func(http.ResponseWriter, *http.Request) bool{
 		"/v1/sources/": func(w http.ResponseWriter, _ *http.Request) bool {
@@ -352,6 +358,26 @@ func TestReserveCreditBasics(t *testing.T) {
 	_ = store.Close()
 	if _, err := ReserveCredit(ctx, store.Writer, day, 5); err == nil {
 		t.Fatal("closed DB accepted")
+	}
+}
+
+// Watchmode answers 404 for titles it doesn't know; that is not a failure.
+func TestUnknownTitleIsNotAFailure(t *testing.T) {
+	f := &fakeWM{override: map[string]func(http.ResponseWriter, *http.Request) bool{
+		"/v1/title/movie-103/sources/": func(w http.ResponseWriter, _ *http.Request) bool {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"success":false,"statusCode":404,"statusMessage":"Title not found."}`))
+			return true
+		},
+		"/v1/title/2/details/": func(w http.ResponseWriter, _ *http.Request) bool {
+			w.WriteHeader(http.StatusNotFound)
+			return true
+		},
+	}}
+	a, _ := setup(t, Config{}, f)
+	b, err := a.FetchWith(context.Background(), sources.SyncWindow(testNow), input())
+	if err != nil || !b.Complete || len(b.Skipped) != 0 || len(b.Releases) != 1 {
+		t.Fatalf("complete=%v skipped=%v releases=%v err=%v", b.Complete, b.Skipped, b.Releases, err)
 	}
 }
 
@@ -410,4 +436,29 @@ func TestCreditsNeverExceedBudgetProperty(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The real Watchmode India source list (2026-12-09) maps each platform to its
+// own sources only: channels resold via Amazon must not count as Prime Video.
+func TestRealIndiaSourceMapping(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "sources_in.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeWM{override: map[string]func(http.ResponseWriter, *http.Request) bool{
+		"/v1/sources/": func(w http.ResponseWriter, _ *http.Request) bool {
+			_, _ = w.Write(data)
+			return true
+		},
+	}}
+	a, _ := setup(t, Config{}, f)
+	r := &run{a: a, day: day, b: &sources.Batch{}, plan: map[string]bool{}}
+	if err := r.loadSources(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]string{203: "netflix", 26: "prime-video", 365: "prime-video", 371: "apple-tv", 447: "jiohotstar",
+		459: "sonyliv", 450: "zee5", 433: "sunnxt", 461: "mx-player"}
+	if fmt.Sprint(r.sources) != fmt.Sprint(want) {
+		t.Fatalf("mapping:\n got %v\nwant %v", r.sources, want)
+	}
 }

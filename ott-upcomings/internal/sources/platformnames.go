@@ -18,7 +18,7 @@ var platformNames = map[string][]string{
 	"zee5":       {"zee5", "zee 5"},
 	"aha":        {"aha video", "aha"},
 	"sunnxt":     {"sun nxt", "sunnxt"},
-	"apple-tv":   {"apple tv+", "apple tv plus", "apple tv"},
+	"apple-tv":   {"apple tv+", "apple tv plus", "apple tv", "appletv+", "appletv"},
 	"mx-player":  {"amazon mx player", "mx player"},
 	"hoichoi":    {"hoichoi"},
 }
