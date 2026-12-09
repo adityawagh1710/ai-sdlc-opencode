@@ -14,6 +14,8 @@ type Mode = 'signin' | 'signup'
 
 interface AuthFlowProps {
   mode: Mode
+  /** Where to go after signing in; already checked with safeReturnPath. */
+  returnTo?: string
 }
 
 interface EmailState {
@@ -25,7 +27,7 @@ const field =
   'h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50 focus:outline-none'
 
 /** Email step, then code step, in one tab. Email and code live only in component state, never in the URL. */
-export function AuthFlow({ mode }: AuthFlowProps) {
+export function AuthFlow({ mode, returnTo = '/account' }: AuthFlowProps) {
   const [emailState, submitEmail, sending] = useActionState<EmailState, FormData>(async (_prev, form) => {
     const email = String(form.get('email') ?? '')
     const res =
@@ -40,7 +42,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
     return res.ok ? { sentTo: email.trim() } : { error: res.error }
   }, {})
 
-  if (emailState.sentTo) return <CodeStep email={emailState.sentTo} />
+  if (emailState.sentTo) return <CodeStep email={emailState.sentTo} returnTo={returnTo} />
 
   return (
     <form action={submitEmail} className="grid gap-4" noValidate>
@@ -78,7 +80,7 @@ export function AuthFlow({ mode }: AuthFlowProps) {
   )
 }
 
-function CodeStep({ email }: { email: string }) {
+function CodeStep({ email, returnTo }: { email: string; returnTo: string }) {
   const router = useRouter()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
@@ -97,7 +99,7 @@ function CodeStep({ email }: { email: string }) {
     setError(undefined)
     const res = await api<{ user: Profile }>('POST', '/api/auth/verify-code', { email, code: full })
     if (res.ok) {
-      router.replace('/account')
+      router.replace(returnTo)
       router.refresh()
       return
     }

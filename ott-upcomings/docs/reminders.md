@@ -41,7 +41,7 @@ Because sending is due-based, a laptop that sleeps through some hours simply sen
 
 ## Unsubscribe links
 
-Each email carries `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers and a link to `/unsubscribe?t=...`. That page only shows a confirm button: a GET never changes anything, so link scanners can't unsubscribe anyone. Tokens hold the user id, the issue day and an HMAC of both under `AUTH_SECRET` (`AUTH_SECRET_PREVIOUS` still verifies during a rotation). They hold no email and don't expire.
+Each email carries `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers and a link to `/unsubscribe?t=...`. That page only shows a confirm button: a GET never changes anything, so link scanners can't unsubscribe anyone. Tokens hold the user id, the issue day and an HMAC of those plus the account's creation time under `AUTH_SECRET`, so a link never acts on a later account that reuses the id (`AUTH_SECRET_PREVIOUS` still verifies during a rotation). They hold no email and don't expire.
 
 ## Testing
 

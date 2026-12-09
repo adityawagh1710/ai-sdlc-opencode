@@ -15,7 +15,8 @@ export interface SessionInfo {
   current: boolean
 }
 
-async function read<T>(path: string, token: string): Promise<T | null> {
+/** GET path as the visitor; null on 401. */
+export async function read<T>(path: string, token: string): Promise<T | null> {
   const origin = `http://127.0.0.1:${process.env.PORT || '3000'}`
   const res = await fetch(`${origin}${path}`, {
     headers: { Cookie: `${SESSION_COOKIE}=${token}`, ...internalHeaders() },
@@ -27,7 +28,7 @@ async function read<T>(path: string, token: string): Promise<T | null> {
   return (await res.json()) as T
 }
 
-async function sessionToken(): Promise<string | undefined> {
+export async function sessionToken(): Promise<string | undefined> {
   return (await cookies()).get(SESSION_COOKIE)?.value
 }
 

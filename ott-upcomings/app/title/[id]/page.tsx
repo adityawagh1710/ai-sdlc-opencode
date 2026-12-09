@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
-import { cache } from 'react'
+import { cache, Suspense } from 'react'
 import { TitleDetailView } from '@/components/catalog/TitleDetailView'
 import { seasonLabel } from '@/components/catalog/TitleCard'
+import { ReminderSection } from '@/components/watchlist/ReminderSection'
 import { CatalogNotFound, getTitle } from '@/lib/catalog/api'
 
 const MAX_ID_DIGITS = 15
@@ -35,7 +36,15 @@ export default async function TitlePage({ params }: PageProps<'/title/[id]'>) {
   const { title, now } = await loadTitle((await params).id)
   return (
     <main className="mx-auto max-w-screen-2xl px-gutter py-8">
-      <TitleDetailView title={title} now={now} />
+      <TitleDetailView
+        title={title}
+        now={now}
+        reminders={
+          <Suspense fallback={null}>
+            <ReminderSection titleId={title.id} titleName={seasonLabel(title)} />
+          </Suspense>
+        }
+      />
     </main>
   )
 }

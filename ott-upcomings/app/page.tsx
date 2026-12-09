@@ -1,6 +1,7 @@
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { HomeSkeleton, HomeView } from '@/components/catalog/HomeView'
+import { PersonalRows } from '@/components/watchlist/PersonalRows'
 import { listReleases } from '@/lib/catalog/api'
 import { INLINE_CONTENT_DEADLINE_MS, settleWithin } from '@/lib/settle'
 
@@ -32,6 +33,10 @@ export default async function HomePage() {
           <HomeContent data={data} />
         </Suspense>
       )}
+      {/* Per-user rows stream in after the catalog and never hold it back. */}
+      <Suspense fallback={null}>
+        <PersonalRows />
+      </Suspense>
     </main>
   )
 }
