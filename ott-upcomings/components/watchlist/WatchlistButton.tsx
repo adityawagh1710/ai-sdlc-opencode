@@ -1,8 +1,7 @@
 'use client'
 
 import { Bookmark, BookmarkCheck } from 'lucide-react'
-import { useRouter } from 'next/navigation'
-import { signInHref } from '@/lib/return-path'
+import { goToSignIn } from '@/lib/return-path'
 import { toggleWatchlist, useIsWatched, useWatchlist } from '@/lib/watchlist/store'
 import { cn } from 'cn'
 
@@ -27,13 +26,12 @@ export function WatchlistButton({
   variant = 'icon',
   className,
 }: WatchlistButtonProps) {
-  const router = useRouter()
   const { status } = useWatchlist()
   const watched = useIsWatched(titleId)
 
   const onClick = async () => {
     const result = await toggleWatchlist(titleId, preferredPlatform)
-    if (result === 'signed-out') router.push(signInHref(`${window.location.pathname}${window.location.search}`))
+    if (result === 'signed-out') goToSignIn()
   }
 
   const label = watched ? `Remove ${titleName} from watchlist` : `Add ${titleName} to watchlist`

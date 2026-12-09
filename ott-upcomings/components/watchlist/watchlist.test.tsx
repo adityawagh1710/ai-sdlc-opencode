@@ -13,6 +13,8 @@ const push = vi.fn()
 const refresh = vi.fn()
 const router = { push, refresh }
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
+const goToSignIn = vi.fn()
+vi.mock('@/lib/return-path', async (load) => ({ ...(await load<object>()), goToSignIn: () => goToSignIn() }))
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }))
@@ -78,7 +80,6 @@ test('the toast clears itself after a few seconds', async () => {
 })
 
 test('a full button shows its state in words; signed-out visitors go to sign in and back', async () => {
-  window.history.replaceState(null, '', '/title/3?x=1')
   render(
     <>
       <WatchlistHydrator ids={[3]} />
@@ -88,7 +89,7 @@ test('a full button shows its state in words; signed-out visitors go to sign in 
   expect(screen.getByRole('button', { name: 'On your watchlist' })).toBeTruthy()
   act(() => hydrateWatchlist(null))
   await act(async () => fireEvent.click(screen.getByRole('button', { name: /watchlist/ })))
-  expect(push).toHaveBeenCalledWith('/signin?next=%2Ftitle%2F3%3Fx%3D1')
+  expect(goToSignIn).toHaveBeenCalled()
 })
 
 test('the reminder picker invites signed-out visitors to sign in', () => {

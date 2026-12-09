@@ -1,6 +1,6 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
-import { safeReturnPath, signInHref } from './return-path'
+import { describe, expect, it, vi } from 'vitest'
+import { goToSignIn, safeReturnPath, signInHref } from './return-path'
 
 describe('safeReturnPath', () => {
   it('keeps same-site paths with query and hash', () => {
@@ -42,4 +42,12 @@ describe('safeReturnPath', () => {
   it('builds the sign-in link', () => {
     expect(signInHref('/title/42')).toBe('/signin?next=%2Ftitle%2F42')
   })
+})
+
+it('goToSignIn sends the browser to sign in and back to the current page', () => {
+  const assign = vi.fn()
+  vi.stubGlobal('window', { location: { pathname: '/title/3', search: '?x=1', assign } })
+  goToSignIn()
+  expect(assign).toHaveBeenCalledWith('/signin?next=%2Ftitle%2F3%3Fx%3D1')
+  vi.unstubAllGlobals()
 })

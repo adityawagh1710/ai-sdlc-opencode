@@ -22,6 +22,11 @@ export function safeReturnPath(raw: string | string[] | null | undefined): strin
   }
 }
 
+/** Sends the browser to sign in, coming back to the current page afterwards. */
+export function goToSignIn(): void {
+  window.location.assign(signInHref(`${window.location.pathname}${window.location.search}`))
+}
+
 /** The sign-in URL that comes back to `path` afterwards. */
 export function signInHref(path: string): string {
   return `/signin?next=${encodeURIComponent(safeReturnPath(path))}`

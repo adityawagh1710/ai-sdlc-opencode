@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ListResponse } from '@/app/_preview/types'
 import { HomeSkeleton, HomeView } from '@/components/catalog/HomeView'
 import { BrowseSkeleton, BrowseView } from '@/components/browse/BrowseView'
+import { PersonalRows } from '@/components/watchlist/PersonalRows'
 import { INLINE_CONTENT_DEADLINE_MS } from '@/lib/settle'
 
 const listReleases = vi.fn<() => Promise<ListResponse>>()
@@ -16,10 +17,10 @@ const EMPTY: ListResponse = { items: [], total: 0, page: 1, page_size: 50, last_
 const later = (ms: number) => new Promise<ListResponse>((resolve) => setTimeout(() => resolve(EMPTY), ms))
 
 // Finds the first element of the given component type in a rendered tree.
-function find(node: ReactNode, type: unknown): ReactElement<{ fallback?: ReactElement }> | null {
+function find(node: ReactNode, type: unknown): ReactElement<{ fallback?: ReactElement; children?: ReactNode }> | null {
   if (Array.isArray(node)) return node.map((n) => find(n, type)).find(Boolean) ?? null
   if (!isValidElement<{ children?: ReactNode }>(node)) return null
-  if (node.type === type) return node as ReactElement<{ fallback?: ReactElement }>
+  if (node.type === type) return node as ReactElement<{ fallback?: ReactElement; children?: ReactNode }>
   return find(node.props.children, type)
 }
 
@@ -35,7 +36,10 @@ test('a fast read renders home and browse content inline, without a skeleton', a
   listReleases.mockResolvedValue(EMPTY)
   const home = await HomePage()
   expect(find(home, HomeView)).not.toBeNull()
-  expect(find(home, Suspense)).toBeNull()
+  // The only boundary is the per-user rows' (no fallback); catalog content never waits behind the skeleton.
+  const personal = find(home, Suspense)
+  expect(personal?.props.fallback).toBeNull()
+  expect(find(personal?.props.children, PersonalRows)).not.toBeNull()
 
   const page = await browse()
   expect(find(page, BrowseView)).not.toBeNull()
