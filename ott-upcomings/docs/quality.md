@@ -8,7 +8,7 @@ Every push to `main` and every pull request runs the gates below in GitHub Actio
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `npm run lint`                 | ESLint (next, typescript-eslint strict, jsx-a11y), no warnings allowed                           |
 | `npm run format:check`         | Prettier formatting (`npm run format` fixes it)                                                  |
-| `npm run typecheck`            | `tsc --noEmit`                                                                                   |
+| `npm run typecheck`            | `next typegen` (route types such as `PageProps`), then `tsc --noEmit`                            |
 | `gofmt -l internal app`        | Go formatting; must print nothing (`gofmt -w internal app` fixes it)                             |
 | `npm run vet:go`               | `go vet` on every package with a valid import path                                               |
 | `npm run lint:go`              | golangci-lint (govet, staticcheck, errcheck, gosec, revive, gofmt and more, see `.golangci.yml`) |

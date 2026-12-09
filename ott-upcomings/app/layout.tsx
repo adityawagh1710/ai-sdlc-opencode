@@ -12,7 +12,7 @@ import { MotionProvider } from '@/components/motion/Motion'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' })
+const inter = Inter({ subsets: ['latin'], display: 'swap', preload: false, variable: '--font-inter' })
 
 export const metadata: Metadata = {
   title: { default: 'OTT Upcoming Releases Tracker', template: '%s | OTT Upcoming' },

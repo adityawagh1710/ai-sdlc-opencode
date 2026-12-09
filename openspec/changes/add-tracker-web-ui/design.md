@@ -62,6 +62,7 @@ The app is local-first, with performance as a first-class goal. Requirements are
 
 6. **Fonts and theme.**
    - `next/font/google` with Inter variable (`display: 'swap'`, `adjustFontFallback`). It is downloaded at build time and self-hosted, so the browser contacts no third party. Devanagari and Tamil text fall back to system fonts.
+   - The font is not preloaded (`preload: false`). As a high-priority preload, its 49 KB competed with the LCP image on slow mobile networks and kept LCP at about 2.55 s in CI; without it LCP measured about 2.0 s, and the swap shifts layout by at most 0.014 thanks to the adjusted fallback metrics.
    - Theme: a nonce'd inline script in `<head>` (about 300 bytes) reads `localStorage.theme` and sets `class="dark|light"` before paint. No `next-themes` dependency.
 
 7. **CSP and headers in `proxy.ts`.**
