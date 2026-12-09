@@ -65,6 +65,16 @@ The app runs locally, often on a laptop that sleeps, under `next dev` (one proce
    - **Layer 2, local overrides:** `OVERRIDES_PATH`, default `data/overrides.json`, read from disk at runtime. A curator can edit it without rebuilding. Its entries replace layer-1 entries with the same (title, platform), and add new ones. A missing file means no overrides.
    - **Schema (both layers):** an array of `{title_key?, tmdb_id?, tmdb_type?, season?, name, type, platform, release_date ("YYYY-MM-DD" | "YYYY-MM" | null), languages[], genres[], reference_url (https), synopsis?, note?}`, validated in Go. `release_date` sets the precision. When `tmdb_id` is given, the title links to the TMDB title (shared `title_key`) and gets TMDB metadata. Otherwise the title is `ours:<slug>`, with our own synopsis and no poster, so the UI fallback art shows.
    - **Size cap:** 1 MB per layer.
+   - **Reference-link hosts (decided during apply):** the shared host allow-list lives in `internal/linkhosts/link-hosts.json`, not `config/link-hosts.json` as `add-tracker-web-ui` design decision 10 assumed.
+     - Go's `go:embed` can't reach a parent directory, so a file under `config/` can't be embedded by `internal/sources/ours`.
+     - Code outside `internal/` and `app/` is also skipped by the Go gates (`scripts/go-packages.sh`).
+     - The web UI imports the same JSON file from its new path, so there is still exactly one list. `add-tracker-web-ui` must update its path reference when it's applied.
+   - **Validation details (apply):**
+     - Unknown fields are rejected.
+     - Titles without a TMDB id get `ours:<slug>`, with `-s<n>` for seasons. A non-Latin name needs an explicit `title_key`.
+     - `curated_at` is optional per entry, but the shipped dataset's CI test requires it.
+     - An unreadable overrides file applies layer 1 only and marks the batch incomplete, so override-backed releases aren't marked stale by a typo.
+     - Entries outside the window are dropped silently, while TBA entries are always kept.
    - **Separate from test fixtures:** the fictional seed from the catalog change (`SEED_DEV_DATA`) is test and demo data only. It is never mixed into `ours`, so real users never see invented titles.
 
 5. **Watchmode adapter (free plan).** Enabled when `WATCHMODE_API_KEY` is set. It uses the `X-API-Key` header and `regions=IN` only, so one of the free plan's three countries.
