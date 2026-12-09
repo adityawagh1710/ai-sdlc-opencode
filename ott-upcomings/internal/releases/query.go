@@ -309,7 +309,8 @@ func List(ctx context.Context, r *sql.DB, q Query, now time.Time) (ListResult, e
 
 // loadTitles loads summary columns for ids, in any order.
 func loadTitles(ctx context.Context, r *sql.DB, ids []any, fn func(TitleSummary)) error {
-	q := "SELECT t.id, t.name, t.type, t.season, t.poster_url, t.popularity, t.metadata_source " + // #nosec G202 -- fixed SQL fragments only; all request values are bound parameters
+	// Titles without a poster show their backdrop on cards rather than the placeholder.
+	q := "SELECT t.id, t.name, t.type, t.season, COALESCE(t.poster_url, t.backdrop_url), t.popularity, t.metadata_source " + // #nosec G202 -- fixed SQL fragments only; all request values are bound parameters
 		"FROM titles t WHERE t.id IN (" + placeholders(len(ids)) + ")"
 	rows, err := r.QueryContext(ctx, q, ids...)
 	if err != nil {

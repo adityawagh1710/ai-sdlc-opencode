@@ -460,3 +460,27 @@ func TestQueryErrorsSurface(t *testing.T) {
 		t.Fatal("get on closed db succeeded")
 	}
 }
+
+func TestCardsFallBackToTheBackdrop(t *testing.T) {
+	f := standard(t)
+	ctx := context.Background()
+	backdrop := "https://image.tmdb.org/t/p/w780/backdrop.jpg"
+	if _, err := f.s.Writer.ExecContext(ctx, "UPDATE titles SET poster_url = NULL, backdrop_url = ? WHERE id = ?", backdrop, f.id["m1"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Writer.ExecContext(ctx, "UPDATE titles SET poster_url = NULL, backdrop_url = NULL WHERE id = ?", f.id["s5"]); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range f.list("").Items {
+		switch it.ID {
+		case f.id["m1"]:
+			if it.PosterURL == nil || *it.PosterURL != backdrop {
+				t.Fatalf("no poster: want the backdrop, got %v", it.PosterURL)
+			}
+		case f.id["s5"]:
+			if it.PosterURL != nil {
+				t.Fatalf("no poster or backdrop: want nil, got %v", *it.PosterURL)
+			}
+		}
+	}
+}

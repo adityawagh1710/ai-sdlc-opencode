@@ -102,6 +102,8 @@
   {
     "name": "Harry Potter and the Philosopher's Stone",
     "type": "series",
+    "tmdb_id": 224377,
+    "tmdb_type": "tv",
     "season": 1,
     "platform": "jiohotstar",
     "release_date": "2026-12-25",
@@ -158,6 +160,8 @@
   {
     "name": "Donga Naa Koduku",
     "type": "movie",
+    "tmdb_id": 1641520,
+    "tmdb_type": "movie",
     "platform": "netflix",
     "release_date": "2026-12-11",
     "languages": ["te"],
@@ -170,6 +174,8 @@
   {
     "name": "John Doe",
     "type": "movie",
+    "tmdb_id": 1655020,
+    "tmdb_type": "movie",
     "platform": "netflix",
     "release_date": "2026-12-11",
     "languages": ["ta"],
@@ -182,6 +188,8 @@
   {
     "name": "Prahaar: The Ujjwal Nikam Story",
     "type": "movie",
+    "tmdb_id": 1081010,
+    "tmdb_type": "movie",
     "platform": "netflix",
     "release_date": "2026-12-11",
     "languages": ["hi"],
@@ -296,6 +304,8 @@
   {
     "name": "Maxton Hall - The World Between Us",
     "type": "series",
+    "tmdb_id": 250670,
+    "tmdb_type": "tv",
     "season": 3,
     "platform": "prime-video",
     "release_date": "2026-12-09",
@@ -323,6 +333,8 @@
   {
     "name": "Beast Games: World Champions",
     "type": "series",
+    "tmdb_id": 249522,
+    "tmdb_type": "tv",
     "season": 3,
     "platform": "prime-video",
     "release_date": "2026-12-16",
@@ -497,6 +509,9 @@
   {
     "name": "Scam 2010",
     "type": "series",
+    "tmdb_id": 254580,
+    "tmdb_type": "tv",
+    "season": 1,
     "platform": "sonyliv",
     "release_date": "2027-01-15",
     "languages": ["hi"],
@@ -509,6 +524,8 @@
   {
     "name": "Maharani",
     "type": "series",
+    "tmdb_id": 126098,
+    "tmdb_type": "tv",
     "season": 5,
     "platform": "sonyliv",
     "release_date": "2027-02",
