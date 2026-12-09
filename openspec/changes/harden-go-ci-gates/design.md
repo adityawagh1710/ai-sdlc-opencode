@@ -20,7 +20,8 @@ See `proposal.md` (Why) for the motivation. Current state:
 **Non-Goals:**
 - Changing which linters or rules run, or any coverage or perf threshold.
 - A self-test for the `perf` budget or for CodeQL findings. Planting slow code or a reliable CodeQL alert is brittle; perf is already covered by its own budget test.
-- Changing the TypeScript gates (the earlier canary, PR #4, already covered ESLint and gitleaks).
+- Changing ESLint, Prettier, `tsc` or gitleaks. The earlier canary (PR #4) showed they fail on bad code. Only the TypeScript coverage gate changes (decision 7).
+- A self-test for the TypeScript gates like the Go one. The coverage gate gets its own guards in decision 7 instead.
 - Aligning the local Go toolchain with CI's. `openspec/config.yaml` allows Go 1.26 as a fallback; `docs/quality.md` only notes that govulncheck then also reports standard-library issues that CI's Go 1.27.5 doesn't have.
 - Running static checks on the bracketed route files themselves. They stay one-line forwards into `internal/api`, which every gate checks (see Risks).
 
@@ -74,6 +75,23 @@ See `proposal.md` (Why) for the motivation. Current state:
 
 6. **Source spec gap.** The source spec and the catalog design (decision 14) list govulncheck, gosec and the coverage gate but don't say how they handle bracketed route folders or how a gate's failure path is verified. This change fills that gap. No requirement changes, so there's no spec delta (`skip_specs: true`).
 
+7. **A TypeScript coverage gate that can't pass on nothing.** Added during apply (found on PR #5): the gate reported `Unknown% (0/0)` and passed.
+   - **No test files fails:** remove `passWithNoTests` from `vitest.config.ts`.
+   - **Zero measured statements fails:** add the `json-summary` coverage reporter and `scripts/check-coverage-nonempty.mjs`, which reads `coverage/coverage-summary.json` and exits non-zero when `total.statements.total` is 0. `test:coverage` becomes `vitest run --coverage && node scripts/check-coverage-nonempty.mjs`. Vitest's own thresholds treat 0/0 as passing, which is why the separate check is needed. It's `.mjs`, outside the `scripts/**/*.{ts,mts}` coverage pattern, so it doesn't measure itself.
+   - **What counts:** coverage `include` adds `app/**/*.{ts,tsx}`. It excludes:
+     - Next.js entry files (`app/**/{layout,page,loading,error,not-found}.tsx`) and `route.ts` handlers, which run inside the framework and are covered by Playwright against the production build;
+     - `app/_preview/ReleasePreview.tsx`, the temporary client component that `add-tracker-web-ui` replaces. Unit-testing it would need jsdom and Testing Library for code due to be deleted, so it's covered end to end instead.
+
+     Anything else under `app/`, including future components, counts, and new excluded files need an explicit decision.
+   - **Tests now:** `app/_preview/types.test.ts` unit-tests `platformInfo` and `formatRelease`. It includes the IST day boundary (18:30Z) and month/TBA precision, plus a fast-check property that a `day`-precision release always formats to its IST calendar date. These run in Vitest's default Node environment.
+   - **End-to-end backing for the exclusions:** `e2e/ui/preview.spec.ts` runs against the production build with seed data. It checks that `/` lists seeded titles, that a platform filter narrows them, that the detail panel opens and closes with Escape, and that axe finds no WCAG A/AA violations.
+   - **Found during apply:**
+     - axe reported 14 `color-contrast` violations on the preview. White text on the `sky-600`, `amber-600`, `orange-600` and `yellow-600` platform chips had contrast of 2.93 to 4.02, and `text-zinc-500` metadata text had 3.67 to 4.12; AA needs 4.5. They were fixed in the preview: the chips moved to the `-700` shades in `app/_preview/types.ts`, and the text moved to `text-zinc-400`. The axe rules weren't relaxed.
+     - Playwright 1.65 can't download its browsers on Ubuntu 20.04, the developer machine's OS. Local UI e2e runs used the installed Google Chrome through a temporary config with `channel: 'chrome'`, kept outside the repo; CI uses Playwright's Chromium on `ubuntu-latest`. The repo config stays unchanged.
+   - *Alternative:* add jsdom and Testing Library and unit-test `ReleasePreview.tsx`. Rejected because it adds two dependencies and about 300 lines of tests for a component due to be deleted. `add-tracker-web-ui` will set up component testing for the real UI.
+   - *Alternative:* keep `passWithNoTests` and rely only on the zero-statement check. Rejected because the two failures differ ("no tests at all" against "tests that measure nothing"), and each deserves its own message.
+   - The change keeps its name. Renaming an OpenSpec change mid-apply would break links from PR #5, and the TypeScript work is a small, related part of it.
+
 ## Risks / Trade-offs
 
 - [Bracketed route files get no vet, lint or vulnerability scan] → They stay one-line forwards into `internal/api` (catalog design decision 1), which every gate checks, and `next build` type-checks them. Code review keeps them that thin.
@@ -81,6 +99,8 @@ See `proposal.md` (Why) for the motivation. Current state:
 - [The govulncheck canary depends on GO-2022-1059 staying in the vulnerability database] → Withdrawn advisories are rare. If it disappears, the self-test fails with "marker not found", not a false pass, and the canary is switched to another fixed historical advisory.
 - [The self-test downloads an old `golang.org/x/text` into the shared module cache] → It's read-only and never added to the real `go.mod`. CI runners are throwaway.
 - [Tool dependencies add entries to `go.sum` and Dependabot PRs] → An accepted cost for a pinned, reviewable govulncheck version.
+- [Counting `app/**` makes the 80% TypeScript threshold bite as soon as `add-tracker-web-ui` adds components] → That's intended. It's the gate working, and that change must land component tests with its code.
+- [The axe check may find existing accessibility defects in the preview page] → Fix them in the preview, which is small and temporary. Don't relax the axe rules.
 - [A scheduled-only self-test finds a broken gate up to a week late] → `workflow_dispatch` allows an on-demand run, and the docs ask for a local run whenever gate config changes.
 
 ## Migration Plan
