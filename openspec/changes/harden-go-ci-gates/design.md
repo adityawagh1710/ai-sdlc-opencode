@@ -1,0 +1,86 @@
+# Design
+
+## Context
+
+See `proposal.md` (Why) for the motivation. Current state:
+- Next.js Go routes live in folders such as `app/api/releases/[id]`. The brackets make the folder an invalid Go import path, so `go list ./...`, `go vet ./...`, `govulncheck ./...` and golangci-lint on `./app/...` all fail on it before checking anything. `next build` compiles these folders instead.
+- To work around that, three places each filter `go list` themselves with `{{if not .Error}}`: `vet:go`, `lint:go` (which prints directories) and the CodeQL Go build step. govulncheck in `/.github/workflows/security.yml` uses a hand-written list instead.
+- The `{{if not .Error}}` filter drops a package for **any** `go list` error, not only for a bracketed path. A Go syntax error doesn't set `.Error` (checked 2026-12-09), so vet and lint still see such files. But other load errors could make a package silently drop out of every gate.
+- CI installs govulncheck as `golang.org/x/vuln/cmd/govulncheck@latest`, so it's unpinned and Dependabot can't track it.
+- On 2026-12-09, a local canary in a throwaway worktree confirmed that gofmt, `go vet`, golangci-lint (gosec G401/G501, errcheck), the 80% coverage gate (which dropped to 65.0%) and govulncheck (GO-2022-1059 via `golang.org/x/text` v0.3.7) each fail on bad code. No automated check repeats this.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Every Go gate checks the same package set, defined in one place, and a new route folder is picked up without editing any workflow.
+- A package is skipped only for the known bracketed-route case, and every skip is printed.
+- Contributors can re-run the Go gate self-test, and CI runs it automatically, so a gate that stops failing on bad code is noticed.
+- govulncheck runs at the same pinned version locally and in CI.
+
+**Non-Goals:**
+- Changing which linters or rules run, or any coverage or perf threshold.
+- A self-test for the `perf` budget or for CodeQL findings. Planting slow code or a reliable CodeQL alert is brittle; perf is already covered by its own budget test.
+- Changing the TypeScript gates (the earlier canary, PR #4, already covered ESLint and gitleaks).
+- Aligning the local Go toolchain with CI's. `openspec/config.yaml` allows Go 1.26 as a fallback; `docs/quality.md` only notes that govulncheck then also reports standard-library issues that CI's Go 1.27.5 doesn't have.
+- Running static checks on the bracketed route files themselves. They stay one-line forwards into `internal/api`, which every gate checks (see Risks).
+
+## Decisions
+
+1. **One package lister: `scripts/go-packages.sh`.** It runs `go list -e` over `./internal/... ./app/...` and prints one import path per line by default, or one directory per line with `--dirs`, for golangci-lint.
+   - It skips a package only when its error is `malformed import path` **and** its path contains `[`. Each skip is reported on stderr as `go-packages: skipped <dir> (bracketed route folder, compiled by next build)`.
+   - Any other `go list` error makes the script exit non-zero, so the gate that called it fails instead of quietly checking less.
+   - There's no Go logic here, so no `internal/` package owns it. It's a build script beside `scripts/go-coverage.sh`.
+   - *Alternative:* keep the inline `go list` templates and fix each one. Rejected because four copies of the same filter drift, which is exactly how govulncheck ended up with a hand-written list.
+   - *Alternative:* rename route folders to avoid brackets. Rejected because Next.js requires `[id]` for dynamic segments.
+
+2. **All Go gates use the lister.**
+   - `vet:go` runs `go vet $(bash scripts/go-packages.sh)`.
+   - `lint:go` runs `golangci-lint run $(bash scripts/go-packages.sh --dirs)`.
+   - The new `vuln:go` runs `go tool govulncheck $(bash scripts/go-packages.sh)`.
+   - The CodeQL Go build runs `go build $(bash scripts/go-packages.sh)`.
+
+   CI calls the npm scripts (`npm run vuln:go`) rather than repeating the commands, the same way `lint:go` is already called. `scripts/go-coverage.sh` stays on `./internal/...` on purpose: route packages can't be unit-tested and are excluded from coverage (catalog design decision 13).
+
+3. **Pin govulncheck as a Go tool dependency.** Add it with `go get -tool golang.org/x/vuln/cmd/govulncheck@<version>`, which uses the Go 1.24+ `tool` directive and `go.mod` already targets 1.26. Run it with `go tool govulncheck`.
+   - The version then sits in `go.mod`/`go.sum`, Dependabot's existing `gomod` entry updates it, and local runs and CI use the same build.
+   - Tool dependencies aren't linked into the app, and govulncheck's source scan only follows code the app actually calls, so they don't add findings.
+   - *Alternative:* `go install ...@vX.Y.Z` in the workflow. Rejected because Dependabot can't see or bump a version written inside a `run:` line.
+
+4. **Self-test: `scripts/go-gates-selftest.sh`, exposed as `npm run selftest:go`.**
+   - **Isolation:** it creates a detached `git worktree` of `HEAD` in a `mktemp -d` directory and removes it on exit (`trap`). The real working tree, `go.mod` and branch are never touched; only the shared module cache gains a download.
+   - **Baseline first:** it runs each gate on the clean copy and requires it to pass. A gate that already fails proves nothing about the canary.
+   - **One canary per gate:** before each canary, the copy is reset with `git checkout -- . && git clean -fdq`. Each canary is planted alone, so an earlier failing step (for example gofmt in the `lint` job) can't hide a later gate.
+   - **Expected reason, not just a non-zero exit:** each check asserts the exit code is non-zero **and** the output contains a marker:
+
+     | Gate | Canary | Required marker |
+     | --- | --- | --- |
+     | gofmt | an unformatted file | the canary's path in `gofmt -l` |
+     | `vet:go` | `fmt.Sprintf("%d", "x")` | `wrong type` |
+     | `lint:go` | `crypto/md5` use and an unchecked `os.Remove` | `G401` and `errcheck` |
+     | `coverage:go` | untested statements | `below 80%` |
+     | `vuln:go` | `golang.org/x/text@v0.3.7` plus `language.ParseAcceptLanguage` | `GO-2022-1059` |
+
+     govulncheck's misleading `malformed import path` failure is the reason a bare exit code isn't enough.
+   - **Coverage canary size:** it reads the total statement count `T` from the baseline coverage profile and generates `T` untested statements. That halves coverage whatever the codebase size, so the canary keeps working as code grows.
+   - **Output:** a pass/fail table, and a non-zero exit if any gate didn't fail as expected.
+   - *Alternative:* permanent canary files behind a build tag. Rejected because gates that exclude build tags wouldn't see them, and the files would be one config slip away from shipping.
+
+5. **CI wiring for the self-test.** Add `workflow_dispatch` to `security.yml`'s triggers and a `go-gates-selftest` job that runs only for `schedule` (the existing Monday 09:00 IST run) and `workflow_dispatch`. It's not a required status check, because it doesn't run on pull requests.
+   - *Alternative:* run it on every pull request. Rejected for now: it repeats the race-enabled Go tests twice (baseline and canary) and adds several minutes to every PR for a check that only matters when gate config changes. Contributors who change `package.json` Go scripts, `.golangci.yml`, `scripts/` or the workflows run `npm run selftest:go` locally; `docs/quality.md` says so.
+
+6. **Source spec gap.** The source spec and the catalog design (decision 14) list govulncheck, gosec and the coverage gate but don't say how they handle bracketed route folders or how a gate's failure path is verified. This change fills that gap. No requirement changes, so there's no spec delta (`skip_specs: true`).
+
+## Risks / Trade-offs
+
+- [Bracketed route files get no vet, lint or vulnerability scan] → They stay one-line forwards into `internal/api` (catalog design decision 1), which every gate checks, and `next build` type-checks them. Code review keeps them that thin.
+- [The lister failing on an unexpected `go list` error could block CI] → That's intended: a loud failure beats a gate quietly checking less. The error message names the package and the error.
+- [The govulncheck canary depends on GO-2022-1059 staying in the vulnerability database] → Withdrawn advisories are rare. If it disappears, the self-test fails with "marker not found", not a false pass, and the canary is switched to another fixed historical advisory.
+- [The self-test downloads an old `golang.org/x/text` into the shared module cache] → It's read-only and never added to the real `go.mod`. CI runners are throwaway.
+- [Tool dependencies add entries to `go.sum` and Dependabot PRs] → An accepted cost for a pinned, reviewable govulncheck version.
+- [A scheduled-only self-test finds a broken gate up to a week late] → `workflow_dispatch` allows an on-demand run, and the docs ask for a local run whenever gate config changes.
+
+## Migration Plan
+
+- Land in one pull request. The required status checks keep their names, so branch protection doesn't change.
+- Verify on that pull request that every required check is green, then trigger the `go-gates-selftest` job once with `workflow_dispatch` and confirm it passes.
+- **Rollback:** revert the pull request. The previous inline filters and hand-written govulncheck list come back unchanged.
