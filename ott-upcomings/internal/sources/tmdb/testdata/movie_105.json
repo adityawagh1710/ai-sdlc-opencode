@@ -1,0 +1,59 @@
+{
+ "id": 105,
+ "title": "Two Platform Film",
+ "original_language": "hi",
+ "overview": "Synopsis of Two Platform Film.",
+ "popularity": 89.5,
+ "genres": [
+  {
+   "id": 18
+  }
+ ],
+ "spoken_languages": [
+  {
+   "iso_639_1": "hi"
+  }
+ ],
+ "release_dates": {
+  "results": [
+   {
+    "iso_3166_1": "US",
+    "release_dates": [
+     {
+      "release_date": "2026-12-20T00:00:00.000Z",
+      "type": 4,
+      "note": "Hulu"
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "IN",
+    "release_dates": [
+     {
+      "release_date": "2027-01-02T00:00:00.000Z",
+      "type": 4,
+      "note": "JioHotstar"
+     },
+     {
+      "release_date": "2026-12-19T00:00:00.000Z",
+      "type": 4,
+      "note": "Prime Video"
+     },
+     {
+      "release_date": "2026-12-30T00:00:00.000Z",
+      "type": 6,
+      "note": "Prime Video"
+     }
+    ]
+   }
+  ]
+ },
+ "watch/providers": {
+  "results": {
+   "IN": {
+    "link": "https://www.themoviedb.org/x",
+    "flatrate": []
+   }
+  }
+ }
+}
