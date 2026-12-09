@@ -115,15 +115,22 @@ func unsubscribe(query, body, contentType string) *httptest.ResponseRecorder {
 func TestUnsubscribeTokens(t *testing.T) {
 	s, _ := setupUser(t)
 	keys := reminders.Keys{Current: []byte(strings.Repeat("s", 32))}
-	tok := reminders.UnsubscribeToken(keys, 1, fixedNow)
+	var created string
+	if err := s.Reader.QueryRow(`SELECT created_at FROM users WHERE id = 1`).Scan(&created); err != nil {
+		t.Fatal(err)
+	}
+	tok := reminders.UnsubscribeToken(keys, 1, created, fixedNow)
+	stale := reminders.UnsubscribeToken(keys, 1, "2000-01-01T00:00:00Z", fixedNow)
 	bad := tok[:len(tok)-2] + "AA"
 	if tok == bad {
 		bad = tok[:len(tok)-2] + "BB"
 	}
 	for name, w := range map[string]*httptest.ResponseRecorder{
 		"tampered": unsubscribe("t="+bad, "", "application/x-www-form-urlencoded"),
-		"missing":  unsubscribe("", "", "application/x-www-form-urlencoded"),
-		"bad json": unsubscribe("", `{`, "application/json"),
+		// Same id, earlier account: a link sent before the id was reused.
+		"other account": unsubscribe("t="+stale, "", "application/x-www-form-urlencoded"),
+		"missing":       unsubscribe("", "", "application/x-www-form-urlencoded"),
+		"bad json":      unsubscribe("", `{`, "application/json"),
 	} {
 		if w.Code != http.StatusBadRequest || errCode(t, w) != CodeInvalidToken {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)

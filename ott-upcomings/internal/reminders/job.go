@@ -148,7 +148,8 @@ func sendUser(ctx context.Context, w *sql.DB, o Options, userID int64, now time.
 	defer func() { _ = tx.Rollback() }()
 	var email string
 	var name sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT email, display_name FROM users WHERE id = ?`, userID).Scan(&email, &name); err != nil {
+	var createdAt string
+	if err := tx.QueryRowContext(ctx, `SELECT email, display_name, created_at FROM users WHERE id = ?`, userID).Scan(&email, &name, &createdAt); err != nil {
 		return fmt.Errorf("reminders: user: %w", err)
 	}
 	var sentToday int
@@ -176,7 +177,7 @@ func sendUser(ctx context.Context, w *sql.DB, o Options, userID int64, now time.
 		return err
 	}
 	if len(items) > 0 {
-		m, err := Digest(email, name.String, items, o.Origin, UnsubscribeToken(o.Keys, userID, now), now)
+		m, err := Digest(email, name.String, items, o.Origin, UnsubscribeToken(o.Keys, userID, createdAt, now), now)
 		if err != nil {
 			return fmt.Errorf("reminders: digest: %w", err)
 		}

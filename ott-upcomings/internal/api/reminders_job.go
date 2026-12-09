@@ -125,11 +125,6 @@ func PostUnsubscribe(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, CodeInvalidToken, "This unsubscribe link is not valid.")
 		return
 	}
-	userID, err := reminders.VerifyUnsubscribe(reminders.Keys{Current: c.Secret, Previous: c.PreviousSecret}, token)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, CodeInvalidToken, "This unsubscribe link is not valid.")
-		return
-	}
 	store, err := storeFn()
 	if err != nil {
 		unavailable(w)
@@ -137,6 +132,20 @@ func PostUnsubscribe(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := httpx.DBContext(r)
 	defer cancel()
+	userID, err := reminders.VerifyUnsubscribe(reminders.Keys{Current: c.Secret, Previous: c.PreviousSecret}, token,
+		func(id int64) (string, error) {
+			var created string
+			err := store.Reader.QueryRowContext(ctx, `SELECT created_at FROM users WHERE id = ?`, id).Scan(&created)
+			return created, err
+		})
+	if errors.Is(err, reminders.ErrInvalidToken) {
+		httpx.Error(w, http.StatusBadRequest, CodeInvalidToken, "This unsubscribe link is not valid.")
+		return
+	}
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
 	if _, err := store.Writer.ExecContext(ctx, `UPDATE users SET reminder_emails_enabled = 0 WHERE id = ?`, userID); err != nil {
 		httpx.Internal(w, r, err)
 		return
