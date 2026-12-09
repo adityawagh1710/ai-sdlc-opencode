@@ -6,6 +6,7 @@ on:
   pull_request:
   schedule:
     - cron: '30 3 * * 1' # weekly, Monday 09:00 IST
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -79,6 +80,27 @@ jobs:
           mapfile -t pkgs <<<"$pkgs"
           go build "${pkgs[@]}"
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+
+  # Proves every Go gate still fails on planted bad code. Weekly and on demand
+  # only, so it is not a required check; see docs/quality.md.
+  go-gates-selftest:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: ott-upcomings/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Same golangci-lint version as the lint job in ci.yml.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          install-only: true
+      - run: npm run selftest:go
 
   gitleaks:
     runs-on: ubuntu-latest
