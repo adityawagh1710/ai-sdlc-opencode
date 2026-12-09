@@ -114,6 +114,8 @@ type Batch struct {
 	Skipped    []Skip
 	Unmapped   int
 	Requests   int
+	// OldCurated counts curated entries last reviewed more than 60 days ago.
+	OldCurated int
 	// Complete is true only when the source was fetched in full; only then may
 	// its missing records be marked stale.
 	Complete bool
