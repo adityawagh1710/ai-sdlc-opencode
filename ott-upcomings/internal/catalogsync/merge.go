@@ -114,6 +114,20 @@ func Apply(ctx context.Context, w *sql.DB, batches []sources.Batch, runStart tim
 		}
 	}
 
+	// A release may reference a title imported in an earlier run (for example,
+	// a curated date for a TMDB title that TMDB didn't return today).
+	for k := range groups {
+		if _, ok := ids[k.title]; ok {
+			continue
+		}
+		var id int64
+		err := w.QueryRowContext(ctx, "SELECT id FROM titles WHERE title_key = ?", k.title).Scan(&id)
+		if err == nil {
+			ids[k.title] = id
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return total, ids, err
+		}
+	}
 	gks := make([]groupKey, 0, len(groups))
 	for k := range groups {
 		if _, ok := ids[k.title]; ok {
