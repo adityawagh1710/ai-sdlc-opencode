@@ -45,3 +45,9 @@ func Platforms() []string { return append([]string(nil), platformList...) }
 
 // ValidPlatform reports whether p is an allow-listed platform slug.
 func ValidPlatform(p string) bool { return platforms[p] }
+
+// ValidGenre reports whether g is an allow-listed genre slug.
+func ValidGenre(g string) bool { return genres[g] }
+
+// ValidLanguage reports whether l is an allow-listed ISO 639-1 code.
+func ValidLanguage(l string) bool { return languages[l] }
