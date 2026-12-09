@@ -1,28 +1,50 @@
 package releases
 
+import (
+	_ "embed"
+	"encoding/json"
+)
+
 // Allow-lists for facet filters. Values outside these sets are rejected with
 // 400 invalid_param, so filter values can never reach SQL unchecked.
+// facets.json is the single source of truth: this package embeds it and the
+// web UI's URL schema (lib/catalog/params.ts) imports the same file.
 
-var platformList = []string{
-	"netflix", "prime-video", "jiohotstar", "sonyliv", "zee5", "aha", "sunnxt",
-	"apple-tv", "mx-player", "hoichoi", "others",
+//go:embed facets.json
+var facetsRaw []byte
+
+type facetFile struct {
+	Platforms []string `json:"platforms"`
+	Types     []string `json:"types"`
+	Genres    []string `json:"genres"`
+	Languages []string `json:"languages"` // ISO 639-1 codes
+	Sorts     []string `json:"sorts"`
 }
 
-var typeList = []string{"movie", "series"}
+var facetLists = mustLoadFacets(facetsRaw)
 
-var genreList = []string{
-	"action", "adventure", "animation", "biography", "comedy", "crime", "documentary",
-	"drama", "family", "fantasy", "history", "horror", "kids", "music", "mystery",
-	"reality", "romance", "sci-fi", "sport", "thriller", "war", "western",
+var (
+	platformList = facetLists.Platforms
+	typeList     = facetLists.Types
+	genreList    = facetLists.Genres
+	languageList = facetLists.Languages
+	sortList     = facetLists.Sorts
+)
+
+// mustLoadFacets panics at startup if the embedded allow-lists are malformed
+// or any list is empty, since every request depends on them.
+func mustLoadFacets(b []byte) facetFile {
+	var f facetFile
+	if err := json.Unmarshal(b, &f); err != nil {
+		panic("releases: facets.json is invalid: " + err.Error())
+	}
+	for _, l := range [][]string{f.Platforms, f.Types, f.Genres, f.Languages, f.Sorts} {
+		if len(l) == 0 {
+			panic("releases: facets.json has an empty list")
+		}
+	}
+	return f
 }
-
-// languageList holds the ISO 639-1 codes the catalog uses.
-var languageList = []string{
-	"as", "bn", "en", "gu", "hi", "kn", "ml", "mr", "or", "pa", "ta", "te", "ur",
-	"ar", "de", "es", "fr", "it", "ja", "ko", "pt", "ru", "th", "tr", "zh",
-}
-
-var sortList = []string{"date_asc", "date_desc", "popularity", "title_asc"}
 
 func set(xs []string) map[string]bool {
 	m := make(map[string]bool, len(xs))

@@ -208,3 +208,31 @@ func TestRateLimited(t *testing.T) {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
 	}
 }
+
+func TestInternalReadsSkipThePublicRateLimit(t *testing.T) {
+	setup(t)
+	token := strings.Repeat("s", 64)
+	oldToken := internalToken
+	internalToken = func() string { return token }
+	t.Cleanup(func() { internalToken = oldToken })
+	readLimiter = httpx.NewLimiter(60, 2)
+	healthLimiter = httpx.NewLimiter(60, 2)
+
+	for i := 0; i < 10; i++ {
+		if rec := do(ListReleases, "/api/releases", httpx.InternalHeader, token); rec.Code != 200 {
+			t.Fatalf("internal read %d: %d", i, rec.Code)
+		}
+		if rec := do(Health, "/api/health", httpx.InternalHeader, token); rec.Code != 200 {
+			t.Fatalf("internal health %d: %d", i, rec.Code)
+		}
+	}
+	// Public traffic from the same address keeps its own, untouched limit.
+	for i := 0; i < 2; i++ {
+		if rec := do(ListReleases, "/api/releases"); rec.Code != 200 {
+			t.Fatalf("public read %d: %d", i, rec.Code)
+		}
+	}
+	if rec := do(ListReleases, "/api/releases", httpx.InternalHeader, "guess"); rec.Code != 429 {
+		t.Fatalf("wrong token: %d, want 429", rec.Code)
+	}
+}

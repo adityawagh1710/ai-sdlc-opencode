@@ -368,13 +368,17 @@ func upsertSourceRecord(ctx context.Context, tx *sql.Tx, releaseID int64, r tagg
 		curPrecision   string
 		stale          int
 	)
-	err := tx.QueryRowContext(ctx, `SELECT id, release_id, release_at, date_precision, stale FROM release_sources
+	var oldReference, reference sql.NullString
+	if r.source == sources.Ours && r.Reference != "" {
+		reference = sql.NullString{String: r.Reference, Valid: true}
+	}
+	err := tx.QueryRowContext(ctx, `SELECT id, release_id, release_at, date_precision, stale, reference_url FROM release_sources
 		WHERE source = ? AND external_id = ? AND platform = ?`, r.source, r.ExternalID, r.Platform).
-		Scan(&id, &curRelease, &curAt, &curPrecision, &stale)
+		Scan(&id, &curRelease, &curAt, &curPrecision, &stale, &oldReference)
 	at := nullableTS(r.ReleaseAt)
 	if errors.Is(err, sql.ErrNoRows) {
-		_, err := tx.ExecContext(ctx, `INSERT INTO release_sources (release_id, source, external_id, platform, release_at, date_precision, first_seen_at, last_seen_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, releaseID, r.source, r.ExternalID, r.Platform, at, r.Precision, seen, seen)
+		_, err := tx.ExecContext(ctx, `INSERT INTO release_sources (release_id, source, external_id, platform, release_at, date_precision, first_seen_at, last_seen_at, reference_url)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, releaseID, r.source, r.ExternalID, r.Platform, at, r.Precision, seen, seen, reference)
 		return true, err
 	}
 	if err != nil {
@@ -384,9 +388,9 @@ func upsertSourceRecord(ctx context.Context, tx *sql.Tx, releaseID int64, r tagg
 	if s, ok := at.(string); ok {
 		newAt = sql.NullString{String: s, Valid: true}
 	}
-	changed := curRelease != releaseID || curAt != newAt || curPrecision != r.Precision || stale != 0
-	_, err = tx.ExecContext(ctx, `UPDATE release_sources SET release_id = ?, release_at = ?, date_precision = ?, stale = 0, last_seen_at = ? WHERE id = ?`,
-		releaseID, at, r.Precision, seen, id)
+	changed := curRelease != releaseID || curAt != newAt || curPrecision != r.Precision || stale != 0 || oldReference != reference
+	_, err = tx.ExecContext(ctx, `UPDATE release_sources SET release_id = ?, release_at = ?, date_precision = ?, stale = 0, last_seen_at = ?, reference_url = ? WHERE id = ?`,
+		releaseID, at, r.Precision, seen, reference, id)
 	return changed, err
 }
 

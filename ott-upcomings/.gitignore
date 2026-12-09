@@ -24,6 +24,7 @@ data/overrides.json
 coverage/
 playwright-report/
 test-results/
+.lighthouseci/
 blob-report/
 *.coverprofile
 coverage.out

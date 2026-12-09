@@ -23,6 +23,7 @@ interface Summary {
   sources: { tmdb: SourceSummary; watchmode: SourceSummary; ours: SourceSummary }
 }
 interface ListItem {
+  id: number
   name: string
   metadata_source: string
   releases: { platform: string; source: string }[]
@@ -70,6 +71,16 @@ test.describe('sync against fake sources', () => {
   })
 
   test('a full sync imports all three sources with provenance', async ({ request }) => {
+    // The query itself is echoed in the page (result count, filter state), so
+    // look for the title's result card heading, not the bare string.
+    const browse = async () => {
+      const page = await request.get(`${syncApp}/browse?q=E2E+Fake+Curated+Film`)
+      expect(page.status()).toBe(200)
+      const html = await page.text()
+      expect(html).toContain('Browse releases')
+      return /<h2[^>]*>E2E Fake Curated Film<\/h2>/.test(html) ? 'card: E2E Fake Curated Film' : 'no card'
+    }
+    expect(await browse()).toBe('no card')
     const before = await request.get(`${syncApp}/api/releases`)
     const etagBefore = before.headers()['etag']
     expect((await before.json()).last_updated).toBeNull()
@@ -101,10 +112,20 @@ test.describe('sync against fake sources', () => {
     const curated = await find(request, 'E2E Fake Curated Film')
     expect(curated?.metadata_source).toBe('ours')
     expect(curated?.releases).toEqual([expect.objectContaining({ platform: 'zee5', source: 'ours' })])
+    const detail = await request.get(`${syncApp}/api/releases/${curated?.id}`)
+    expect(detail.status()).toBe(200)
+    expect((await detail.json()).releases).toEqual([
+      expect.objectContaining({ platform: 'zee5', reference_url: 'https://www.zee5.com/e2e-fake' }),
+    ])
 
     const after = await request.get(`${syncApp}/api/releases`)
     expect((await after.json()).last_updated).not.toBeNull()
     expect(after.headers()['etag']).not.toBe(etagBefore)
+    expect(await browse()).toBe('card: E2E Fake Curated Film')
+    const endpoint = `${syncApp}/api/internal/revalidate`
+    expect((await request.post(endpoint, { headers: { Authorization: 'Bearer wrong' } })).status()).toBe(401)
+    expect((await request.post(endpoint, { headers: auth })).status()).toBe(204)
+    expect(await browse()).toBe('card: E2E Fake Curated Film')
   })
 
   test('a rerun with identical data changes nothing', async ({ request }) => {

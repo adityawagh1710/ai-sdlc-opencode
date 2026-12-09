@@ -24,13 +24,20 @@ var (
 
 // Seams for tests.
 var (
-	now     = time.Now
-	storeFn = db.Default
-	trusted = httpx.EnvTrustedProxies
+	now           = time.Now
+	storeFn       = db.Default
+	trusted       = httpx.EnvTrustedProxies
+	internalToken = httpx.EnvInternalToken
 )
 
+// guard validates the request and applies the per-client rate limit. The
+// server's own page renders are exempt: they arrive over loopback for every
+// visitor at once, and the visitor-facing pages are what they serve.
 func guard(w http.ResponseWriter, r *http.Request, l *httpx.Limiter) bool {
-	return httpx.CheckRequest(w, r) && httpx.RateLimit(w, r, l, trusted(), now())
+	if !httpx.CheckRequest(w, r) {
+		return false
+	}
+	return httpx.IsInternal(r, internalToken()) || httpx.RateLimit(w, r, l, trusted(), now())
 }
 
 func paramError(w http.ResponseWriter, err error) {
@@ -207,8 +214,11 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		ctx, cancel := httpx.DBContext(r)
 		defer cancel()
-		var one int
-		err = store.Reader.QueryRowContext(ctx, "SELECT 1 FROM meta LIMIT 1").Scan(&one)
+		var version int64
+		version, err = db.DataVersion(ctx, store.Reader)
+		if err == nil {
+			w.Header().Set("X-Catalog-Revision", strconv.FormatInt(version, 10)+":"+ist.Today(now()).String())
+		}
 	}
 	if err != nil {
 		httpx.JSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})

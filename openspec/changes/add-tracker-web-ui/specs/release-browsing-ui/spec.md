@@ -86,7 +86,15 @@ Posters SHALL use a fixed 2:3 ratio, responsive `srcset` sizes, lazy loading bel
 - **THEN** the card shows the fallback artwork in the same 2:3 box, and the layout does not shift
 
 ### Requirement: Loading, empty and error states
-Pages SHALL stream: the page frame and skeletons shaped like the final layout appear first, then content replaces them. Empty results SHALL show a friendly message with a "clear filters" action. API failures SHALL show a retryable error state without technical details.
+Pages SHALL stream: the page frame and skeletons shaped like the final layout appear first, then content replaces them. Content that is ready within 100 ms SHALL instead render in the initial HTML without a skeleton, because a streamed reveal delays the largest contentful paint. Empty results SHALL show a friendly message with a "clear filters" action. API failures SHALL show a retryable error state without technical details.
+
+#### Scenario: Slow catalog read
+- **WHEN** the catalog read for a page takes longer than 100 ms
+- **THEN** the page frame and a layout-matched skeleton are sent first, and the content replaces the skeleton when it arrives
+
+#### Scenario: Fast catalog read
+- **WHEN** the catalog read for a page completes within 100 ms
+- **THEN** the content is part of the initial HTML and no skeleton is shown
 
 #### Scenario: No results
 - **WHEN** filters match no titles
