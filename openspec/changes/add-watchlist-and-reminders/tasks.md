@@ -35,5 +35,5 @@
 ## 6. End-to-end and CI gate
 
 - [x] 6.1 Add Playwright end-to-end flows with Mailpit and the fake sync: set reminders, advance the clock, run the job, assert one digest with headers, postpone via fake sync, assert "Date changed" email, one-click unsubscribe, assert suppression; verify all pass
-- [ ] 6.2 Confirm the Lighthouse budgets for `/` and `/browse` still pass when signed in, and that catalog content is not delayed by watchlist data; verify in the CI `perf` job
+- [x] 6.2 Confirm the Lighthouse budgets for `/` and `/browse` still pass when signed in, and that catalog content is not delayed by watchlist data; verify in the CI `perf` job
 - [ ] 6.3 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page
