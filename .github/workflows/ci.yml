@@ -125,3 +125,54 @@ jobs:
             ott-upcomings/playwright-report
             ott-upcomings/test-results
           retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      APP_PORT: '3900'
+      MAILPIT_PORT: '3901'
+      ENV_FILE: .env.ci
+      COMPOSE: docker compose -p ott-ci -f compose.yaml -f compose.ci.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Hadolint
+        run: docker run --rm -i hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e < Dockerfile
+      - name: Generate secrets
+        run: scripts/ci-env.sh "$APP_PORT"
+      - name: Build (linux/amd64, layer cache)
+        run: $COMPOSE build
+      - name: No secrets or data in any layer
+        run: scripts/check-image.sh ott-upcomings:local
+      - name: Trivy vulnerability and secret scan (HIGH, CRITICAL)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+          image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ott-upcomings:local
+      - name: Start the stack
+        run: $COMPOSE up -d --wait
+      - name: Hardened runtime
+        run: scripts/check-runtime.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
+      - name: Smoke
+        run: |
+          curl -fsS "http://127.0.0.1:${APP_PORT}/api/health"
+          curl -fsS -o /dev/null "http://127.0.0.1:${APP_PORT}/"
+          curl -fsS -o /dev/null "http://127.0.0.1:${APP_PORT}/browse"
+      - name: Scheduler logs hold no tokens
+        run: |
+          logs="$($COMPOSE logs scheduler app)"
+          echo "$logs" | grep -q '"job":"maintenance"'
+          for k in AUTH_SECRET SYNC_TOKEN JOBS_TOKEN; do
+            v="$(grep "^$k=" .env.ci | cut -d= -f2)"
+            if echo "$logs" | grep -qF "$v"; then echo "$k leaked into logs"; exit 1; fi
+          done
+      - name: Persistence and overrides
+        run: node scripts/check-persistence.mjs -p ott-ci -f compose.yaml -f compose.ci.yaml
+      - name: Restore drill
+        run: scripts/restore-drill.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
+      - if: failure()
+        run: $COMPOSE logs --no-color | tail -n 200
+      - if: always()
+        run: $COMPOSE down -v
