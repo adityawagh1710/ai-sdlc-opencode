@@ -45,6 +45,10 @@ See `proposal.md` (Why) for the motivation. Current state:
    - The version then sits in `go.mod`/`go.sum`, Dependabot's existing `gomod` entry updates it, and local runs and CI use the same build.
    - Tool dependencies aren't linked into the app, and govulncheck's source scan only follows code the app actually calls, so they don't add findings.
    - *Alternative:* `go install ...@vX.Y.Z` in the workflow. Rejected because Dependabot can't see or bump a version written inside a `run:` line.
+   - **Found during apply:**
+     - Pinning `govulncheck@v1.10.0` raised the shared requirement `golang.org/x/sys` from v0.49.0 to v0.50.0 through minimal version selection. The app links `x/sys`, so this is a real, minor runtime upgrade; the Go tests and e2e suite cover it.
+     - `go mod tidy` fails on the `[id]` folder, as before this change, so dependency edits use `go get` only.
+     - With a local Go 1.26.1, `vuln:go` exits 3 because of 8 standard-library advisories (`net/http`, `encoding/asn1`, `crypto/x509`). With CI's Go 1.27.5 it reports none and exits 0.
 
 4. **Self-test: `scripts/go-gates-selftest.sh`, exposed as `npm run selftest:go`.**
    - **Isolation:** it creates a detached `git worktree` of `HEAD` in a `mktemp -d` directory and removes it on exit (`trap`). The real working tree, `go.mod` and branch are never touched; only the shared module cache gains a download.
