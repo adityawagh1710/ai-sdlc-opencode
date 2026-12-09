@@ -1,0 +1,51 @@
+{
+  "name": "ott-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build --turbopack",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:go": "go test -race ./internal/...",
+    "coverage:go": "bash scripts/go-coverage.sh",
+    "perf:go": "PERF_BUDGET=1 go test -run TestPerfBudget -count=1 -v ./internal/releases/",
+    "e2e": "playwright test",
+    "lint:go": "golangci-lint run $(go list -e -f '{{if not .Error}}{{.Dir}}{{end}}' ./internal/... ./app/...)",
+    "vet:go": "go vet $(go list -e -f '{{if not .Error}}{{.ImportPath}}{{end}}' ./... | grep -v /node_modules/)",
+    "dev:sample": "SEED_DEV_DATA=1 next dev --turbopack"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/eslintrc": "3.3.7",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "fast-check": "4.11.0",
+    "prettier": "3.10.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

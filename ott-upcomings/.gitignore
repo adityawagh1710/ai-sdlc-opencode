@@ -1,0 +1,34 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# secrets: never commit real env files
+.env
+.env.*
+!.env.example
+
+# runtime data
+data/*.db
+data/*.db-*
+data/backups/
+data/cache/
+
+# test and coverage output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+*.coverprofile
+coverage.out
+
+# misc
+*.log
+.DS_Store
+
+# keep the data directory itself
+!data/.gitkeep
