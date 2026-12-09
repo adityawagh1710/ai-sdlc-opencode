@@ -1,7 +1,6 @@
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import type { Release, TitleSummary } from '@/app/_preview/types'
-import { MotionProvider } from '../motion/Motion'
 import { HomeSkeleton, HomeView } from './HomeView'
 
 // Wednesday 9 Dec 2026, 12:00 IST.
@@ -26,12 +25,7 @@ const title = (id: number, name: string, popularity: number, ...releases: Releas
   metadata_source: 'seed',
   releases,
 })
-const view = (titles: TitleSummary[]) =>
-  render(
-    <MotionProvider>
-      <HomeView titles={titles} now={NOW} />
-    </MotionProvider>,
-  )
+const view = (titles: TitleSummary[]) => render(<HomeView titles={titles} now={NOW} />)
 const headings = (html: string) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => m[1]?.replace(/<[^>]+>/g, ''))
 
 test('hero is the most popular title this week, followed by the rows in order', () => {

@@ -45,7 +45,7 @@ test('no page reports a CSP violation, including while animations and countdowns
     // Let staggered entry, hover lift and at least one countdown tick run.
     const card = page.locator('main [data-motion]').first()
     if (await card.count()) {
-      // Server HTML starts cards at opacity 0.4, offset; only Motion's JS can settle them.
+      // Cards start at opacity 0.4, offset; the CSS entry animation settles them.
       await expect(card).toHaveCSS('opacity', '1')
       await card.hover()
     }

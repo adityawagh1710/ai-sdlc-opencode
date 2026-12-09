@@ -9,7 +9,7 @@ import {
   seasonLabel,
   TitleCard,
 } from '@/components/catalog/TitleCard'
-import { StaggerItem, StaggerList } from '@/components/motion/Motion'
+import { StaggerItem, StaggerList } from '@/components/motion/Stagger'
 import { browseHref, DEFAULT_STATE, type BrowseState } from '@/lib/catalog/params'
 
 export const BROWSE_PAGE_SIZE = 24
@@ -52,7 +52,7 @@ export function BrowseView({ catalog, state, now }: BrowseViewProps) {
       ) : (
         <StaggerList className={GRID}>
           {catalog.items.map((t, i) => (
-            <StaggerItem key={t.id}>
+            <StaggerItem key={t.id} index={i}>
               <TitleCard title={t} now={now} priority={i < EAGER_POSTERS} />
             </StaggerItem>
           ))}

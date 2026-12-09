@@ -67,9 +67,30 @@ body {
   @apply bg-background font-sans text-foreground;
 }
 
-/* Before hydration the server HTML carries Motion's start styles; under reduced motion, show content at rest. */
+/* Card entry and hover motion (components/motion/Stagger.tsx): transform and opacity only, CSS only. */
+@keyframes card-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(16px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion] {
+    animation: card-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    /* 40 ms stagger, capped so cards far down a list do not wait. */
+    animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+    transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-motion]:hover {
+    transform: translateY(-4px) scale(1.02);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-motion] {
+    animation: none !important;
     transform: none !important;
     opacity: 1 !important;
   }

@@ -15,7 +15,7 @@ The app is local-first, with performance as a first-class goal. Requirements are
 
 **Goals:**
 - Fast first paint and LCP with a strict, nonce-based CSP.
-- Minimal client JS: server components by default, with small client islands for the filter bar, search, theme toggle, countdown and motion.
+- Minimal client JS: server components by default, with small client islands for the filter bar, search, theme toggle, countdown. Card motion is CSS only.
 - One typed, validated path for URL state and API data.
 
 **Non-Goals:**
@@ -53,12 +53,12 @@ The app is local-first, with performance as a first-class goal. Requirements are
 
 5. **Client JS budget.**
    - React Compiler is on.
-   - Motion is used through `LazyMotion` + `m.*`, with the `domAnimation` features loaded by dynamic import after hydration, so they are not in first-load JS. Until they arrive, cards hold their server-rendered pose.
+   - Card motion is CSS only: a keyframe entry with a 40 ms stagger and a hover lift on `[data-motion]` items, under `prefers-reduced-motion: no-preference`. The Motion library (`LazyMotion` with lazily loaded features) was used first, but starting it after hydration re-rendered every card and pushed TBT to 230 to 300 ms on slower CI runners; without it TBT measured 50 to 150 ms and first-load JS fell from 163 KB to 148 KB.
    - The header search box builds its `/browse?q=` URL with `URLSearchParams` rather than importing the Zod-based params module, which would put Zod in every page's first-load JS. A unit test pins it to `browseHref`.
    - lucide-react imports are tree-shaken through `optimizePackageImports`.
    - shadcn components are copied in, so only the Radix primitives in use are bundled (Dialog, Popover, Select, Tabs, Toast).
    - There is no TanStack Query. Server data plus `useOptimistic` in later changes covers the need. The spec's "query cache cleared on sign-out" is met by `router.refresh()` and the absence of any client cache, as decided in the accounts change.
-   - The CI script `scripts/check-bundle.mjs` reads the Next build manifest, gzips the home route's first-load chunks and fails above 200 KB (163 KB at the time of writing; a deliberate 300 KB dependency took it to 390 KB and failed the gate). It is the only script-size gate; Lighthouse CI asserts LCP, CLS and TBT.
+   - The CI script `scripts/check-bundle.mjs` reads the Next build manifest, gzips the home route's first-load chunks and fails above 200 KB (148 KB at the time of writing; a deliberate 300 KB dependency took it to 390 KB and failed the gate). It is the only script-size gate; Lighthouse CI asserts LCP, CLS and TBT.
 
 6. **Fonts and theme.**
    - The system UI font stack (`system-ui`, San Francisco, Segoe UI, Roboto, Noto Sans), with no webfont. Inter (49 KB) was tried first: even without a preload the CSS requested it at top priority before first paint, which put it on the simulated mobile LCP path and made CI LCP flip between about 2.0 s and 2.6 s. Without it, LCP measured 1.7 to 2.3 s on every page, there is no font-swap layout shift, and Devanagari and Tamil text use the same system fonts as Latin text.
@@ -67,7 +67,7 @@ The app is local-first, with performance as a first-class goal. Requirements are
 7. **CSP and headers in `proxy.ts`.**
    - A nonce is made per request with `crypto.randomUUID()`, base64-encoded, and passed to the page through the `x-nonce` request header.
    - The full policy and header set from `specs/web-security-policy` is applied to all non-static responses. `'unsafe-eval'` is added only in development.
-   - **Deviation from the source spec:** a style directive is added, `style-src-elem 'self' 'nonce'` plus `style-src-attr 'unsafe-inline'`. The source spec's policy leaves `style-src` to default to `'self'`, which blocks the `style=""` attributes that `next/image` and Motion emit, and nonces can't apply to attributes. Style attributes can't run script, and React escapes them, so the risk is minimal.
+   - **Deviation from the source spec:** a style directive is added, `style-src-elem 'self' 'nonce'` plus `style-src-attr 'unsafe-inline'`. The source spec's policy leaves `style-src` to default to `'self'`, which blocks the `style=""` attributes that `next/image` and the card stagger index emit, and nonces can't apply to attributes. Style attributes can't run script, and React escapes them, so the risk is minimal.
    - HSTS is sent only when `APP_URL` starts with `https://`.
 
 8. **Countdown.** A client island renders the server-computed remaining time, then ticks with one shared `requestAnimationFrame`-throttled 1 s interval for all countdowns on the page. It shows days and hours on cards, and adds minutes only on the detail hero, to avoid needless re-renders. It doesn't run when the tab is hidden.

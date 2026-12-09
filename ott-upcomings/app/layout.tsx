@@ -7,7 +7,6 @@ import { Attribution } from '@/components/catalog/Attribution'
 import { LastUpdated } from '@/components/layout/LastUpdated'
 import { SearchBox } from '@/components/layout/SearchBox'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { MotionProvider } from '@/components/motion/Motion'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import './globals.css'
 
@@ -70,11 +69,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </div>
           </div>
         </header>
-        <MotionProvider>
-          <div id="main" className="flex-1">
-            {children}
-          </div>
-        </MotionProvider>
+        <div id="main" className="flex-1">
+          {children}
+        </div>
         <footer className="mt-16 border-t border-border/60">
           <div className="mx-auto max-w-screen-2xl px-gutter py-8">
             <Attribution watchmode={Boolean(process.env.WATCHMODE_API_KEY)} />

@@ -53,13 +53,13 @@ Only interactive parts are client components; everything else is a Server Compon
 - **`FilterBar`:** platform chips (`aria-pressed`) and native selects. Every change pushes the canonical URL inside `startTransition`, with `useOptimistic` so controls update at once; Back restores the previous filters.
 - **`Countdown`:** reads time from one shared ticker (`lib/ticker.ts`) through `useSyncExternalStore`, with the server time as the hydration snapshot. The ticker pauses while the tab is hidden.
 - **`ThemeToggle`:** a nonce'd inline script in `<head>` applies the stored theme before first paint; the toggle then reads and writes `localStorage`.
-- **Motion:** `LazyMotion` with `m.*` elements, animating only `transform` and `opacity`. The animation features load by dynamic import after hydration. `MotionConfig reducedMotion="user"`, a hydration-safe reduced-motion hook and a CSS guard on `[data-motion]` disable movement for users who prefer reduced motion.
+- **Motion (no client JavaScript):** card entry (a 40 ms stagger from `opacity: 0.4` and a 16 px offset) and the hover lift are CSS on `[data-motion]` items (`components/motion/Stagger.tsx`, `app/globals.css`), animating only `transform` and `opacity` and only under `prefers-reduced-motion: no-preference`. The Motion library was used first; starting it after hydration re-rendered every card and added 110 to 250 ms of blocking time on slower CI runners.
 
 ## Security headers and CSP
 
 `proxy.ts` (with `lib/security-headers.ts`) creates a nonce per request and applies the policy from the `web-security-policy` spec to every non-static response: scripts are `'self'` plus the nonce with `'strict-dynamic'`, and HSTS is sent only when `APP_URL` is `https://`.
 
-**Deviation from the source spec:** the policy adds `style-src-elem 'self' 'nonce-…'` and `style-src-attr 'unsafe-inline'`. Without them, `style=""` attributes emitted by `next/image` and Motion are blocked, and nonces cannot apply to attributes. Style attributes cannot run script and React escapes them, so script injection stays blocked. `e2e/ui/audits.spec.ts` fails on any CSP violation and checks that an injected script is refused.
+**Deviation from the source spec:** the policy adds `style-src-elem 'self' 'nonce-…'` and `style-src-attr 'unsafe-inline'`. Without them, `style=""` attributes emitted by `next/image` and the card stagger index are blocked, and nonces cannot apply to attributes. Style attributes cannot run script and React escapes them, so script injection stays blocked. `e2e/ui/audits.spec.ts` fails on any CSP violation and checks that an injected script is refused.
 
 Outbound links go through `ExternalLink`, which allows only `https` URLs on listed hosts.
 
@@ -80,7 +80,7 @@ Outbound links go through `ExternalLink`, which allows only `https` URLs on list
 
 Both gates run in the CI `perf` job after `npm run build`; Lighthouse reports are uploaded when it fails.
 
-- **Bundle:** first-load JS is the shared runtime (`rootMainFiles` in the build manifest) plus every chunk the home route's segments need, gzipped at level 9. The `nomodule` polyfill is excluded because modern browsers never download it. At the time of writing it is 163 KB; a deliberately added 300 KB dependency took it to 390 KB and failed the gate.
+- **Bundle:** first-load JS is the shared runtime (`rootMainFiles` in the build manifest) plus every chunk the home route's segments need, gzipped at level 9. The `nomodule` polyfill is excluded because modern browsers never download it. At the time of writing it is 148 KB; a deliberately added 300 KB dependency took it to 390 KB and failed the gate.
 - **Lighthouse:** mobile form factor with simulated throttling, three runs per URL, median run asserted, against `next start` with seed data on `/`, `/browse` and `/title/1`.
 - **Keeping within budget:** keep heavy libraries out of the layout and of client components on every page (the search box builds its URL without Zod for this reason), load optional features by dynamic import, and give images fixed boxes so nothing shifts.
 

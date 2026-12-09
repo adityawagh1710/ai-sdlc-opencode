@@ -3,7 +3,6 @@ import { expect, test, vi } from 'vitest'
 import type { ListResponse, TitleSummary } from '@/app/_preview/types'
 import { genreLabel, languageLabel, platformLabel } from '@/lib/catalog/labels'
 import { DEFAULT_STATE } from '@/lib/catalog/params'
-import { MotionProvider } from '../motion/Motion'
 import { BrowseSkeleton, BrowseView } from './BrowseView'
 import { FilterBar, hasFilters, withChange } from './FilterBar'
 
@@ -37,12 +36,7 @@ const catalog = (items: TitleSummary[], total = items.length, page = 1): ListRes
   page_size: 24,
   last_updated: null,
 })
-const view = (c: ListResponse, state = DEFAULT_STATE) =>
-  render(
-    <MotionProvider>
-      <BrowseView catalog={c} state={state} now={NOW} />
-    </MotionProvider>,
-  )
+const view = (c: ListResponse, state = DEFAULT_STATE) => render(<BrowseView catalog={c} state={state} now={NOW} />)
 
 test('grid view lists cards with a result count', () => {
   const html = view(catalog([item(1, 'Alpha'), item(2, 'Beta')]))

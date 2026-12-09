@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { TitleSummary } from '@/app/_preview/types'
-import { StaggerItem, StaggerList } from '@/components/motion/Motion'
+import { StaggerItem, StaggerList } from '@/components/motion/Stagger'
 import { CardSkeleton, TitleCard } from './TitleCard'
 
 const ROW_ITEM = 'w-40 shrink-0 snap-start sm:w-48'
@@ -29,8 +29,8 @@ export function TitleRow({ id, heading, titles, now, seeAllHref = '/browse' }: T
         </Link>
       </div>
       <StaggerList className={ROW_LIST}>
-        {titles.map((t) => (
-          <StaggerItem key={t.id} className={ROW_ITEM}>
+        {titles.map((t, i) => (
+          <StaggerItem key={t.id} index={i} className={ROW_ITEM}>
             <TitleCard title={t} now={now} headingLevel="h3" />
           </StaggerItem>
         ))}
