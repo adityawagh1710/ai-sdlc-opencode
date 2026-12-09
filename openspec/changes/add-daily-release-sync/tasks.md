@@ -2,8 +2,8 @@
 
 ## 1. Schema and restricted outbound client
 
-- [ ] 1.1 Add migration 002: `sync_runs`, `sync_calls`, `sync_lock`, `release_changes` with its `AFTER UPDATE` trigger, `watchmode_credits`, `titles.metadata_refreshed_at`; verify `go test ./internal/db` runs migrations 001-002 twice, `user_version` is 2, and updating a release date writes one change row
-- [ ] 1.2 Implement `internal/outbound` client (host allow-list, cross-host redirect refusal, private/loopback IP refusal, 10 s timeout, 5 MB body cap) and `redact()`; verify unit tests for each guard and a rapid property test that `redact()` never leaves a generated token or key in its output
+- [x] 1.1 Add migration 002: `sync_runs`, `sync_calls`, `sync_lock`, `release_changes` with its `AFTER UPDATE` trigger, `watchmode_credits`, `titles.metadata_refreshed_at`; verify `go test ./internal/db` runs migrations 001-002 twice, `user_version` is 2, and updating a release date writes one change row
+- [x] 1.2 Implement `internal/outbound` client (host allow-list, cross-host redirect refusal, private/loopback IP refusal, 10 s timeout, 5 MB body cap) and `redact()`; verify unit tests for each guard and a rapid property test that `redact()` never leaves a generated token or key in its output
 
 ## 2. Source adapters
 
