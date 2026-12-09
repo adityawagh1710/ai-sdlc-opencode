@@ -12,7 +12,7 @@ Every push to `main` and every pull request runs the gates below in GitHub Actio
 | `gofmt -l internal app`        | Go formatting; must print nothing (`gofmt -w internal app` fixes it)                             |
 | `npm run vet:go`               | `go vet` on every package with a valid import path                                               |
 | `npm run lint:go`              | golangci-lint (govet, staticcheck, errcheck, gosec, revive, gofmt and more, see `.golangci.yml`) |
-| `npm run test:coverage`        | Vitest unit and fast-check property tests, 80% coverage gate                                     |
+| `npm run test:coverage`        | Vitest unit and fast-check property tests, 80% coverage gate that fails on 0 measured statements |
 | `npm run coverage:go`          | `go test -race` on `internal/...` with rapid property tests, 80% statement coverage gate         |
 | `npm run perf:go`              | Read-latency budget on a generated 10,000-title catalog                                          |
 | `npm run e2e`                  | Playwright against a production build (`next build` + `next start`) with seed data               |
@@ -32,12 +32,12 @@ Every push to `main` and every pull request runs the gates below in GitHub Actio
 
 ### `ci` workflow (`/.github/workflows/ci.yml`)
 
-| Job    | Gate                                                                                                           |
-| ------ | -------------------------------------------------------------------------------------------------------------- |
-| `lint` | ESLint, Prettier, `tsc`, gofmt, `go vet`, golangci-lint                                                        |
-| `unit` | TypeScript coverage >= 80% (lines, branches, functions, statements) and Go `internal/...` coverage >= 80%      |
-| `perf` | p95 < 50 ms for list and search, p95 < 20 ms for suggestions, with 2x headroom on shared runners and one retry |
-| `e2e`  | Playwright end-to-end tests against the production build; the report and traces are uploaded on failure        |
+| Job    | Gate                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `lint` | ESLint, Prettier, `tsc`, gofmt, `go vet`, golangci-lint                                                            |
+| `unit` | TypeScript coverage >= 80% (lines, branches, functions, statements) and Go `internal/...` coverage >= 80%          |
+| `perf` | p95 < 50 ms for list and search, p95 < 20 ms for suggestions, with 2x headroom on shared runners and one retry     |
+| `e2e`  | Playwright API and UI tests (with axe) against the production build; the report and traces are uploaded on failure |
 
 ### `security` workflow (`/.github/workflows/security.yml`)
 
@@ -53,6 +53,14 @@ Also runs weekly on Monday at 09:00 IST, and on demand with `gh workflow run sec
 | `dependency-review`                                           | New dependencies with high-severity vulnerabilities (pull requests only) |
 
 Dependabot (`/.github/dependabot.yml`) opens weekly updates for npm, Go modules and GitHub Actions. Actions are pinned by commit SHA.
+
+### What TypeScript coverage counts
+
+`npm run test:coverage` runs Vitest with v8 coverage and an 80% threshold for lines, branches, functions and statements.
+
+- **Counted:** `app/**`, `lib/**` and `components/**` TypeScript, plus `scripts/**/*.{ts,mts}`.
+- **Excluded:** Next.js entry files (`app/**/{layout,page,loading,error,not-found}.tsx` and `app/**/route.ts`), which run inside the framework, and the temporary `app/_preview/ReleasePreview.tsx`. The Playwright tests in `e2e/ui/` cover them against the production build, with an axe WCAG 2 A/AA check. Excluding any other file needs a recorded design decision.
+- **It can't pass on nothing:** having no test files fails, and `scripts/check-coverage-nonempty.mjs` fails the run when coverage measured 0 statements. Vitest's own thresholds treat 0/0 as passing.
 
 ## Go gate self-test
 
