@@ -15,7 +15,7 @@
 ## 3. Scheduler
 
 - [ ] 3.1 Implement `scripts/scheduler.mjs` (IST hour math, 02:00 full sync, hourly and start-up `if_stale`, revalidate on change, reminders then maintenance, retries with backoff except 401/409/429, JSON logs without tokens) with an injectable clock and fetch; verify Vitest tests for the asleep-at-02:00, normal-night, retry and 409 scenarios and a fast-check property that every IST day gets exactly one full-sync request when awake all day
-- [ ] 3.2 Run the scheduler in Compose against fake sources with a test clock; verify logs show a sync, reminders and maintenance call per tick and no token text
+- [ ] 3.2 Run the scheduler in Compose against the offline curated source with a test clock; verify logs show a sync, reminders and maintenance call per tick and no token text
 
 ## 4. Backups and freshness
 
@@ -25,6 +25,6 @@
 
 ## 5. CI and documentation
 
-- [ ] 5.1 Add the `docker` CI job: amd64 build with cache, `check-image.sh`, Trivy vuln and secret scan failing on HIGH/CRITICAL, `compose.ci.yaml` up with fake sources, Playwright smoke suite against the container, restore drill, teardown; verify the job passes and fails when a dummy secret file is force-added to the image
+- [ ] 5.1 Add the `docker` CI job: amd64 build with cache, `check-image.sh`, Trivy vuln and secret scan failing on HIGH/CRITICAL, `compose.ci.yaml` up syncing from the offline curated list (the production image never uses fake sources), Playwright smoke suite against the container, restore drill, teardown; verify the job passes and fails when a dummy secret file is force-added to the image
 - [ ] 5.2 Write `docs/deployment.md` (first run, env setup, ports, volume layout, overrides, backups and restore, architecture note for Apple silicon, Go 1.26 fallback, upgrading); verify each command in it is exercised by CI or the scripted checks
 - [ ] 5.3 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page
