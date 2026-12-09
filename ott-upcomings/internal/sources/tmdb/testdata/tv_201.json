@@ -1,0 +1,41 @@
+{
+ "id": 201,
+ "name": "Netflix Show",
+ "original_language": "hi",
+ "languages": [
+  "hi",
+  "en"
+ ],
+ "overview": "Show Netflix Show.",
+ "popularity": 50.0,
+ "genres": [
+  {
+   "id": 10759
+  },
+  {
+   "id": 10763
+  }
+ ],
+ "networks": [
+  {
+   "id": 213
+  }
+ ],
+ "seasons": [
+  {
+   "air_date": "2026-12-20",
+   "season_number": 0,
+   "overview": ""
+  },
+  {
+   "air_date": "2024-01-01",
+   "season_number": 1,
+   "overview": ""
+  },
+  {
+   "air_date": "2026-12-24",
+   "season_number": 2,
+   "overview": "Season two story."
+  }
+ ]
+}
