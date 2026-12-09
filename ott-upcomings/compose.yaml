@@ -36,9 +36,13 @@ services:
     env_file: .env
     environment:
       APP_INTERNAL_URL: http://app:3000
-    # The image's health check probes the web server, which this service doesn't run.
+    # The image's check probes the web server, which this service doesn't run;
+    # this one only confirms the scheduler process is alive, so `up --wait` works.
     healthcheck:
-      disable: true
+      test: ['CMD', 'node', '-e', 'process.kill(1, 0)']
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
     depends_on:
       app:
         condition: service_healthy

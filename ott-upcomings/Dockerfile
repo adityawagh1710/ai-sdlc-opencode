@@ -29,6 +29,14 @@ FROM ${NODE_IMAGE}
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 \
     DATABASE_PATH=/app/data/releases.db OVERRIDES_PATH=/app/data/overrides.json
 WORKDIR /app
+# Debian security fixes newer than the pinned base, and no npm/corepack: the
+# server never runs them and their bundled dependencies carry known CVEs.
+# hadolint ignore=DL3005
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 # The image-optimizer and fetch cache lives on the data volume (read-only root).
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
  && mkdir -p /app/data /app/.next \

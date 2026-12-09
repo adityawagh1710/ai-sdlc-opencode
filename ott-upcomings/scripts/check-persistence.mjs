@@ -1,13 +1,14 @@
 // Checks that data survives container re-creation and that overrides on the
 // volume apply without a rebuild (specs/local-deployment "Persistent data"):
 //   node scripts/check-persistence.mjs [docker compose options, e.g. -p ott]
-// Reads SYNC_TOKEN from .env, APP_PORT and MAILPIT_PORT from the environment.
+// Reads SYNC_TOKEN from ENV_FILE (default .env), APP_PORT and MAILPIT_PORT from the environment.
 // Steps: sign up via Mailpit, recreate the stack with --build, sign in again with
 // the old session, then write /app/data/overrides.json and sync.
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
-if (existsSync('.env')) process.loadEnvFile('.env')
+const envFile = process.env.ENV_FILE ?? '.env'
+if (existsSync(envFile)) process.loadEnvFile(envFile)
 const composeArgs = process.argv.slice(2)
 const app = `http://127.0.0.1:${process.env.APP_PORT ?? '3000'}`
 const appOrigin = `http://localhost:${process.env.APP_PORT ?? '3000'}`
@@ -91,12 +92,23 @@ const overrides = JSON.stringify([
 execFileSync('docker', ['compose', ...composeArgs, 'exec', '-T', 'app', 'sh', '-c', 'cat > /app/data/overrides.json'], {
   input: overrides,
 })
-const sync = await fetch(`${app}/api/admin/sync`, {
-  method: 'POST',
-  headers: { Authorization: `Bearer ${process.env.SYNC_TOKEN}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ mode: 'full' }),
-})
-if (!sync.ok) fail(`sync: ${sync.status}`)
+// The scheduler's start-up sync may have just run: wait out its Retry-After.
+async function syncNow() {
+  for (let i = 0; i < 5; i++) {
+    const res = await fetch(`${app}/api/admin/sync`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.SYNC_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'full' }),
+    })
+    if (res.status !== 429 && res.status !== 409) return res
+    const wait = Math.min(Number(res.headers.get('Retry-After')) || 10, 120)
+    log(`sync answered ${res.status}, retrying in ${wait}s`)
+    await new Promise((r) => setTimeout(r, wait * 1000))
+  }
+  fail('sync stayed rate limited')
+}
+const sync = await syncNow()
+if (!sync?.ok) fail(`sync: ${sync?.status}`)
 const found = await (await fetch(`${app}/api/releases?q=${encodeURIComponent('Persistence Check')}`)).json()
 if (!found.items?.some((t) => t.name === overrideName)) fail('override not applied after sync')
 log('override on the volume applied by a sync, without a rebuild')
