@@ -32,9 +32,17 @@ export function withChange(state: BrowseState, change: Partial<BrowseState>): Br
   return { ...state, page: 1, ...change }
 }
 
+interface FilterBarProps {
+  state: BrowseState
+  /** Where a filter change navigates; the calendar keeps its own month and day. Defaults to browse. */
+  hrefFor?: (next: BrowseState) => string
+  /** Only platform, genre, language and type; no dates, sort or view (the calendar). */
+  facetsOnly?: boolean
+}
+
 // FilterBar edits the URL, the single source of browse state. Each committed
 // change is a history entry, so Back restores the previous filters.
-export function FilterBar({ state }: { state: BrowseState }) {
+export function FilterBar({ state, hrefFor = browseHref, facetsOnly = false }: FilterBarProps) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [shown, setShown] = useOptimistic(state)
@@ -43,7 +51,7 @@ export function FilterBar({ state }: { state: BrowseState }) {
     const next = parseBrowseParams(serializeBrowseState(withChange(shown, change)))
     startTransition(() => {
       setShown(next)
-      router.push(browseHref(next), { scroll: false })
+      router.push(hrefFor(next), { scroll: false })
     })
   }
 
@@ -102,25 +110,29 @@ export function FilterBar({ state }: { state: BrowseState }) {
             onChange={(v) => commit({ type: v ? [v] : [] })}
           />
         </Labelled>
-        <DateRange
-          key={`${shown.from}:${shown.to}`}
-          from={shown.from}
-          to={shown.to}
-          onApply={(from, to) => commit({ from, to })}
-        />
-        <Labelled label="Sort">
-          <select className={control} value={shown.sort} onChange={(e) => commit({ sort: e.target.value })}>
-            {SORTS.map((s) => (
-              <option key={s} value={s}>
-                {SORT_LABELS[s] ?? s}
-              </option>
-            ))}
-          </select>
-        </Labelled>
-        <ViewToggle view={shown.view} onChange={(view) => commit({ view, page: shown.page })} />
+        {!facetsOnly && (
+          <>
+            <DateRange
+              key={`${shown.from}:${shown.to}`}
+              from={shown.from}
+              to={shown.to}
+              onApply={(from, to) => commit({ from, to })}
+            />
+            <Labelled label="Sort">
+              <select className={control} value={shown.sort} onChange={(e) => commit({ sort: e.target.value })}>
+                {SORTS.map((s) => (
+                  <option key={s} value={s}>
+                    {SORT_LABELS[s] ?? s}
+                  </option>
+                ))}
+              </select>
+            </Labelled>
+            <ViewToggle view={shown.view} onChange={(view) => commit({ view, page: shown.page })} />
+          </>
+        )}
         {hasFilters(shown) && (
           <Link
-            href={browseHref({ ...DEFAULT_STATE, sort: shown.sort, view: shown.view })}
+            href={hrefFor({ ...DEFAULT_STATE, sort: shown.sort, view: shown.view })}
             className="inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X aria-hidden="true" className="size-4" />

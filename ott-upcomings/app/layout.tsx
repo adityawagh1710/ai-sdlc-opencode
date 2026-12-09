@@ -54,6 +54,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     Browse
                   </Link>
                 </li>
+                <li>
+                  <Link href="/calendar" className={navLink}>
+                    Calendar
+                  </Link>
+                </li>
               </ul>
             </nav>
             <div className="order-last w-full sm:order-none sm:w-auto">

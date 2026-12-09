@@ -4,7 +4,12 @@
       "startServerCommand": "mkdir -p .lighthouseci && rm -f .lighthouseci/releases.db* && NODE_ENV=production PORT=3400 SEED_DEV_DATA=1 DATABASE_PATH=.lighthouseci/releases.db SYNC_TOKEN= TMDB_READ_TOKEN= WATCHMODE_API_KEY= npx next start -p 3400",
       "startServerReadyPattern": "Ready in",
       "startServerReadyTimeout": 60000,
-      "url": ["http://127.0.0.1:3400/", "http://127.0.0.1:3400/browse", "http://127.0.0.1:3400/title/1"],
+      "url": [
+        "http://127.0.0.1:3400/",
+        "http://127.0.0.1:3400/browse",
+        "http://127.0.0.1:3400/title/1",
+        "http://127.0.0.1:3400/calendar"
+      ],
       "numberOfRuns": 3,
       "settings": {
         "formFactor": "mobile",

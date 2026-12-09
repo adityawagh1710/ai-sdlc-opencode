@@ -32,7 +32,13 @@ async function titlePath(page: Page) {
 }
 
 async function visitAll(page: Page, visit: (path: string) => Promise<void>) {
-  for (const path of ['/', '/browse?platform=netflix&view=grid', await titlePath(page), '/title/999999']) {
+  for (const path of [
+    '/',
+    '/browse?platform=netflix&view=grid',
+    await titlePath(page),
+    '/title/999999',
+    '/calendar?platform=netflix',
+  ]) {
     await visit(path)
   }
 }

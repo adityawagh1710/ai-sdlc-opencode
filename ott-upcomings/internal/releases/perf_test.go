@@ -25,6 +25,7 @@ const (
 	perfQueries     = 500
 	listBudget      = 50 * time.Millisecond
 	suggestBudget   = 20 * time.Millisecond
+	calendarBudget  = 30 * time.Millisecond
 	perfSeed        = 20261209
 	perfWarmupCount = 50
 )
@@ -182,4 +183,56 @@ func TestPerfBudget(t *testing.T) {
 	if sp > sb {
 		t.Errorf("suggest p95 %v exceeds budget %v", sp, sb)
 	}
+
+	calDur := calendarDurations(t, s, rng)
+	cp, cb := p95(calDur), time.Duration(float64(calendarBudget)*factor)
+	t.Logf("calendar month counts p95 = %v (budget %v)", cp, cb)
+	if cp > cb {
+		t.Errorf("calendar p95 %v exceeds budget %v", cp, cb)
+	}
+}
+
+// calendarDurations times month-count queries for the months the dataset
+// covers, each under a random facet filter (or none).
+func calendarDurations(t *testing.T, s *db.Store, rng *rand.Rand) []time.Duration {
+	t.Helper()
+	ctx := context.Background()
+	var out []time.Duration
+	byKind := map[string][]time.Duration{}
+	kinds := []string{"platform", "genre", "language+type", "unfiltered"}
+	defer func() {
+		for _, k := range kinds {
+			if len(byKind[k]) > 0 {
+				t.Logf("  calendar %-14s n=%3d p95=%v", k, len(byKind[k]), p95(byKind[k]))
+			}
+		}
+	}()
+	for i := 0; i < perfWarmupCount+perfQueries; i++ {
+		v := url.Values{}
+		v.Set("month", ist.MonthOf(now).AddMonths(rng.Intn(4)).String())
+		k := rng.Intn(4)
+		switch k {
+		case 0:
+			v.Add("platform", platformList[rng.Intn(len(platformList))])
+		case 1:
+			v.Add("genre", genreList[rng.Intn(len(genreList))])
+		case 2:
+			v.Add("language", languageList[rng.Intn(13)])
+			v.Add("type", "series")
+		}
+		q, err := ParseCalendar(v, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		if _, err := MonthCounts(ctx, s.Reader, q); err != nil {
+			t.Fatal(err)
+		}
+		if i >= perfWarmupCount {
+			d := time.Since(start)
+			out = append(out, d)
+			byKind[kinds[k]] = append(byKind[kinds[k]], d)
+		}
+	}
+	return out
 }

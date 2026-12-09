@@ -38,6 +38,17 @@ export function listReleases(params = new URLSearchParams()) {
   return readCatalog<ListResponse>(params.size ? `?${params}` : '')
 }
 
+export interface CalendarResponse {
+  month: string
+  days: { date: string; count: number }[]
+  month_only_count: number
+  last_updated: string | null
+}
+
+export function getCalendar(params: URLSearchParams) {
+  return readCatalog<CalendarResponse>(`/calendar?${params}`)
+}
+
 export function getTitle(id: number) {
   return readCatalog<TitleDetail>(`/${id}`)
 }
