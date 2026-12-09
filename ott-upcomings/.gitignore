@@ -17,6 +17,8 @@ data/*.db
 data/*.db-*
 data/backups/
 data/cache/
+# local curated overrides (see data/overrides.example.json)
+data/overrides.json
 
 # test and coverage output
 coverage/
