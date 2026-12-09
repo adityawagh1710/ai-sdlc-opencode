@@ -4,14 +4,13 @@ import (
 	"testing"
 
 	"ott-tracker/internal/releases"
-
-	"pgregory.net/rapid"
+	"ott-tracker/internal/sources"
 )
 
 func TestEveryPlatformHasAMapping(t *testing.T) {
 	mapped := map[string]bool{}
 	for _, m := range platformMappings {
-		if len(m.Providers)+len(m.Networks)+len(m.Notes) > 0 {
+		if len(m.Providers)+len(m.Networks) > 0 && sources.HasNames(m.Slug) {
 			mapped[m.Slug] = true
 		}
 		if !releases.ValidPlatform(m.Slug) {
@@ -71,43 +70,8 @@ func TestPinnedIDs(t *testing.T) {
 	}
 }
 
-func TestPlatformForNote(t *testing.T) {
-	for note, want := range map[string]string{
-		"Netflix":                     "netflix",
-		"Streaming on  NETFLIX India": "netflix",
-		"Amazon Prime Video":          "prime-video",
-		"Prime Video":                 "prime-video",
-		"Amazon MX Player":            "mx-player",
-		"JioHotstar":                  "jiohotstar",
-		"Disney+ Hotstar":             "jiohotstar",
-		"JioCinema premiere":          "jiohotstar",
-		"Sony LIV":                    "sonyliv",
-		"ZEE5":                        "zee5",
-		"aha":                         "aha",
-		"Sun NXT":                     "sunnxt",
-		"Apple TV+":                   "apple-tv",
-		"hoichoi":                     "hoichoi",
-	} {
-		if got, ok := PlatformForNote(note); !ok || got != want {
-			t.Errorf("PlatformForNote(%q) = %q, want %q", note, got, want)
-		}
+func TestPlatformForNoteDelegates(t *testing.T) {
+	if got, ok := PlatformForNote("Releasing on Sony LIV"); !ok || got != "sonyliv" {
+		t.Fatalf("PlatformForNote = %q %v", got, ok)
 	}
-	for _, note := range []string{"", "   ", "Theatrical", "Ahaan Panday interview", "Netflixed", "Primeval"} {
-		if got, ok := PlatformForNote(note); ok {
-			t.Errorf("PlatformForNote(%q) = %q, want no match", note, got)
-		}
-	}
-}
-
-func TestPlatformForNoteProperty(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		note := rapid.String().Draw(t, "note")
-		slug, ok := PlatformForNote(note)
-		if ok && (!releases.ValidPlatform(slug) || slug == "others") {
-			t.Fatalf("note %q mapped to %q", note, slug)
-		}
-		if !ok && slug != "" {
-			t.Fatalf("no match but slug %q", slug)
-		}
-	})
 }
