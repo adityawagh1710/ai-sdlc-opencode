@@ -56,7 +56,7 @@ export function FilterBar({ state }: { state: BrowseState }) {
     <section
       aria-label="Filters"
       aria-busy={pending}
-      className="sticky top-[var(--header-h,4rem)] z-30 -mx-gutter grid gap-3 border-b border-border/60 bg-background/90 px-gutter py-3 backdrop-blur"
+      className="sticky top-[var(--header-h,4rem)] z-30 -mx-gutter grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-border/60 bg-background/90 px-gutter py-3 backdrop-blur"
     >
       <div role="group" aria-label="Platforms" className="flex gap-2 overflow-x-auto pb-1">
         {FACETS.platform.map((slug) => {
@@ -183,7 +183,7 @@ function DateRange({ from, to, onApply }: DateRangeProps) {
   }
   return (
     <form
-      className="flex items-end gap-2"
+      className="flex flex-wrap items-end gap-2"
       onChange={(e) => onChange(e.currentTarget)}
       onSubmit={(e) => e.preventDefault()}
       aria-label="Release dates"

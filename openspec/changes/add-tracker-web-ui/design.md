@@ -61,8 +61,7 @@ The app is local-first, with performance as a first-class goal. Requirements are
    - The CI script `scripts/check-bundle.mjs` reads the Next build manifest, gzips the home route's first-load chunks and fails above 200 KB (163 KB at the time of writing; a deliberate 300 KB dependency took it to 390 KB and failed the gate). It is the only script-size gate; Lighthouse CI asserts LCP, CLS and TBT.
 
 6. **Fonts and theme.**
-   - `next/font/google` with Inter variable (`display: 'swap'`, `adjustFontFallback`). It is downloaded at build time and self-hosted, so the browser contacts no third party. Devanagari and Tamil text fall back to system fonts.
-   - The font is not preloaded (`preload: false`). As a high-priority preload, its 49 KB competed with the LCP image on slow mobile networks and kept LCP at about 2.55 s in CI; without it LCP measured about 2.0 s, and the swap shifts layout by at most 0.014 thanks to the adjusted fallback metrics.
+   - The system UI font stack (`system-ui`, San Francisco, Segoe UI, Roboto, Noto Sans), with no webfont. Inter (49 KB) was tried first: even without a preload the CSS requested it at top priority before first paint, which put it on the simulated mobile LCP path and made CI LCP flip between about 2.0 s and 2.6 s. Without it, LCP measured 1.7 to 2.3 s on every page, there is no font-swap layout shift, and Devanagari and Tamil text use the same system fonts as Latin text.
    - Theme: a nonce'd inline script in `<head>` (about 300 bytes) reads `localStorage.theme` and sets `class="dark|light"` before paint. No `next-themes` dependency.
 
 7. **CSP and headers in `proxy.ts`.**

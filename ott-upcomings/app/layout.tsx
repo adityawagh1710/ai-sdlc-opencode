@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { connection } from 'next/server'
@@ -11,8 +10,6 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { MotionProvider } from '@/components/motion/Motion'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import './globals.css'
-
-const inter = Inter({ subsets: ['latin'], display: 'swap', preload: false, variable: '--font-inter' })
 
 export const metadata: Metadata = {
   title: { default: 'OTT Upcoming Releases Tracker', template: '%s | OTT Upcoming' },
@@ -26,7 +23,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection()
   const nonce = (await headers()).get('x-nonce') ?? undefined
   return (
-    <html lang="en" className={`dark ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script nonce={nonce}>{THEME_INIT_SCRIPT}</script>
       </head>
