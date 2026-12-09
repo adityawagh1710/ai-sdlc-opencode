@@ -33,6 +33,6 @@
 
 - [x] 5.1 Add Playwright security audits: CSP violation listener on every page (including animations), network-origin audit, storage audit, and injected-script block test; verify all pass
 - [x] 5.2 Add axe checks for home, browse (filtered), detail, empty and error states in dark and light themes at 360 px and 1280 px, plus keyboard-only and reduced-motion tests; verify no serious or critical violations
-- [ ] 5.3 Add `scripts/check-bundle.mjs` (home first-load JS ≤ 200 KB gzipped) and `lighthouserc.json` (LCP < 2.5 s, CLS < 0.1, TBT < 200 ms, mobile throttling, median of 3) to the CI `perf` job; verify the job passes and fails on a deliberately added 300 KB dependency
+- [x] 5.3 Add `scripts/check-bundle.mjs` (home first-load JS ≤ 200 KB gzipped) and `lighthouserc.json` (LCP < 2.5 s, CLS < 0.1, TBT < 200 ms, mobile throttling, median of 3) to the CI `perf` job; verify the job passes and fails on a deliberately added 300 KB dependency
 - [x] 5.4 Document UI architecture, caching, CSP deviation and budgets in `docs/ui-architecture.md`; verify links from `docs/quality.md`
-- [ ] 5.5 Confirm the full CI pipeline is green for this change: lint, unit, perf (Go guard, bundle, Lighthouse), e2e and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page
+- [x] 5.5 Confirm the full CI pipeline is green for this change: lint, unit, perf (Go guard, bundle, Lighthouse), e2e and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page
