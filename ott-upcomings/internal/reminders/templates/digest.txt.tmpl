@@ -1,0 +1,13 @@
+{{if .Name}}Hi {{.Name}},{{else}}Hi,{{end}}
+
+{{if eq (len .Items) 1}}A title you follow is coming up:{{else}}Titles you follow are coming up:{{end}}
+{{range .Items}}
+- {{.Title}} on {{.Platform}}, {{.Date}} ({{.When}})
+{{- if .Note}}
+  {{.Note}}
+{{- end}}
+  {{.URL}}
+{{end}}
+You get these emails because you set reminders on OTT Tracker.
+Stop reminder emails: {{.UnsubscribeURL}}
+Manage reminders: {{.AccountURL}}

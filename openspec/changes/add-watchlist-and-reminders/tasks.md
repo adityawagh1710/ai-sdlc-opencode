@@ -2,28 +2,28 @@
 
 ## 1. Schema
 
-- [ ] 1.1 Add migration 004 (`watchlist`, `reminders`, `reminder_sends`, `user_platforms`, `users.reminder_emails_enabled`, `job_lock`, indexes and cascades); verify `go test ./internal/db` runs migrations 001-004 twice and `user_version` is 4, and that deleting a user cascades to all four new tables
+- [x] 1.1 Add migration 005 (`watchlist`, `reminders`, `reminder_sends`, `user_platforms`, `users.reminder_emails_enabled`, `job_lock`, indexes and cascades); verify `go test ./internal/db` runs migrations 001-005 twice and `user_version` is 5, and that deleting a user cascades to all four new tables
 
 ## 2. Watchlist and platform preferences
 
 - [ ] 2.1 Implement `internal/watchlist` (idempotent add, preferred-platform validation, 500 cap in-transaction, remove with reminders, `ids_only` listing) and routes; verify unit tests for each scenario in `specs/watchlist` and Playwright API tests for 401, 404, 400 and 409
-- [ ] 2.2 Implement `internal/prefs` and `/api/me/platforms` (allow-list, max 20, replace semantics) and extend account export and deletion to include preferences; verify unit tests and an export test containing the platform list
-- [ ] 2.3 Implement the per-user write rate limit (60/min) for watchlist, reminders and preferences; verify a unit test returning 429 on the 61st write
+- [x] 2.2 Implement `internal/prefs` and `/api/me/platforms` (allow-list, max 20, replace semantics) and extend account export and deletion to include preferences; verify unit tests and an export test containing the platform list
+- [x] 2.3 Implement the per-user write rate limit (60/min) for watchlist, reminders and preferences; verify a unit test returning 429 on the 61st write
 
 ## 3. Reminder scheduling
 
-- [ ] 3.1 Implement the pure `target()` and `dueAt()` functions (preferred platform, day precision, non-stale, 09:00 IST, offsets, past-offset skip); verify table tests and rapid properties for platform choice and 09:00 IST alignment
-- [ ] 3.2 Implement `PUT/GET/DELETE /api/reminders` (offset validation, auto-add to watchlist, 50-title cap, waiting/paused/scheduled states); verify unit tests for every scenario in the manage, limit and send-time requirements
-- [ ] 3.3 Implement recompute from `release_changes` and status flips (date_changed and date_announced notes, re-arm only when moved later, pause on stale); verify unit tests for the postponement, announcement and stale scenarios
+- [x] 3.1 Implement the pure `target()` and `dueAt()` functions (preferred platform, day precision, non-stale, 09:00 IST, offsets, past-offset skip); verify table tests and rapid properties for platform choice and 09:00 IST alignment
+- [x] 3.2 Implement `PUT/GET/DELETE /api/reminders` (offset validation, auto-add to watchlist, 50-title cap, waiting/paused/scheduled states); verify unit tests for every scenario in the manage, limit and send-time requirements
+- [x] 3.3 Implement recompute from `release_changes` and status flips (date_changed and date_announced notes, re-arm only when moved later, pause on stale); verify unit tests for the postponement, announcement and stale scenarios
 
 ## 4. Sending job and emails
 
-- [ ] 4.1 Implement the job runner (DB `job_lock`, claim-then-send transaction per user, `reminder_sends` ledger, suppression for opted-out users, >24 h overdue skip) and `app/api/admin/reminders/route.go` with `JOBS_TOKEN`; verify unit tests for 401, 409, suppression and overdue skip
-- [ ] 4.2 Implement digests and the 5-per-IST-day cap with carry-over to the next day; verify unit tests for the three-together and cap-reached scenarios
-- [ ] 4.3 Implement reminder email templates (escaped text, detail links, change/announced notes) with `List-Unsubscribe` and `List-Unsubscribe-Post` headers; verify template tests and a header test
-- [ ] 4.4 Add a rapid model-based property test over random sequences of date changes, job runs and simulated crashes; verify at-most-once per (reminder, target), eventual delivery of due non-suppressed reminders, and no IST day above the cap
+- [x] 4.1 Implement the job runner (DB `job_lock`, claim-then-send transaction per user, `reminder_sends` ledger, suppression for opted-out users, >24 h overdue skip) and `app/api/admin/reminders/route.go` with `JOBS_TOKEN`; verify unit tests for 401, 409, suppression and overdue skip
+- [x] 4.2 Implement digests and the 5-per-IST-day cap with carry-over to the next day; verify unit tests for the three-together and cap-reached scenarios
+- [x] 4.3 Implement reminder email templates (escaped text, detail links, change/announced notes) with `List-Unsubscribe` and `List-Unsubscribe-Post` headers; verify template tests and a header test
+- [x] 4.4 Add a rapid model-based property test over random sequences of date changes, job runs and simulated crashes; verify at-most-once per (reminder, target), eventual delivery of due non-suppressed reminders, and no IST day above the cap
 - [ ] 4.5 Implement unsubscribe tokens, `POST /api/reminders/unsubscribe` (one-click form and JSON, no session, idempotent, per-IP limit) and `app/unsubscribe/page.tsx` (GET shows confirm only); verify unit tests and a rapid property that any single-byte change invalidates a token
-- [ ] 4.6 Add the test-only clock offset (honoured only with `NODE_ENV=test`) and document the hourly crontab lines for reminders and maintenance in `docs/reminders.md`; verify a unit test that the offset is ignored in production mode
+- [x] 4.6 Add the test-only clock offset (honoured only with `NODE_ENV=test`) and document the hourly crontab lines for reminders and maintenance in `docs/reminders.md`; verify a unit test that the offset is ignored in production mode
 
 ## 5. UI
 

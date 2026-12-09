@@ -71,7 +71,13 @@ func (l *Limiter) Len() int {
 // RateLimit applies l to the request's client IP and writes a 429 with
 // Retry-After when the limit is exceeded. It returns false when denied.
 func RateLimit(w http.ResponseWriter, r *http.Request, l *Limiter, trusted TrustedProxies, now time.Time) bool {
-	ok, wait := l.Allow(ClientIP(r, trusted), now)
+	return RateLimitKey(w, l, ClientIP(r, trusted), now)
+}
+
+// RateLimitKey applies l to an arbitrary key (a user id, say) and writes a 429
+// with Retry-After when the limit is exceeded. It returns false when denied.
+func RateLimitKey(w http.ResponseWriter, l *Limiter, key string, now time.Time) bool {
+	ok, wait := l.Allow(key, now)
 	if ok {
 		return true
 	}

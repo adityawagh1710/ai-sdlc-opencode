@@ -26,6 +26,8 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
+	// Headers are extra headers such as List-Unsubscribe; names and values must not hold CR or LF.
+	Headers map[string]string
 }
 
 //go:embed templates/*.tmpl

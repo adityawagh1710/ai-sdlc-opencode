@@ -138,6 +138,13 @@ func releaseConds(q Query, todayStart time.Time) sqlArgs {
 	if len(q.Platforms) > 0 {
 		s.add("r.platform IN ("+placeholders(len(q.Platforms))+")", anys(q.Platforms)...)
 	}
+	if len(q.TitleIDs) > 0 {
+		ids := make([]any, len(q.TitleIDs))
+		for i, id := range q.TitleIDs {
+			ids[i] = id
+		}
+		s.add("r.title_id IN ("+placeholders(len(ids))+")", ids...)
+	}
 	return s
 }
 
@@ -245,7 +252,7 @@ func List(ctx context.Context, r *sql.DB, q Query, now time.Time) (ListResult, e
 	todayStart := ist.Today(now).Start()
 	rc := releaseConds(q, todayStart)
 	tc, ok := titleConds(q)
-	if !ok {
+	if !ok || (q.TitleIDs != nil && len(q.TitleIDs) == 0) {
 		return res, nil
 	}
 	from := "FROM releases r "
@@ -446,4 +453,51 @@ func Get(ctx context.Context, r *sql.DB, id int64, now time.Time) (TitleDetail, 
 		d.Releases = append(d.Releases, rd)
 	}
 	return d, rows.Err()
+}
+
+// Summaries loads list summaries with every release (upcoming, released and
+// stale) for ids, keyed by title id; unknown ids are absent.
+func Summaries(ctx context.Context, r *sql.DB, ids []int64, now time.Time) (map[int64]TitleSummary, error) {
+	out := map[int64]TitleSummary{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	if err := loadTitles(ctx, r, args, func(it TitleSummary) { out[it.ID] = it }); err != nil {
+		return nil, err
+	}
+	if err := loadFacets(ctx, r, args, func(id int64, genre, lang string) {
+		it := out[id]
+		if genre != "" {
+			it.Genres = append(it.Genres, genre)
+		} else {
+			it.Languages = append(it.Languages, lang)
+		}
+		out[id] = it
+	}); err != nil {
+		return nil, err
+	}
+	todayStart := ist.Today(now).Start()
+	rows, err := r.QueryContext(ctx, "SELECT title_id, platform, release_at, date_precision, status, source FROM releases WHERE title_id IN ("+ // #nosec G202 -- placeholders only; ids are bound parameters
+		placeholders(len(args))+") ORDER BY sort_key, platform", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id int64
+		var rel Release
+		var status string
+		if err := rows.Scan(&id, &rel.Platform, &rel.ReleaseDate, &rel.DatePrecision, &status, &rel.Source); err != nil {
+			return nil, err
+		}
+		rel.Status = DeriveStatus(status, rel.DatePrecision, rel.ReleaseDate, todayStart)
+		it := out[id]
+		it.Releases = append(it.Releases, rel)
+		out[id] = it
+	}
+	return out, rows.Err()
 }
