@@ -62,3 +62,16 @@ func SetLastSyncAt(ctx context.Context, tx Execer, t time.Time) error {
 		t.UTC().Format(time.RFC3339))
 	return err
 }
+
+// StaleAfter is how long the catalog counts as fresh after the last successful
+// or partial sync (specs/local-deployment "Catalog freshness signal").
+const StaleAfter = 36 * time.Hour
+
+// SyncStatus is "ok" when a sync succeeded within StaleAfter of now, else "stale"
+// (including a catalog that has never synced).
+func SyncStatus(last *time.Time, now time.Time) string {
+	if last == nil || now.Sub(*last) > StaleAfter {
+		return "stale"
+	}
+	return "ok"
+}

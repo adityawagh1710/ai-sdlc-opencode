@@ -32,3 +32,11 @@ export function formatRelativeTime(iso: string, now: number): string {
 export function formatIstStamp(iso: string): string {
   return `${istStamp.format(new Date(iso))} IST`
 }
+
+/** Matches the server's 36-hour rule (internal/db.StaleAfter) behind /api/health's sync field. */
+export const STALE_AFTER_MS = 36 * 3_600_000
+
+/** True when the last sync is more than 36 hours before `now`. */
+export function isStale(iso: string, now: number): boolean {
+  return now - Date.parse(iso) > STALE_AFTER_MS
+}

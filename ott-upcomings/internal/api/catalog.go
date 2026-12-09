@@ -211,6 +211,7 @@ func Health(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store, err := storeFn()
+	var last *time.Time
 	if err == nil {
 		ctx, cancel := httpx.DBContext(r)
 		defer cancel()
@@ -218,11 +219,13 @@ func Health(w http.ResponseWriter, r *http.Request) {
 		version, err = db.DataVersion(ctx, store.Reader)
 		if err == nil {
 			w.Header().Set("X-Catalog-Revision", strconv.FormatInt(version, 10)+":"+ist.Today(now()).String())
+			last, err = db.LastSyncAt(ctx, store.Reader)
 		}
 	}
 	if err != nil {
 		httpx.JSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	// Stale data is not an outage: 200 either way, so the container stays healthy.
+	httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok", "sync": db.SyncStatus(last, now())})
 }

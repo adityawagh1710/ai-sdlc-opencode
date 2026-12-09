@@ -134,8 +134,14 @@ app(fakes.brokenPort, { DATABASE_PATH: join(tmpdir(), 'ott-e2e-missing-dir', 'ne
 // Empty-catalog app (no seed, never synced) for empty states and the no-hero home.
 // It also runs without AUTH_SECRET, so the auth routes' 503 can be tested.
 app(fakes.emptyPort, { AUTH_SECRET: '' })
+// Stale-catalog app: seeded, at a known database path so e2e/ui/stale.spec.ts
+// can date its last sync 48 hours back without touching the shared main app.
+const staleDir = join(tmpdir(), `ott-e2e-stale-${fakes.stalePort}`)
+rmSync(staleDir, { recursive: true, force: true })
+mkdirSync(staleDir)
+app(fakes.stalePort, { SEED_DEV_DATA: '1', DATABASE_PATH: join(staleDir, 'releases.db') })
 await Promise.all([
-  ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort].map((p) =>
+  ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort, fakes.stalePort].map((p) =>
     waitFor(`http://127.0.0.1:${p}/api/health`),
   ),
   waitFor(`http://127.0.0.1:${fakes.brokenPort}/api/health`, (status) => status === 503),
