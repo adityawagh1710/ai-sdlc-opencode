@@ -1,0 +1,126 @@
+# passwordless-auth Specification
+
+## Purpose
+
+Lets people create an account and sign in with only their email address, using short-lived one-time codes. Abuse limits and non-enumeration protect both users and the service.
+
+## Requirements
+
+### Requirement: Email normalisation
+Every endpoint that accepts an email address SHALL trim it and lowercase it. It SHALL then reject the address with `400` `invalid_email` unless it has exactly one `@`, is at most 254 characters, has a local part of at most 64 characters, and has a domain containing a dot with valid DNS label characters.
+
+#### Scenario: Mixed case and spaces
+- **WHEN** a user submits `  Asha@Example.COM `
+- **THEN** the address is handled as `asha@example.com`
+
+#### Scenario: Malformed address
+- **WHEN** a user submits `asha@@example` or a 300-character address
+- **THEN** the response is `400` with error code `invalid_email`
+
+### Requirement: Sign up creates a pending account
+`POST /api/auth/signup` SHALL accept `email`, an optional `display_name` and `consent: true`. For a new address, it SHALL create a pending account recording the consent time and privacy-notice version, then send a code. For an existing address, it SHALL send a sign-in code instead. In both cases the response is `202` `{"status":"code_sent"}`.
+
+#### Scenario: New user signs up
+- **WHEN** a new user signs up with consent
+- **THEN** a pending account exists, a code email is queued, and the response is `202` `{"status":"code_sent"}`
+
+#### Scenario: Existing email signs up again
+- **WHEN** someone signs up with an email that already has an account
+- **THEN** a sign-in code is sent, no account data changes, and the response is identical to the new-user case
+
+#### Scenario: Consent missing
+- **WHEN** `consent` is absent or false
+- **THEN** the response is `400` with error code `consent_required`, and no account is created
+
+#### Scenario: Invalid display name
+- **WHEN** `display_name` is longer than 40 characters or contains a URL, `<`, `>` or control characters
+- **THEN** the response is `400` with error code `invalid_display_name`
+
+### Requirement: Request a sign-in code
+`POST /api/auth/request-code` SHALL accept `email`. It SHALL return `202` `{"status":"code_sent"}` whether or not an account exists. It SHALL send a code only to existing accounts.
+
+#### Scenario: Unknown email
+- **WHEN** someone requests a code for an address with no account
+- **THEN** the response is the same `202` body, no email is sent, and response timing does not reveal the difference (median within 50 ms of the known-account case)
+
+### Requirement: Code generation and storage
+Codes SHALL meet all of these rules:
+- 6 decimal digits from a cryptographically secure source;
+- stored only as an HMAC-SHA256 keyed with the server secret, with a key version;
+- valid for 10 minutes and usable once;
+- issuing a new code for an address SHALL invalidate any earlier one.
+
+#### Scenario: New code replaces old
+- **WHEN** a user requests a second code and then enters the first one
+- **THEN** verification fails
+
+#### Scenario: Expired code
+- **WHEN** a code is entered 11 minutes after it was issued
+- **THEN** verification fails with the generic error
+
+#### Scenario: Code not stored in plain text
+- **WHEN** the database is inspected after a code is issued
+- **THEN** no column contains the 6-digit code
+
+### Requirement: Verify a code
+`POST /api/auth/verify-code` SHALL accept `email` and `code`, and compare codes in constant time.
+- **Success:** the code is consumed, a pending account becomes active, a new session starts, and the response is `200` with the user profile.
+- **Failure:** every reason (wrong, expired, used, unknown email, locked) returns the same `400` `invalid_code` response.
+
+#### Scenario: Correct code
+- **WHEN** a user enters the correct, unexpired code
+- **THEN** a session cookie is set, the account is active, and the code cannot be reused
+
+#### Scenario: Fifth wrong attempt
+- **WHEN** a code receives its fifth wrong attempt
+- **THEN** that code is invalidated, and even the correct code no longer works
+
+### Requirement: Abuse limits on code requests
+Code emails SHALL be limited to:
+- 5 per hour per address and 5 per hour per client IP;
+- 10 per day per address;
+- one per 30 seconds per address.
+
+Requests over a limit SHALL get `429` `rate_limited` with `Retry-After`. These responses SHALL look the same for known and unknown addresses.
+
+#### Scenario: Resend too soon
+- **WHEN** a user requests another code 10 seconds after the last one
+- **THEN** the response is `429` with `Retry-After` of about 20 seconds, and no email is sent
+
+#### Scenario: Email bombing
+- **WHEN** an attacker requests codes for one address 50 times in a day from many IPs
+- **THEN** at most 10 code emails reach that address that day
+
+### Requirement: Failed verification cap
+An address SHALL accept at most 20 failed verifications in a rolling 24 hours. Beyond that, verification for that address SHALL fail with the generic `invalid_code` response until the window passes.
+
+#### Scenario: Guessing across many codes
+- **WHEN** an attacker makes 20 wrong guesses across several codes for one address within a day
+- **THEN** further verifications for that address fail, even with a correct code, until 24 hours after the first failure
+
+### Requirement: Code emails
+Code emails SHALL contain the code, its 10-minute validity and a note that the user can ignore the message. They SHALL NOT contain a sign-in link. The display name SHALL be escaped in the HTML part. Emails SHALL be queued and sent asynchronously, and failed sends retried, up to 5 attempts over 1 hour.
+
+#### Scenario: Email content
+- **WHEN** a code email is captured in the local mail catcher
+- **THEN** it contains the 6-digit code, no `http` link to the app, and a plain-text part
+
+### Requirement: Sign-in and sign-up screens
+The sign-up screen SHALL offer email, an optional display name and a privacy consent checkbox linked to `/privacy`. The sign-in screen SHALL offer email only. Both SHALL continue to a code screen in the same tab, with:
+- six single-digit inputs using `autocomplete="one-time-code"` and `inputmode="numeric"`;
+- paste of a full code, auto-advance and backspace-to-previous;
+- a 30-second resend timer.
+
+Email and code SHALL never appear in the URL, and error messages SHALL be generic.
+
+#### Scenario: Paste a code
+- **WHEN** a user pastes "482913" into the first box
+- **THEN** all six boxes fill, and verification is submitted
+
+#### Scenario: URL stays clean
+- **WHEN** a user completes sign-in
+- **THEN** no URL visited during the flow contained the email or the code
+
+#### Scenario: Accessible code input
+- **WHEN** a screen-reader user reaches the code screen
+- **THEN** the group is labelled "6-digit code", and each box announces its position
