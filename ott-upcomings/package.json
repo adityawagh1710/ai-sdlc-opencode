@@ -23,6 +23,7 @@
     "lint:go": "dirs=$(bash scripts/go-packages.sh --dirs) && golangci-lint run $dirs",
     "vet:go": "pkgs=$(bash scripts/go-packages.sh) && go vet $pkgs",
     "vuln:go": "pkgs=$(bash scripts/go-packages.sh) && go tool govulncheck $pkgs",
+    "selftest:go": "bash scripts/go-gates-selftest.sh",
     "dev:sample": "SEED_DEV_DATA=1 next dev --turbopack"
   },
   "dependencies": {
