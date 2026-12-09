@@ -4,14 +4,14 @@ Signed-in users can follow titles, pick the platforms they use, and set email re
 
 ## Endpoints
 
-| Endpoint                          | Purpose                                                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET/PUT/DELETE /api/watchlist`   | List (`?ids_only=1` for just ids), add `{title_id, preferred_platform?}`, remove `?title_id=`. Cap 500.            |
-| `GET/PUT/DELETE /api/reminders`   | List per title with next send times in IST, replace a title's offsets `{title_id, offsets}`, clear. Cap 50 titles. |
-| `GET/PUT /api/me/platforms`       | The user's platforms, up to 20 allow-listed slugs.                                                                 |
-| `GET/PUT /api/me/reminder-emails` | `{enabled}`; how a user turns reminder emails back on after unsubscribing.                                         |
-| `POST /api/reminders/unsubscribe` | One-click unsubscribe (`?t=<token>`, form or JSON `{token}`). No session: the signed token is the credential.      |
-| `POST /api/admin/reminders`       | The hourly job. `Authorization: Bearer <JOBS_TOKEN>`.                                                              |
+| Endpoint                          | Purpose                                                                                                                                                                                 |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET/PUT/DELETE /api/watchlist`   | List (`?ids_only=1` for just ids, `?from=&to=` for titles with releases on IST days in a window of up to 62 days), add `{title_id, preferred_platform?}`, remove `?title_id=`. Cap 500. |
+| `GET/PUT/DELETE /api/reminders`   | List per title with next send times in IST, replace a title's offsets `{title_id, offsets}`, clear. Cap 50 titles.                                                                      |
+| `GET/PUT /api/me/platforms`       | The user's platforms, up to 20 allow-listed slugs.                                                                                                                                      |
+| `GET/PUT /api/me/reminder-emails` | `{enabled}`; how a user turns reminder emails back on after unsubscribing.                                                                                                              |
+| `POST /api/reminders/unsubscribe` | One-click unsubscribe (`?t=<token>`, form or JSON `{token}`). No session: the signed token is the credential.                                                                           |
+| `POST /api/admin/reminders`       | The hourly job. `Authorization: Bearer <JOBS_TOKEN>`.                                                                                                                                   |
 
 User routes need a session and the CSRF Origin check, and allow 60 writes a minute per user.
 

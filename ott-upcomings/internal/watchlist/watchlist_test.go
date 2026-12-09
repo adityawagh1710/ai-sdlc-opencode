@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/ist"
 )
 
 var now = time.Date(2026, 12, 10, 6, 0, 0, 0, time.UTC)
@@ -151,5 +152,46 @@ func TestErrorsSurface(t *testing.T) {
 	}
 	if _, err := List(ctx, s.Reader, 1, now); err == nil {
 		t.Error("List on closed db")
+	}
+}
+
+func TestInRange(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	for _, q := range []string{
+		// 42 already releases on 2026-12-19 05:30 IST (netflix); add a second platform the same IST day,
+		// one just outside the window, a stale one and a month-precision one.
+		`INSERT INTO releases (title_id, platform, release_at, date_precision, source) VALUES (42, 'prime-video', '2026-12-19T10:00:00Z', 'day', 'tmdb')`,
+		`INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) VALUES (43, 't43', 'B', 'b', 'movie', 'tmdb')`,
+		`INSERT INTO releases (title_id, platform, release_at, date_precision, source) VALUES (43, 'netflix', '2026-12-31T18:30:00Z', 'day', 'tmdb')`,
+		`INSERT INTO releases (title_id, platform, release_at, date_precision, source, status) VALUES (43, 'zee5', '2026-12-20T00:00:00Z', 'day', 'tmdb', 'stale')`,
+		`INSERT INTO releases (title_id, platform, release_at, date_precision, source) VALUES (43, 'sonyliv', '2026-12-01T00:00:00Z', 'month', 'tmdb')`,
+		`INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) VALUES (44, 't44', 'C', 'c', 'movie', 'tmdb')`,
+		`INSERT INTO releases (title_id, platform, release_at, date_precision, source) VALUES (44, 'netflix', '2026-12-21T00:00:00Z', 'day', 'tmdb')`,
+	} {
+		mustExec(t, s, q)
+	}
+	for _, id := range []int64{42, 43} {
+		if _, err := Add(ctx, s.Writer, 1, id, nil, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from, _ := ist.ParseDate("2026-12-01")
+	to, _ := ist.ParseDate("2026-12-31")
+	got, err := InRange(ctx, s.Reader, 1, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 42 once for 19 Dec; 43's 1 Jan IST release, stale and month rows are out; 44 is not watchlisted.
+	if len(got) != 1 || got[0].TitleID != 42 || len(got[0].Days) != 1 || got[0].Days[0] != "2026-12-19" {
+		t.Fatalf("got %+v", got)
+	}
+	jan, _ := ist.ParseDate("2027-01-01")
+	got, _ = InRange(ctx, s.Reader, 1, jan, jan)
+	if len(got) != 1 || got[0].TitleID != 43 || got[0].Days[0] != "2027-01-01" {
+		t.Fatalf("IST day boundary: %+v", got)
+	}
+	if got, _ := InRange(ctx, s.Reader, 2, from, to); len(got) != 0 {
+		t.Fatalf("another user's watchlist leaked: %+v", got)
 	}
 }

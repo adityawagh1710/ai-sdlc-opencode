@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"ott-tracker/internal/ist"
 	"strconv"
 
 	"ott-tracker/internal/auth"
@@ -56,6 +57,19 @@ func GetWatchlist(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := httpx.DBContext(r)
 	defer cancel()
+	if q := r.URL.Query(); q.Has("from") || q.Has("to") {
+		from, to, ok := watchlistRange(w, q.Get("from"), q.Get("to"))
+		if !ok {
+			return
+		}
+		titles, err := watchlist.InRange(ctx, store.Reader, s.UserID, from, to)
+		if err != nil {
+			httpx.Internal(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, map[string][]watchlist.Dated{"titles": titles})
+		return
+	}
 	if r.URL.Query().Get("ids_only") == "1" {
 		ids, err := watchlist.IDs(ctx, store.Reader, s.UserID)
 		if err != nil {
@@ -173,4 +187,17 @@ func PutPlatforms(w http.ResponseWriter, r *http.Request) {
 	default:
 		httpx.JSON(w, http.StatusOK, map[string][]string{"platforms": list})
 	}
+}
+
+// watchlistRange parses ?from&to as IST dates, writing 400 unless both are
+// valid, from is not after to, and the window is at most MaxRangeDays long.
+func watchlistRange(w http.ResponseWriter, rawFrom, rawTo string) (ist.Date, ist.Date, bool) {
+	from, errFrom := ist.ParseDate(rawFrom)
+	to, errTo := ist.ParseDate(rawTo)
+	if errFrom != nil || errTo != nil || to.Before(from) || from.DaysUntil(to) >= watchlist.MaxRangeDays {
+		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam,
+			"from and to must be YYYY-MM-DD dates, from before to, at most 62 days apart.")
+		return ist.Date{}, ist.Date{}, false
+	}
+	return from, to, true
 }

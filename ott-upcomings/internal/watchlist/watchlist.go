@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"ott-tracker/internal/ist"
 	"time"
 
 	"ott-tracker/internal/releases"
@@ -184,4 +185,51 @@ func List(ctx context.Context, r *sql.DB, userID int64, now time.Time) ([]Entry,
 		}
 	}
 	return entries, nil
+}
+
+// MaxRangeDays caps a ?from&to window (two months, as the calendar needs).
+const MaxRangeDays = 62
+
+// Dated is a watchlisted title and the IST days of its non-stale,
+// day-precision releases inside a window.
+type Dated struct {
+	TitleID int64    `json:"title_id"`
+	Days    []string `json:"days"`
+}
+
+// InRange lists the user's watchlisted titles with exact-date releases in the
+// IST window [from, to], for calendar highlights. One indexed join over the
+// user's own watchlist (at most 500 rows).
+func InRange(ctx context.Context, r *sql.DB, userID int64, from, to ist.Date) ([]Dated, error) {
+	start, end := ist.Window(from, to)
+	rows, err := r.QueryContext(ctx, `SELECT w.title_id, rel.release_at FROM watchlist w
+		JOIN releases rel ON rel.title_id = w.title_id
+		WHERE w.user_id = ? AND rel.status = 'upcoming' AND rel.date_precision = 'day'
+		AND rel.release_at >= ? AND rel.release_at < ?
+		ORDER BY w.title_id, rel.release_at`, userID, ist.FormatUTC(start), ist.FormatUTC(end))
+	if err != nil {
+		return nil, fmt.Errorf("watchlist: range: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []Dated{}
+	for rows.Next() {
+		var id int64
+		var at string
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, fmt.Errorf("watchlist: range: %w", err)
+		}
+		t, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			return nil, fmt.Errorf("watchlist: range: %w", err)
+		}
+		day := ist.DateOf(t).String()
+		if n := len(out); n > 0 && out[n-1].TitleID == id {
+			if last := out[n-1].Days; last[len(last)-1] != day {
+				out[n-1].Days = append(last, day)
+			}
+			continue
+		}
+		out = append(out, Dated{TitleID: id, Days: []string{day}})
+	}
+	return out, rows.Err()
 }

@@ -163,3 +163,29 @@ func TestPlatformEndpointsAndExport(t *testing.T) {
 		t.Fatalf("export lacks platforms: %s", w.Body)
 	}
 }
+
+func TestWatchlistRange(t *testing.T) {
+	_, tok := setupUser(t)
+	if w := callURL(GetWatchlist, "GET", "/api/watchlist?from=2027-01-01&to=2027-01-31", "", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("signed out: %d", w.Code)
+	}
+	if w := call(PutWatchlist, "PUT", `{"title_id":42}`, tok); w.Code != http.StatusOK {
+		t.Fatal(w.Code)
+	}
+	w := callURL(GetWatchlist, "GET", "/api/watchlist?from=2027-01-01&to=2027-01-31", "", tok)
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"titles":[{"title_id":42,"days":["2027-01-19"]}]}` {
+		t.Fatalf("range: %d %s", w.Code, w.Body)
+	}
+	w = callURL(GetWatchlist, "GET", "/api/watchlist?from=2027-02-01&to=2027-02-28", "", tok)
+	if strings.TrimSpace(w.Body.String()) != `{"titles":[]}` {
+		t.Fatalf("empty: %s", w.Body)
+	}
+	for _, q := range []string{"from=2027-01-01", "to=2027-01-31", "from=x&to=2027-01-31", "from=2027-01-31&to=2027-01-01", "from=2027-01-01&to=2027-03-04"} {
+		if w := callURL(GetWatchlist, "GET", "/api/watchlist?"+q, "", tok); w.Code != http.StatusBadRequest || errCode(t, w) != "invalid_param" {
+			t.Errorf("%s: %d %s", q, w.Code, w.Body)
+		}
+	}
+	if w := callURL(GetWatchlist, "GET", "/api/watchlist?from=2027-01-01&to=2027-03-03", "", tok); w.Code != http.StatusOK {
+		t.Fatalf("62-day window: %d %s", w.Code, w.Body)
+	}
+}
