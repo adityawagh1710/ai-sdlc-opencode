@@ -49,3 +49,9 @@ test('skeletons reserve hero and poster geometry', () => {
   expect(render(<CardSkeleton hero />)).toContain('aspect-video')
   expect(render(<CardSkeleton />)).toContain('aspect-[2/3]')
 })
+test('actions add one corner slot and leave the rest of the card unchanged', () => {
+  const plain = render(<TitleCard title={title} />)
+  const withActions = render(<TitleCard title={title} actions={<b>x</b>} />)
+  expect(plain).not.toContain('top-2 left-2')
+  expect(withActions.replace('<div class="absolute top-2 left-2 flex gap-2"><b>x</b></div>', '')).toBe(plain)
+})

@@ -19,7 +19,7 @@ func TestListCRUDAndNames(t *testing.T) {
 	if err != nil || kids.Name != "Kids" || kids.IsDefault || kids.ItemCount != 0 {
 		t.Fatalf("create: %+v %v", kids, err)
 	}
-	lists, err := Lists(ctx, s.Reader, 1, 0)
+	lists, err := Lists(ctx, s.Reader, 1, 0, now)
 	if err != nil || len(lists) != 2 || !lists[0].IsDefault || lists[0].Name != DefaultName || lists[1].ID != kids.ID || lists[0].Contains != nil {
 		t.Fatalf("lists: %+v %v", lists, err)
 	}
@@ -171,7 +171,7 @@ func TestItemsAcrossLists(t *testing.T) {
 	if entries[1].PreferredPlatform == nil || *entries[1].PreferredPlatform != "netflix" {
 		t.Errorf("preference not shared across lists: %+v", entries[1])
 	}
-	lists, _ := Lists(ctx, s.Reader, 1, 44)
+	lists, _ := Lists(ctx, s.Reader, 1, 44, now)
 	if len(lists) != 2 || *lists[0].Contains || !*lists[1].Contains {
 		t.Errorf("contains: %+v", lists)
 	}

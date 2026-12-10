@@ -88,12 +88,12 @@ func GetLists(w http.ResponseWriter, r *http.Request) {
 		httpx.Internal(w, r, err)
 		return
 	}
-	lists, err := watchlist.Lists(ctx, store.Reader, s.UserID, titleID)
+	lists, err := watchlist.Lists(ctx, store.Reader, s.UserID, titleID, now())
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string][]watchlist.Info{"lists": lists})
+	httpx.JSON(w, http.StatusOK, map[string][]watchlist.Overview{"lists": lists})
 }
 
 // PostList handles POST /api/lists {name}.

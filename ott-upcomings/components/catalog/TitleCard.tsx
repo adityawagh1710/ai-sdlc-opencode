@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { formatRelease, platformInfo, PLATFORMS, type Release, type TitleSummary } from '../../app/_preview/types'
 import { earliestUpcoming } from '../../lib/catalog/group'
 import { Skeleton } from '../ui/skeleton'
@@ -64,9 +65,11 @@ interface TitleCardProps {
   headingLevel?: 'h2' | 'h3'
   /** Load the poster eagerly at high priority; for cards in the first visible row. */
   priority?: boolean
+  /** Extra controls on the poster's top-left corner, set apart from the watchlist controls; list pages only. */
+  actions?: ReactNode
 }
 
-export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority = false }: TitleCardProps) {
+export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority = false, actions }: TitleCardProps) {
   const next = now === undefined ? null : earliestUpcoming(title.releases, now)
   return (
     <article className="relative grid content-start gap-2">
@@ -80,6 +83,7 @@ export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority =
         </Heading>
       </Link>
       <WatchlistToggle titleId={title.id} titleName={seasonLabel(title)} className="absolute top-2 right-2" />
+      {actions && <div className="absolute top-2 left-2 flex gap-2">{actions}</div>}
       <ul className="grid gap-2">
         {title.releases.map((release) => (
           <li className="flex flex-wrap items-center gap-2 text-sm" key={release.platform}>

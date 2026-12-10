@@ -120,9 +120,9 @@ func scanInfo(row interface{ Scan(...any) error }, withContains bool) (Info, err
 	return in, nil
 }
 
-// Lists returns the user's lists, default first, then by creation time. A
-// titleID above zero fills Contains for that title.
-func Lists(ctx context.Context, r *sql.DB, userID, titleID int64) ([]Info, error) {
+// Lists returns the user's lists, default first, then by creation time, each
+// with its overview. A titleID above zero fills Contains for that title.
+func Lists(ctx context.Context, r *sql.DB, userID, titleID int64, now time.Time) ([]Overview, error) {
 	rows, err := r.QueryContext(ctx, `SELECT `+infoColumns+` FROM watchlists l WHERE l.user_id = ?
 		ORDER BY l.is_default DESC, l.created_at, l.id`, titleID, userID)
 	if err != nil {
@@ -137,7 +137,11 @@ func Lists(ctx context.Context, r *sql.DB, userID, titleID int64) ([]Info, error
 		}
 		out = append(out, in)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("watchlist: lists: %w", err)
+	}
+	_ = rows.Close()
+	return overviews(ctx, r, userID, out, now)
 }
 
 // GetList returns one of the user's lists; another user's list is ErrNotFound.

@@ -80,3 +80,22 @@ export function addToWatchlist(email: string, titleId: number): void {
     )
   })
 }
+
+/**
+ * Adds, once, a title whose only release was 400 days ago and returns its id.
+ * That is outside every calendar and upcoming window the other specs read, so
+ * their counts are unchanged.
+ */
+export function ensureReleasedTitle(): number {
+  return withDB((db) => {
+    const at = iso(new Date(Date.now() - 400 * 86_400_000))
+    db.prepare(
+      `INSERT OR IGNORE INTO titles (title_key, name, name_norm, type, metadata_source) VALUES ('e2e:long-gone', 'Long Gone', 'long gone', 'movie', 'seed')`,
+    ).run()
+    const { id } = db.prepare(`SELECT id FROM titles WHERE title_key = 'e2e:long-gone'`).get() as { id: number }
+    db.prepare(
+      `INSERT OR IGNORE INTO releases (title_id, platform, release_at, date_precision, source) VALUES (?, 'netflix', ?, 'day', 'seed')`,
+    ).run(id, at)
+    return Number(id)
+  })
+}

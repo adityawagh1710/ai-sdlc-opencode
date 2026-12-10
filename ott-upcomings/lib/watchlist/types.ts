@@ -65,4 +65,16 @@ export interface ListInfo {
   created_at: string
   /** Whether the list holds the title asked about (only with ?title_id=). */
   contains?: boolean
+  /** Up to 3 poster URLs of the list's soonest titles. */
+  preview?: string[]
+  /** The list's soonest upcoming dated release, or null. */
+  next_release?: NextRelease | null
+}
+
+/** The soonest upcoming dated release on a list. */
+export interface NextRelease {
+  title_id: number
+  name: string
+  date: string
+  date_precision: string
 }
