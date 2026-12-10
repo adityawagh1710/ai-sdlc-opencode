@@ -1,8 +1,8 @@
-import { Bookmark } from 'lucide-react'
 import { cookies, headers } from 'next/headers'
 import { SESSION_COOKIE } from '@/lib/auth/server'
 import { signInHref } from '@/lib/return-path'
 import { cn } from 'cn'
+import { BOOKMARK_SYMBOL_ID } from './BookmarkSprite'
 import { watchlistButtonClass } from './button-style'
 import { WatchlistButton, type WatchlistButtonProps } from './WatchlistButton'
 
@@ -28,7 +28,9 @@ export async function WatchlistToggle(props: WatchlistButtonProps) {
       data-state="signed-out"
       className={cn(watchlistButtonClass(variant, false), className)}
     >
-      <Bookmark aria-hidden="true" className="size-5" />
+      <svg aria-hidden="true" className="size-5">
+        <use href={`#${BOOKMARK_SYMBOL_ID}`} />
+      </svg>
       {variant === 'full' && <span>Add to watchlist</span>}
     </a>
   )

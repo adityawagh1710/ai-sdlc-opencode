@@ -8,6 +8,7 @@ import { AccountLink } from '@/components/layout/AccountLink'
 import { LastUpdated } from '@/components/layout/LastUpdated'
 import { SearchBox } from '@/components/layout/SearchBox'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { BookmarkSprite } from '@/components/watchlist/BookmarkSprite'
 import { WatchlistProvider } from '@/components/watchlist/WatchlistProvider'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import './globals.css'
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script nonce={nonce}>{THEME_INIT_SCRIPT}</script>
       </head>
       <body className="flex min-h-dvh flex-col">
+        <BookmarkSprite />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"

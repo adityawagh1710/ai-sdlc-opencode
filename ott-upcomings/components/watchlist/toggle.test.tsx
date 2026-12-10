@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { BOOKMARK_SYMBOL_ID, BookmarkSprite } from './BookmarkSprite'
 import { WatchlistToggle } from './WatchlistToggle'
 
 const jar = { session: false, path: '/browse?platform=netflix' as string | null }
@@ -21,6 +22,19 @@ test('signed out: a plain sign-in link that returns to this page', async () => {
   expect(link.getAttribute('href')).toBe('/signin?next=%2Fbrowse%3Fplatform%3Dnetflix')
   expect(link.dataset.state).toBe('signed-out')
   expect(link.dataset.watchlistButton).toBe('7')
+})
+
+test('signed out: the icon points at the one bookmark symbol the layout defines', async () => {
+  const { container } = render(
+    <>
+      <BookmarkSprite />
+      {await WatchlistToggle({ titleId: 7, titleName: 'Panchayat' })}
+    </>,
+  )
+  const use = screen.getByRole('link').querySelector('use')
+  expect(use?.getAttribute('href')).toBe(`#${BOOKMARK_SYMBOL_ID}`)
+  expect(container.querySelectorAll(`symbol#${BOOKMARK_SYMBOL_ID} path`)).toHaveLength(1)
+  expect(screen.getByRole('link').querySelector('path')).toBeNull()
 })
 
 test('signed out, full variant: the text label names the action; no path falls back to home', async () => {
