@@ -162,14 +162,8 @@ jobs:
           curl -fsS "http://127.0.0.1:${APP_PORT}/api/health"
           curl -fsS -o /dev/null "http://127.0.0.1:${APP_PORT}/"
           curl -fsS -o /dev/null "http://127.0.0.1:${APP_PORT}/browse"
-      - name: Scheduler logs hold no tokens
-        run: |
-          logs="$($COMPOSE logs scheduler app)"
-          echo "$logs" | grep -q '"job":"maintenance"'
-          for k in AUTH_SECRET SYNC_TOKEN JOBS_TOKEN; do
-            v="$(grep "^$k=" .env.ci | cut -d= -f2)"
-            if echo "$logs" | grep -qF "$v"; then echo "$k leaked into logs"; exit 1; fi
-          done
+      - name: Scheduler ticks (test clock) and logs hold no tokens
+        run: scripts/check-scheduler.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
       - name: Persistence and overrides
         run: node scripts/check-persistence.mjs -p ott-ci -f compose.yaml -f compose.ci.yaml
       - name: Restore drill

@@ -12,5 +12,7 @@ umask 077
   echo "JOBS_TOKEN=$(openssl rand -hex 32)"
   echo 'EMAIL_FROM="OTT Tracker <no-reply@localhost>"'
   echo "PRIVACY_CONTACT_EMAIL=privacy@example.com"
+  # Test clock for the scheduler: tick every 10 s instead of hourly.
+  echo "SCHEDULER_TICK_MS=10000"
 } >.env.ci
 echo "ci-env: wrote .env.ci"

@@ -179,3 +179,21 @@ describe('scheduler', () => {
     )
   })
 })
+
+describe('jobs and the test clock', () => {
+  test('reminders run before maintenance, both with the jobs token', async () => {
+    const h = harness(ist(9, 10))
+    await h.scheduler.tick(false)
+    const jobs = h.requests.slice(1)
+    expect(jobs.map((r) => r.path)).toEqual(['/api/admin/reminders', '/api/admin/maintenance'])
+    expect(jobs.every((r) => r.auth === `Bearer ${env.JOBS_TOKEN}`)).toBe(true)
+  })
+
+  test('a positive tickMs ticks at that interval instead of the top of the hour', async () => {
+    const h = harness(ist(9, 10, 17))
+    const syncs = () => h.requests.filter((r) => r.path === '/api/admin/sync').length
+    await h.scheduler.run(() => syncs() >= 3, 5_000)
+    expect(h.sleeps).toEqual([5_000, 5_000])
+    expect(syncs()).toBe(3)
+  })
+})
