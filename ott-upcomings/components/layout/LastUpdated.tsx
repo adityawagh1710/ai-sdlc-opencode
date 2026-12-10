@@ -1,17 +1,21 @@
 import { listReleases } from '@/lib/catalog/api'
-import { formatIstStamp, formatRelativeTime } from '@/lib/catalog/freshness'
+import { formatIstStamp, formatRelativeTime, isStale } from '@/lib/catalog/freshness'
+import { StaleNotice } from './StaleNotice'
 
 export function LastUpdatedView({ lastUpdated, now }: { lastUpdated: string | null; now: number }) {
   if (!lastUpdated) return <p className="text-xs text-muted-foreground">Last updated: not synced yet</p>
   const stamp = formatIstStamp(lastUpdated)
   const ago = formatRelativeTime(lastUpdated, now)
   return (
-    <p className="text-xs text-muted-foreground">
-      Last updated{' '}
-      <time dateTime={lastUpdated} title={stamp} aria-label={`${ago}, ${stamp}`}>
-        {ago}
-      </time>
-    </p>
+    <>
+      <p className="text-xs text-muted-foreground">
+        Last updated{' '}
+        <time dateTime={lastUpdated} title={stamp} aria-label={`${ago}, ${stamp}`}>
+          {ago}
+        </time>
+      </p>
+      {isStale(lastUpdated, now) && <StaleNotice />}
+    </>
   )
 }
 

@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  // The Docker image runs .next/standalone (docs/deployment.md); next start ignores this.
+  output: 'standalone',
   reactCompiler: true,
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'image.tmdb.org', port: '', pathname: '/t/p/**', search: '' }],

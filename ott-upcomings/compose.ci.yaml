@@ -1,0 +1,15 @@
+# CI and local verification overlay: docker compose -f compose.yaml -f compose.ci.yaml ...
+# Secrets come from .env.ci, which CI generates per run (never committed). The
+# image runs NODE_ENV=production, which ignores the loopback fake-source
+# overrides by design, so the sync here uses the offline curated source only:
+# TMDB and Watchmode keys are empty and nothing leaves the runner.
+services:
+  app:
+    env_file: !override [.env.ci]
+    environment:
+      SEED_DEV_DATA: '1'
+      TMDB_READ_TOKEN: ''
+      TMDB_API_KEY: ''
+      WATCHMODE_API_KEY: ''
+  scheduler:
+    env_file: !override [.env.ci]

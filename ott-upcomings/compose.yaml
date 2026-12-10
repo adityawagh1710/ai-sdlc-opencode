@@ -1,0 +1,58 @@
+# Local deployment: docker compose up -d --build (docs/deployment.md).
+# Everything binds to 127.0.0.1 only; secrets come from .env at runtime, never
+# at build time. One app replica: SQLite has a single writer.
+name: ott-upcomings
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *hardened
+    build: .
+    image: ott-upcomings:local
+    env_file: .env
+    environment:
+      APP_URL: http://localhost:${APP_PORT:-3000}
+      SMTP_URL: smtp://mailpit:1025
+      DATABASE_PATH: /app/data/releases.db
+      OVERRIDES_PATH: /app/data/overrides.json
+    ports:
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
+    volumes:
+      - ott-data:/app/data
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  scheduler:
+    <<: *hardened
+    image: ott-upcomings:local
+    command: ['node', 'scripts/scheduler.mjs']
+    env_file: .env
+    environment:
+      APP_INTERNAL_URL: http://app:3000
+    # The image's check probes the web server, which this service doesn't run;
+    # this one only confirms the scheduler process is alive, so `up --wait` works.
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'process.kill(1, 0)']
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+    depends_on:
+      app:
+        condition: service_healthy
+
+  mailpit:
+    <<: *hardened
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    # Web UI on loopback only; SMTP (1025) stays inside the Compose network.
+    ports:
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
+
+volumes:
+  ott-data:

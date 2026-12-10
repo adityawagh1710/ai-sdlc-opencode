@@ -34,7 +34,7 @@
   - an image build for linux/amd64;
   - Trivy vulnerability and secret scans (fail on HIGH or CRITICAL);
   - an image content check;
-  - a container smoke test (`compose up`, health, sync with fake sources, Playwright smoke against the container).
+  - a container smoke test (`compose up`, health, sync from the offline curated list, Playwright smoke against the container).
 
 ## Capabilities
 

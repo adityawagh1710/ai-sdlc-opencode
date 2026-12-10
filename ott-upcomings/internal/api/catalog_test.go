@@ -158,10 +158,21 @@ func TestSuggestHandler(t *testing.T) {
 
 func TestHealth(t *testing.T) {
 	s := setup(t)
-	rec := do(Health, "/api/health")
-	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"status":"ok"}` || rec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("%d %q", rec.Code, rec.Body.String())
+	ctx := context.Background()
+	for _, tc := range []struct {
+		age  time.Duration
+		want string
+	}{{35 * time.Hour, "ok"}, {48 * time.Hour, "stale"}} {
+		if err := db.SetLastSyncAt(ctx, s.Writer, now().Add(-tc.age)); err != nil {
+			t.Fatal(err)
+		}
+		rec := do(Health, "/api/health")
+		want := `{"status":"ok","sync":"` + tc.want + `"}`
+		if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("last sync %v ago: %d %q", tc.age, rec.Code, rec.Body.String())
+		}
 	}
+	var rec *httptest.ResponseRecorder
 	_ = s.Reader.Close()
 	if rec = do(Health, "/api/health"); rec.Code != 503 || strings.TrimSpace(rec.Body.String()) != `{"status":"unavailable"}` {
 		t.Fatalf("closed db: %d %q", rec.Code, rec.Body.String())

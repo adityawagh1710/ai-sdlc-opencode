@@ -93,7 +93,7 @@ The target is a local machine, with nothing public. Requirements are in `specs/l
    1. build for `linux/amd64` with BuildKit cache;
    2. run `scripts/check-image.sh`, which exports the image filesystem and greps for forbidden paths;
    3. run Trivy `image --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1`;
-   4. run `docker compose -f compose.yaml -f compose.ci.yaml up -d`, where the CI override sets fake-source URLs and test tokens, then wait for healthy;
+   4. run `docker compose -f compose.yaml -f compose.ci.yaml up -d`, where the CI override sets test tokens and leaves the network sources unset, so the sync uses only the offline curated list (the image always runs in production mode, which disables fake sources); then wait for healthy;
    5. run the Playwright smoke suite (`e2e/smoke/*`: home, browse, detail, sign-in via Mailpit, health) against the container;
    6. run a restore drill script;
    7. `compose down -v`.
@@ -103,6 +103,7 @@ The target is a local machine, with nothing public. Requirements are in `specs/l
 ## Risks / Trade-offs
 
 - [The `golang:1.27-bookworm` image may not exist yet] → The `GO_VERSION` build arg defaults to 1.27, with a documented 1.26 fallback. CI pins the version that builds green.
+- [Pages have no rate limit of their own; only `/api/*` routes are limited per IP] → Acceptable while ports bind to loopback only. Exposing the app beyond localhost needs a reverse proxy with page rate limits, which belongs with public hosting (a non-goal here), not this change.
 - [The read-only root filesystem may break something Next writes at runtime] → Task 1.3 runs the full smoke suite with `read_only: true`, and any extra writable path gets its own tmpfs or volume mount.
 - [The scheduler shares the app image, so the image is larger than a cron container] → There's no extra image to maintain, and its size is the app's size anyway.
 - [Backups live on the same volume as the database] → Acceptable for local use. The docs recommend copying `/app/data/backups` elsewhere.
