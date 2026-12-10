@@ -58,18 +58,25 @@ export function platformInfo(slug: string) {
   return PLATFORMS.find((p) => p.slug === slug) ?? { slug, label: slug, color: 'bg-zinc-700' }
 }
 
-const dayFmt = new Intl.DateTimeFormat('en-IN', {
-  timeZone: 'Asia/Kolkata',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-const monthFmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' })
+// Built on first use: this module loads in client bundles, where constructing a
+// time-zoned formatter during startup delays the first paint for nothing.
+let dayFmt: Intl.DateTimeFormat | undefined
+let monthFmt: Intl.DateTimeFormat | undefined
 
 export function formatRelease(r: Release): string {
   if (r.date_precision === 'tba' || !r.release_date) return 'Date TBA'
   const d = new Date(r.release_date)
-  return r.date_precision === 'month' ? monthFmt.format(d) : dayFmt.format(d)
+  if (r.date_precision === 'month') {
+    monthFmt ??= new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' })
+    return monthFmt.format(d)
+  }
+  dayFmt ??= new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+  return dayFmt.format(d)
 }
 
 export const SOURCE_LABEL: Record<string, string> = {

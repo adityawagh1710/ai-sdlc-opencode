@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/auth/client'
 import { platformLabel } from '@/lib/catalog/labels'
-import { FACETS } from '@/lib/catalog/params'
+import { FACETS } from '@/lib/catalog/state'
 import type { PersonalData } from '@/lib/watchlist/server'
 import { leadLabel, offsetStatus } from '@/lib/watchlist/types'
 
