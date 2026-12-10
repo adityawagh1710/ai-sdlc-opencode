@@ -19,4 +19,4 @@
 ## 3. Validate and land
 
 - [x] 3.1 Run `openspec validate spec-reconcile --strict` and `openspec validate --specs`.
-- [ ] 3.2 Open the PR, which changes OpenSpec files only and no secrets, `.env` files or `data/releases.db`, and confirm the full CI pipeline is green, with Go and TS coverage still at or above 80%.
+- [x] 3.2 Open the PR, which changes OpenSpec files only and no secrets, `.env` files or `data/releases.db`, and confirm the full CI pipeline is green, with Go and TS coverage still at or above 80%.
