@@ -67,14 +67,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <div className="order-last w-full sm:order-none sm:w-auto">
               <SearchBox />
             </div>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1 sm:gap-x-3">
               {/* Fixed box: the line streams in after first paint and must not reflow the wrapping header. */}
               <div className="w-44 text-right">
                 <Suspense fallback={null}>
                   <LastUpdated />
                 </Suspense>
               </div>
-              <div className="w-24 text-right">
+              <div className="w-[5.5rem] text-right sm:w-52">
                 <Suspense fallback={null}>
                   <AccountLink />
                 </Suspense>
