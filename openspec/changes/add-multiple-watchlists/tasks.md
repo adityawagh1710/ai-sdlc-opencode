@@ -2,18 +2,18 @@
 
 ## 1. Schema and migration
 
-- [ ] 1.1 Add `internal/db/migrations/006_watchlists.sql` per design D1 and D2. It creates `watchlists`, `watchlist_items` and `title_preferences` with their indexes, copies existing entries into a default "Watchlist" per user, moves `preferred_platform`, and drops `watchlist`. Verify with `go test ./internal/db/...`: a migration test seeded with users, entries, preferences and reminders asserts that every entry, `added_at`, `preferred_platform` and reminder survives, and that each user has exactly one default list
-- [ ] 1.2 Verify the one-default rule and name uniqueness in the database: a second `is_default = 1` row, or a duplicate `name_key`, fails with a constraint error in `go test ./internal/db/...`
+- [x] 1.1 Add `internal/db/migrations/006_watchlists.sql` per design D1 and D2. It creates `watchlists`, `watchlist_items` and `title_preferences` with their indexes, copies existing entries into a default "Watchlist" per user, moves `preferred_platform`, and drops `watchlist`. Verify with `go test ./internal/db/...`: a migration test seeded with users, entries, preferences and reminders asserts that every entry, `added_at`, `preferred_platform` and reminder survives, and that each user has exactly one default list
+- [x] 1.2 Verify the one-default rule and name uniqueness in the database: a second `is_default = 1` row, or a duplicate `name_key`, fails with a constraint error in `go test ./internal/db/...`
 
 ## 2. List logic in `internal/watchlist`
 
-- [ ] 2.1 Implement `EnsureDefault`, `ListLists`, `CreateList`, `RenameList` and `DeleteList`, with name trimming, 1-60 characters and the case-insensitive `name_key`. Add `MaxLists = 20`, keep `MaxEntries = 500` per list, and add `ErrNotFound`, `ErrConflict` and `ErrInvalidName`. Every query filters on `user_id`. Verify with `go test ./internal/watchlist/...`:
+- [x] 2.1 Implement `EnsureDefault`, `ListLists`, `CreateList`, `RenameList` and `DeleteList`, with name trimming, 1-60 characters and the case-insensitive `name_key`. Add `MaxLists = 20`, keep `MaxEntries = 500` per list, and add `ErrNotFound`, `ErrConflict` and `ErrInvalidName`. Every query filters on `user_id`. Verify with `go test ./internal/watchlist/...`:
   - the limits;
   - duplicate and invalid names, including a 61-character and a non-ASCII case-fold;
   - another user's list returns `ErrNotFound`;
   - deleting the default list returns `ErrConflict`;
   - concurrent `EnsureDefault` calls create one list
-- [ ] 2.2 Implement `AddItem`, `RemoveItem`, `OnAnyList` and `UserTitleIDs`, plus same-transaction reminder clean-up when a title leaves its last list (design D3). Move `preferred_platform` reads and writes to `title_preferences`. Verify with unit tests, plus a property-based test (`testing/quick` or `rapid`): after random add, remove and delete-list sequences across random lists, a title has reminders only while it is on at least one list
+- [x] 2.2 Implement `AddItem`, `RemoveItem`, `OnAnyList` and `UserTitleIDs`, plus same-transaction reminder clean-up when a title leaves its last list (design D3). Move `preferred_platform` reads and writes to `title_preferences`. Verify with unit tests, plus a property-based test (`testing/quick` or `rapid`): after random add, remove and delete-list sequences across random lists, a title has reminders only while it is on at least one list
 
 ## 3. HTTP API
 
