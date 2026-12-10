@@ -7,7 +7,7 @@
 ## 2. Shard e2e
 
 - [x] 2.1 Turn `e2e` into an `e2e-shard` matrix job (`shard: [1, 2, 3]`, `fail-fast: false`) running `npx playwright test --shard=${{ matrix.shard }}/3`, with per-shard failure reports. Add an `e2e` summary job that fails unless every shard result is `success`. Verify with `actionlint`, and locally run `npx playwright test --list --shard=i/3` for i = 1..3 to confirm the three lists cover all tests exactly once
-- [ ] 2.2 Run each shard locally on its own against a production build (`E2E_PORT` away from 3000/1025/8025/1125/8125) to surface tests that depend on order. Verify that all three shards pass; fix any order-dependent test in the test itself
+- [ ] 2.2 Run each shard on its own to surface tests that depend on order. On `main` the e2e Mailpit ports are fixed at 1125/8125, which are reserved locally, so each shard runs on its own runner in this change's PR CI instead. Verify that all three shards pass there; fix any order-dependent test in the test itself
 
 ## 3. Caching
 
