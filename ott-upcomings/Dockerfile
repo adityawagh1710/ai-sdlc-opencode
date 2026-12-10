@@ -46,6 +46,9 @@ COPY --from=build --chown=app /app/.next/standalone ./
 COPY --from=build --chown=app /app/.next/static ./.next/static
 COPY --from=build --chown=app /app/public ./public
 COPY --from=build --chown=app /app/scripts/start.mjs /app/scripts/scheduler.mjs ./scripts/
+# Go's HTTPS client (TMDB, Watchmode) reads the system CA roots, which the slim
+# Node image lacks; Node bundles its own. Taken from the digest-pinned Go image.
+COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 USER 10001
 EXPOSE 3000
 VOLUME ["/app/data"]
