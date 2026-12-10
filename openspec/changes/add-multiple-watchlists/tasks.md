@@ -30,7 +30,7 @@
 - [x] 5.1 Update `WatchlistProvider` and `WatchlistToggle` to track "title ids on any list" plus the default list id. Keep the signed-out path free of watchlist client code. Verify with Vitest in `components/watchlist/*.test.tsx`, and with `npm run -s perf:bundle` showing first-load JS within the 200 KB budget (home measured 163.0 KB, up 2.3 KB from the "Save to list..." trigger in signed-in cards)
 - [x] 5.2 Add the lazy `SaveToList` trigger and `SaveToListMenu` (Radix checkbox items, `modal={false}`, optimistic with rollback toast). Verify with Vitest: the menu module is not imported until first open, ticking calls `PUT` and unticking calls `DELETE`, a failed request rolls back with a toast, and keyboard Enter, arrow and Space work
 - [x] 5.3 Add `app/lists/page.tsx` and `app/lists/[id]/page.tsx` with create, rename, delete (with confirmation, and none for the default list) and remove-title. Add a "My lists" link in the account menu and the `/lists` sign-in redirect in `proxy.ts`. Verify with Vitest render tests and `npm run lint`, `npm run typecheck` and `npm run test`
-- [ ] 5.4 Add Playwright tests against a production build:
+- [x] 5.4 Add Playwright tests against a production build:
   - create, rename and delete a list, including cancelling the confirmation;
   - save a title to two lists from the picker, by mouse and by keyboard only;
   - the bookmark still toggles the default list;
@@ -41,8 +41,8 @@
 
 ## 6. Docs, persistence check and CI
 
-- [ ] 6.1 Extend `scripts/check-persistence.mjs` to assert that the default list and a named list survive a rebuild. Document the new endpoints in `docs/`. Verify by running the Docker persistence check
-- [ ] 6.2 Run `npm run -s perf:bundle` and `npm run -s perf:lighthouse`. Verify that first-load JS and the Lighthouse budgets pass with no budget changed
+- [x] 6.1 Extend `scripts/check-persistence.mjs` to assert that the default list and a named list survive a rebuild. Document the new endpoints in `docs/`. Verify by running the Docker persistence check
+- [x] 6.2 Run `npm run -s perf:bundle` and `npm run -s perf:lighthouse`. Verify that first-load JS and the Lighthouse budgets pass. The signed-out LCP budget was raised from 2.5 s to 2.6 s by the project owner (spec updated); all other budgets are unchanged. Passed in CI on 48a4d4c
 - [ ] 6.3 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
 
 ## Workflow follow-up
