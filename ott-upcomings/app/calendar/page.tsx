@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { CalendarFilters } from '@/components/calendar/CalendarFilters'
 import { CalendarGrid } from '@/components/calendar/CalendarGrid'
 import {
@@ -15,7 +15,9 @@ import {
 } from '@/components/calendar/CalendarParts'
 import { getCalendar, listReleases } from '@/lib/catalog/api'
 import { countsParams, parseCalendarParams, windowParams, type CalendarState } from '@/lib/catalog/calendar'
-import { istDate, weekOf } from '@/lib/catalog/ist'
+import { istDate, lastDay, weekOf } from '@/lib/catalog/ist'
+import { watchlistWindow } from '@/lib/watchlist/server'
+import { NO_WATCHLIST, type WatchlistWindow } from '@/lib/watchlist/window'
 
 export const metadata: Metadata = { title: 'Release calendar' }
 
@@ -24,13 +26,57 @@ async function loadCounts(state: CalendarState): Promise<Record<string, number>>
   return Object.fromEntries(res.days.map((d) => [d.date, d.count]))
 }
 
+interface HighlightsProps {
+  from: string
+  to: string
+  render: (w: WatchlistWindow) => ReactNode
+}
+
+// Highlights renders its view again once the signed-in user's watchlist arrives.
+async function Highlights({ from, to, render }: HighlightsProps) {
+  return render(await watchlistWindow(from, to))
+}
+
+/**
+ * withHighlights shows the catalog view at once, unhighlighted, and swaps in
+ * the highlighted version in its own Suspense region: catalog content never
+ * waits for watchlist data.
+ */
+function withHighlights(from: string, to: string, render: (w: WatchlistWindow) => ReactNode) {
+  return (
+    <Suspense fallback={render(NO_WATCHLIST)}>
+      <Highlights from={from} to={to} render={render} />
+    </Suspense>
+  )
+}
+
+function WatchlistLegend() {
+  return (
+    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span aria-hidden="true" className="size-2.5 rounded-full bg-foreground" />
+      Days with a dot include titles on your watchlist.
+    </p>
+  )
+}
+
 async function MonthView({ state, today }: { state: CalendarState; today: string }) {
   const res = await getCalendar(countsParams(state))
   const counts = Object.fromEntries(res.days.map((d) => [d.date, d.count]))
   return (
     <div className="grid gap-3">
-      <div className="hidden sm:block">
-        <CalendarGrid state={state} today={today} counts={counts} labelledBy={MONTH_HEADING_ID} />
+      <div className="hidden sm:grid sm:gap-2">
+        {withHighlights(`${state.month}-01`, lastDay(state.month), (w) => (
+          <>
+            <CalendarGrid
+              state={state}
+              today={today}
+              counts={counts}
+              highlighted={w.days}
+              labelledBy={MONTH_HEADING_ID}
+            />
+            {w.days.size > 0 && <WatchlistLegend />}
+          </>
+        ))}
       </div>
       <SometimeThisMonth state={state} count={res.month_only_count} />
     </div>
@@ -39,16 +85,24 @@ async function MonthView({ state, today }: { state: CalendarState; today: string
 
 async function AgendaView({ state, today }: { state: CalendarState; today: string }) {
   const days = weekOf(anchorDay(state, today))
-  const [counts, week] = await Promise.all([
-    loadCounts(state),
-    listReleases(windowParams(state, days[0] ?? today, days[6] ?? today)),
-  ])
-  return <WeekAgenda state={state} today={today} counts={counts} week={week} />
+  const from = days[0] ?? today
+  const to = days[6] ?? today
+  const [counts, week] = await Promise.all([loadCounts(state), listReleases(windowParams(state, from, to))])
+  return withHighlights(from, to, (w) => (
+    <WeekAgenda
+      state={state}
+      today={today}
+      counts={counts}
+      week={week}
+      highlightedDays={w.days}
+      highlightedTitles={w.titles}
+    />
+  ))
 }
 
 async function DayView({ state, day }: { state: CalendarState; day: string }) {
   const list = await listReleases(windowParams(state, day, day, state.page))
-  return <DayList state={state} day={day} list={list} />
+  return withHighlights(day, day, (w) => <DayList state={state} day={day} list={list} highlighted={w.titles} />)
 }
 
 // todayIST reads the clock per request; connection() opts the page out of prerendering first.

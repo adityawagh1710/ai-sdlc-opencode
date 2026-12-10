@@ -58,3 +58,14 @@ export function noticeVersionOf(email: string): string | undefined {
         ?.notice_version,
   )
 }
+
+/** Puts a title on the account's watchlist. */
+export function addToWatchlist(email: string, titleId: number): void {
+  withDB((db) => {
+    db.prepare(`INSERT INTO watchlist (user_id, title_id, added_at) SELECT id, ?, ? FROM users WHERE email = ?`).run(
+      titleId,
+      iso(new Date()),
+      email,
+    )
+  })
+}
