@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/catalog/params'
 import { FilterBar } from './browse/FilterBar'
@@ -155,35 +155,52 @@ describe('ThemeMenu', () => {
     localStorage.clear()
   })
 
-  function openMenu() {
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Theme' }), { key: 'Enter' })
-    return screen.getAllByRole('menuitemradio')
+  const trigger = () => screen.getByRole('button', { name: 'Theme' })
+
+  // The first open loads the menu; later opens use the Radix trigger, which opens on Enter.
+  async function openMenu() {
+    if (trigger().dataset.slot === 'dropdown-menu-trigger') fireEvent.keyDown(trigger(), { key: 'Enter' })
+    else fireEvent.click(trigger())
+    return screen.findAllByRole('menuitemradio')
   }
 
-  test('offers Light, Dark and System, with System checked by default', () => {
+  test('paints a plain trigger and loads the menu on first open, System checked', async () => {
     render(<ThemeMenu />)
-    const items = openMenu()
+    expect(trigger().getAttribute('aria-haspopup')).toBe('menu')
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.focus(trigger())
+    const items = await openMenu()
     expect(items.map((i) => i.textContent)).toEqual(['Light', 'Dark', 'System'])
-    expect(screen.getByRole('menuitemradio', { name: 'System' }).getAttribute('aria-checked')).toBe('true')
+    const system = screen.getByRole('menuitemradio', { name: 'System' })
+    expect(system.getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(system))
   })
 
-  test('picking Light saves it, paints light and checks it', () => {
+  test('ArrowDown on the trigger opens the menu; other keys do nothing', async () => {
     render(<ThemeMenu />)
-    openMenu()
+    fireEvent.keyDown(trigger(), { key: 'a' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.keyDown(trigger(), { key: 'ArrowDown' })
+    expect(await screen.findByRole('menu')).toBeTruthy()
+  })
+
+  test('picking Light saves it, paints light and checks it', async () => {
+    render(<ThemeMenu />)
+    await openMenu()
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Light' }))
     expect(document.documentElement.classList.contains('light')).toBe(true)
     expect(localStorage.getItem('theme')).toBe('light')
-    expect(screen.getByRole('button', { name: 'Theme' }).getAttribute('title')).toBe('Theme: Light')
-    openMenu()
+    await waitFor(() => expect(trigger().getAttribute('title')).toBe('Theme: Light'))
+    await openMenu()
     expect(screen.getByRole('menuitemradio', { name: 'Light' }).getAttribute('aria-checked')).toBe('true')
   })
 
-  test('picking System clears the saved choice', () => {
+  test('picking System clears the saved choice', async () => {
     localStorage.setItem('theme', 'dark')
     render(<ThemeMenu />)
-    openMenu()
+    await openMenu()
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'System' }))
     expect(localStorage.getItem('theme')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Theme' }).getAttribute('title')).toBe('Theme: System')
+    await waitFor(() => expect(trigger().getAttribute('title')).toBe('Theme: System'))
   })
 })

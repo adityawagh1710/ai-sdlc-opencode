@@ -1,51 +1,51 @@
 'use client'
 
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
-import { useEffect, useSyncExternalStore } from 'react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { readChoice, setChoice, subscribeTheme, watchDeviceTheme, type ThemeChoice } from '@/lib/theme'
+import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { readChoice, subscribeTheme, watchDeviceTheme, type ThemeChoice } from '@/lib/theme'
+import { THEME_CHOICES, THEME_TRIGGER_CLASS } from './theme-choices'
+import type { ThemeMenuPopup as Popup } from './ThemeMenuPopup'
 
-const CHOICES: Record<ThemeChoice, { label: string; Icon: LucideIcon }> = {
-  light: { label: 'Light', Icon: Sun },
-  dark: { label: 'Dark', Icon: Moon },
-  system: { label: 'System', Icon: Monitor },
-}
+type PopupComponent = typeof Popup
 
-function isChoice(value: string): value is ThemeChoice {
-  return Object.hasOwn(CHOICES, value)
-}
+const loadPopup = () => import('./ThemeMenuPopup').then((m) => m.ThemeMenuPopup)
 
-/** Header menu to pick Light, Dark or System; the trigger icon shows the current choice. */
+/**
+ * Header theme control. It paints as a plain button and loads the Radix menu
+ * only when first opened, so pages don't ship the menu code up front.
+ */
 export function ThemeMenu() {
   const choice = useSyncExternalStore<ThemeChoice>(subscribeTheme, readChoice, () => 'system')
+  const [MenuPopup, setMenuPopup] = useState<PopupComponent | null>(null)
+  const [open, setOpen] = useState(false)
   useEffect(() => watchDeviceTheme(), [])
-  const current = CHOICES[choice]
+
+  if (MenuPopup) return <MenuPopup choice={choice} open={open} onOpenChange={setOpen} />
+
+  const openMenu = () =>
+    void loadPopup().then((component) => {
+      setMenuPopup(() => component)
+      setOpen(true)
+    })
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowDown') return
+    event.preventDefault()
+    openMenu()
+  }
+  const current = THEME_CHOICES[choice]
   return (
-    // Non-modal: a modal menu locks scrolling with an injected <style>, which the CSP blocks.
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        aria-label="Theme"
-        title={`Theme: ${current.label}`}
-        className="grid size-10 place-items-center rounded-full border border-border text-foreground transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-      >
-        <current.Icon aria-hidden="true" className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup value={choice} onValueChange={(v) => isChoice(v) && setChoice(v)}>
-          {Object.entries(CHOICES).map(([value, { label, Icon }]) => (
-            <DropdownMenuRadioItem key={value} value={value}>
-              <Icon aria-hidden="true" className="size-4" />
-              {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      type="button"
+      aria-label="Theme"
+      aria-haspopup="menu"
+      aria-expanded={false}
+      title={`Theme: ${current.label}`}
+      className={THEME_TRIGGER_CLASS}
+      onPointerEnter={() => void loadPopup()}
+      onFocus={() => void loadPopup()}
+      onClick={openMenu}
+      onKeyDown={onKeyDown}
+    >
+      <current.Icon aria-hidden="true" className="size-4" />
+    </button>
   )
 }

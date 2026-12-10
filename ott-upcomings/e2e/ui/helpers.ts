@@ -12,13 +12,16 @@ export const uiClient = { extraHTTPHeaders: { 'X-Forwarded-For': '192.0.2.10' } 
 
 /** Picks Light, Dark or System from the header theme menu. */
 export async function pickTheme(page: Page, choice: 'Light' | 'Dark' | 'System') {
-  const item = page.getByRole('menuitemradio', { name: choice })
-  // A click before hydration doesn't open the menu, so retry until it shows.
+  const menu = page.getByRole('menu')
+  // A menu closed by an earlier pick stays mounted until its exit animation ends.
+  await expect(menu).toHaveCount(0)
+  // A click before hydration doesn't open the menu, so retry until it shows. Only
+  // click while no menu exists: a click on an opening menu's trigger closes it.
   await expect(async () => {
-    if (!(await item.isVisible())) await page.getByRole('button', { name: 'Theme' }).click()
-    await expect(item).toBeVisible({ timeout: 1000 })
+    if ((await menu.count()) === 0) await page.getByRole('button', { name: 'Theme' }).click()
+    await expect(menu).toBeVisible({ timeout: 2000 })
   }).toPass()
-  await item.click()
+  await menu.getByRole('menuitemradio', { name: choice }).click()
 }
 
 export async function expectNoSeriousAxeViolations(page: Page) {

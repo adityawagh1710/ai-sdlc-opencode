@@ -54,17 +54,19 @@ Alternative considered: CSS-only `@media (prefers-color-scheme)` palettes. Rejec
 
 Components use `useSyncExternalStore`, as `ThemeToggle` does today. The server snapshot is `system`, so the menu renders without a hydration mismatch.
 
-### D6. Header menu built on the existing Radix package
+### D6. Header menu built on the existing Radix package, loaded on first open
 Add a `components/ui/dropdown-menu.tsx` shadcn-style wrapper over `DropdownMenu` from the already-installed `radix-ui` 1.8.4.
-- `ThemeMenu` replaces `ThemeToggle`. It has a trigger button labelled "Theme", whose icon shows the resolved theme (Sun, Moon, or Monitor for System).
-- Inside is a `DropdownMenuRadioGroup` with Light, Dark and System. Radix provides `menuitemradio`, `aria-checked`, arrow-key navigation, Enter and Escape, and focus return.
+- `ThemeMenu` replaces `ThemeToggle`. It paints as a plain button labelled "Theme", with `aria-haspopup="menu"` and an icon for the current choice: Sun, Moon, or Monitor for System. It imports no Radix code.
+- The first click, Enter, Space or ArrowDown loads `ThemeMenuPopup` with a dynamic `import()` and opens it. Hover and focus start the download early. The popup has a `DropdownMenuRadioGroup` with Light, Dark and System. Radix provides `menuitemradio`, `aria-checked`, arrow-key navigation, Enter and Escape, and focus return. On open, focus moves to the checked item.
+- **Why lazy:** loading the Radix menu up front added about 32 KB gzipped of first-load JS to every page, taking `/` from 160.7 KB to 192.8 KB against a 200 KB budget. That also pushed the Lighthouse runs over their limits.
+- **Non-modal** (`modal={false}`): a modal Radix menu locks page scroll by injecting an inline `<style>`, which the nonce-only `style-src-elem` CSP blocks. A small header menu doesn't need a scroll lock.
 
 Alternative considered: a Popover with a hand-built radio group. It duplicates keyboard behaviour that Radix already gets right. A cycle button or segmented control was rejected on 2026-12-10: a cycle button is less discoverable, and a segmented control is too wide for the 360 px header.
 
 ## Risks / Trade-offs
 
 - **[Risk]** The inline script grows, and it runs before paint on every page. → It stays a few hundred bytes. A unit test executes it against saved `light`, `dark`, missing, unknown and throwing storage, for both device appearances.
-- **[Risk]** Changing the default changes the first paint for new visitors on light devices, which can shift Lighthouse runs. → The palettes are unchanged and both are already covered by the a11y and Lighthouse checks. Lighthouse runs emulate the default dark appearance, so the measured pages don't change.
+- **[Risk]** Changing the default changes the first paint for new visitors on light devices. Headless Chrome, and so Lighthouse and Playwright, report a light device by default, so with System as the default those runs now measure the light theme. → Both palettes already pass the a11y and contrast checks, and the Playwright theme tests pin `colorScheme` wherever the device matters.
 - **[Risk]** Renaming the control breaks the Playwright specs that click "Switch to light theme". → Those specs are updated in the same task group as the menu.
 - **[Trade-off]** A visitor whose storage is blocked can't keep Light or Dark across reloads. They fall back to System, which is closer to what they likely want than the old dark fallback.
 
