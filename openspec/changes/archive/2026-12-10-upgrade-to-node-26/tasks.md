@@ -13,8 +13,8 @@
 
 ## 3. Verification and CI
 
-- [ ] 3.1 On Node 26 against a production build, run Playwright e2e (full suite) and `npm run -s perf:lighthouse`, plus the Docker checks (`scripts/check-image.sh`, `scripts/check-runtime.sh`, Trivy). Verify that all pass with no budget or threshold changed, and that `npm audit` reports no new high or critical issues
-- [ ] 3.2 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
+- [x] 3.1 On Node 26 against a production build, run Playwright e2e (full suite) and `npm run -s perf:lighthouse`, plus the Docker checks (`scripts/check-image.sh`, `scripts/check-runtime.sh`, Trivy). Verify that all pass with no budget or threshold changed, and that `npm audit` reports no new high or critical issues
+- [x] 3.2 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
 
 ## Workflow follow-up
 
