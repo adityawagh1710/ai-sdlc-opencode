@@ -10,12 +10,12 @@
 
 - [x] 2.1 Write `compose.yaml` (app on `127.0.0.1:3000`, scheduler, Mailpit pinned by digest on `127.0.0.1:8025` with SMTP unpublished, `env_file`, named volume, `read_only`, tmpfs, `cap_drop: ALL`, `no-new-privileges`, healthcheck dependency); verify `docker compose up -d` reaches healthy and `docker compose port` shows only loopback bindings
 - [x] 2.2 Verify the hardened runtime: process uid 10001, writes outside `/app/data` and cache fail, no `go` binary in the image; verify via a scripted `docker compose exec` check in `scripts/check-runtime.sh`
-- [ ] 2.3 Verify persistence and overrides: create an account and watchlist, `down` and `up --build`, data remains; edit `/app/data/overrides.json`, run a sync, override applied; verify with a scripted check
+- [x] 2.3 Verify persistence and overrides: create an account and watchlist, `down` and `up --build`, data remains; edit `/app/data/overrides.json`, run a sync, override applied; verify with a scripted check
 
 ## 3. Scheduler
 
-- [ ] 3.1 Implement `scripts/scheduler.mjs` (IST hour math, 02:00 full sync, hourly and start-up `if_stale`, revalidate on change, reminders then maintenance, retries with backoff except 401/409/429, JSON logs without tokens) with an injectable clock and fetch; verify Vitest tests for the asleep-at-02:00, normal-night, retry and 409 scenarios and a fast-check property that every IST day gets exactly one full-sync request when awake all day
-- [ ] 3.2 Run the scheduler in Compose against the offline curated source with a test clock; verify logs show a sync, reminders and maintenance call per tick and no token text
+- [x] 3.1 Implement `scripts/scheduler.mjs` (IST hour math, 02:00 full sync, hourly and start-up `if_stale`, revalidate on change, reminders then maintenance, retries with backoff except 401/409/429, JSON logs without tokens) with an injectable clock and fetch; verify Vitest tests for the asleep-at-02:00, normal-night, retry and 409 scenarios and a fast-check property that every IST day gets exactly one full-sync request when awake all day
+- [x] 3.2 Run the scheduler in Compose against the offline curated source with a test clock; verify logs show a sync, reminders and maintenance call per tick and no token text
 
 ## 4. Backups and freshness
 
@@ -25,6 +25,6 @@
 
 ## 5. CI and documentation
 
-- [ ] 5.1 Add the `docker` CI job: amd64 build with cache, `check-image.sh`, Trivy vuln and secret scan failing on HIGH/CRITICAL, `compose.ci.yaml` up syncing from the offline curated list (the production image never uses fake sources), Playwright smoke suite against the container, restore drill, teardown; verify the job passes and fails when a dummy secret file is force-added to the image
-- [ ] 5.2 Write `docs/deployment.md` (first run, env setup, ports, volume layout, overrides, backups and restore, architecture note for Apple silicon, Go 1.26 fallback, upgrading); verify each command in it is exercised by CI or the scripted checks
+- [x] 5.1 Add the `docker` CI job: amd64 build with cache, `check-image.sh`, Trivy vuln and secret scan failing on HIGH/CRITICAL, `compose.ci.yaml` up syncing from the offline curated list (the production image never uses fake sources), Playwright smoke suite against the container, restore drill, teardown; verify the job passes and fails when a dummy secret file is force-added to the image
+- [x] 5.2 Write `docs/deployment.md` (first run, env setup, ports, volume layout, overrides, backups and restore, architecture note for Apple silicon, Go 1.26 fallback, upgrading); verify each command in it is exercised by CI or the scripted checks
 - [ ] 5.3 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page

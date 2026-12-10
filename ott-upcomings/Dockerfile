@@ -2,7 +2,7 @@
 # Multi-stage build: Node and Go build the app, the runtime stage has Node only.
 # Go routes compile for the build host's OS and CPU (no cross-compilation), so
 # build the image on the machine that runs it, or in CI for linux/amd64.
-# GO_VERSION falls back to 1.26 if a 1.27 image is unavailable (docs/deployment.md);
+# GO_IMAGE falls back to golang:1.26-bookworm if a 1.27 image is unavailable (docs/deployment.md);
 # the default tag is pinned by digest, so an override must drop the digest too.
 ARG GO_IMAGE=golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070

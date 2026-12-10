@@ -26,7 +26,7 @@ export interface SchedulerOptions {
 export interface Scheduler {
   call(job: string, path: string, tokenEnv: string, body?: unknown): Promise<{ status: number; body: unknown }>
   tick(isStartup?: boolean): Promise<void>
-  run(shouldStop?: () => boolean): Promise<void>
+  run(shouldStop?: () => boolean, tickMs?: number): Promise<void>
 }
 
 export const FULL_SYNC_IST_HOUR: number

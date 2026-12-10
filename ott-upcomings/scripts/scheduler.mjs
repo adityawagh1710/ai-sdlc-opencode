@@ -16,10 +16,9 @@ const NO_RETRY = new Set([401, 409, 429])
 const REQUEST_TIMEOUT_MS = 310_000
 
 // Hourly jobs, run in order after the sync. Each calls POST <path> with the named token.
-// Reminders go before maintenance once add-watchlist-and-reminders ships
-// POST /api/admin/reminders: uncomment its line.
+// Reminders go before maintenance, so maintenance delivers the queued digests.
 export const JOBS = [
-  // { name: 'reminders', path: '/api/admin/reminders', tokenEnv: 'JOBS_TOKEN' },
+  { name: 'reminders', path: '/api/admin/reminders', tokenEnv: 'JOBS_TOKEN' },
   { name: 'maintenance', path: '/api/admin/maintenance', tokenEnv: 'JOBS_TOKEN' },
 ]
 
@@ -100,11 +99,14 @@ export function createScheduler({ baseUrl, env, fetchFn = fetch, now = () => new
     }
   }
 
-  /** Ticks at start, then at every top of the hour until `shouldStop` returns true. */
-  async function run(shouldStop = () => false) {
+  /**
+   * Ticks at start, then at every top of the hour until `shouldStop` returns
+   * true. A positive `tickMs` is the test clock: it ticks every `tickMs` instead.
+   */
+  async function run(shouldStop = () => false, tickMs = 0) {
     await tick(true)
     while (!shouldStop()) {
-      await sleep(msUntilNextHour(now()))
+      await sleep(tickMs > 0 ? tickMs : msUntilNextHour(now()))
       if (shouldStop()) break
       await tick(false)
     }
@@ -131,5 +133,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     log: logLine,
   })
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0))
-  await scheduler.run()
+  // SCHEDULER_TICK_MS (test clock, unset in production) ticks every N ms instead of hourly.
+  const tickMs = Number(process.env.SCHEDULER_TICK_MS ?? '')
+  await scheduler.run(() => false, Number.isFinite(tickMs) && tickMs >= 1000 ? tickMs : 0)
 }
