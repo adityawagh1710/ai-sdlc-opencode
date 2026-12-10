@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -16,7 +17,7 @@ const MaxAttempts = 5
 var backoff = [MaxAttempts - 1]time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
 
 const (
-	// sendLease keeps a claimed row from being picked up twice; a crash mid-send frees it after the lease.
+	// sendLease is how long a send may run; a row still sending after it is marked failed.
 	sendLease   = 2 * time.Minute
 	sendTimeout = 30 * time.Second
 	timeLayout  = "2006-01-02T15:04:05Z"
@@ -66,15 +67,20 @@ type claimed struct {
 	attempts int
 }
 
-// Deliver sends up to limit due rows. Failed sends are retried with backoff,
-// and marked failed after MaxAttempts. Send errors are counted, not returned,
-// since they may name the recipient.
+// Deliver sends up to limit due rows, at most once each. Failed sends are
+// retried with backoff and marked failed after MaxAttempts; a send abandoned
+// past its lease has an unknown outcome, so it is marked failed, never resent.
+// Send errors are counted, not returned, since they may name the recipient.
 func Deliver(ctx context.Context, w *sql.DB, s Sender, now time.Time, limit int) (Result, error) {
-	rows, err := claim(ctx, w, now, limit)
+	abandoned, err := expireAbandoned(ctx, w, now)
 	if err != nil {
 		return Result{}, err
 	}
-	var res Result
+	rows, err := claim(ctx, w, now, limit)
+	if err != nil {
+		return Result{Failed: abandoned}, err
+	}
+	res := Result{Failed: abandoned}
 	for _, c := range rows {
 		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 		sendErr := s.Send(sendCtx, c.m)
@@ -100,12 +106,37 @@ func Deliver(ctx context.Context, w *sql.DB, s Sender, now time.Time, limit int)
 	return res, nil
 }
 
-// claim marks due rows as sending, in one statement so two workers never take the same row.
+// expireAbandoned marks sending rows past their lease as failed and logs each
+// by id and kind only; it returns how many it marked.
+func expireAbandoned(ctx context.Context, w *sql.DB, now time.Time) (int, error) {
+	rows, err := w.QueryContext(ctx, `UPDATE email_outbox SET status = 'failed'
+		WHERE status = 'sending' AND next_attempt_at <= ? RETURNING id, kind`, now.UTC().Format(timeLayout))
+	if err != nil {
+		return 0, fmt.Errorf("mail: expire abandoned: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	n := 0
+	for rows.Next() {
+		var id int64
+		var kind string
+		if err := rows.Scan(&id, &kind); err != nil {
+			return n, fmt.Errorf("mail: expire abandoned: %w", err)
+		}
+		slog.Warn("mail: abandoned send marked failed, not resent", "id", id, "kind", kind)
+		n++
+	}
+	if err := rows.Err(); err != nil {
+		return n, fmt.Errorf("mail: expire abandoned: %w", err)
+	}
+	return n, nil
+}
+
+// claim marks due pending rows as sending, in one statement so two workers never take the same row.
 func claim(ctx context.Context, w *sql.DB, now time.Time, limit int) ([]claimed, error) {
 	ts := now.UTC().Format(timeLayout)
 	rows, err := w.QueryContext(ctx, `UPDATE email_outbox SET status = 'sending', next_attempt_at = ?
 		WHERE id IN (SELECT id FROM email_outbox
-			WHERE status IN ('pending', 'sending') AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT ?)
+			WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT ?)
 		RETURNING id, to_email, subject, body_text, body_html, attempts, headers_json`,
 		now.Add(sendLease).UTC().Format(timeLayout), ts, limit)
 	if err != nil {

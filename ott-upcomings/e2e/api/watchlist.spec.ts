@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { APP, call, signIn, uniqueEmail } from '../auth-client'
+import { APP, call, signIn, uniqueEmail, uniqueIP } from '../auth-client'
 import facets from '../../internal/releases/facets.json' with { type: 'json' }
 import { fillWatchlist, remindApp, signInAt } from './remind-helpers'
 
@@ -96,4 +96,28 @@ test('scope=all removes a title from every list; a bad scope is 400 and unknown 
   expect(((await ids.json()) as { title_ids: number[] }).title_ids).toEqual([])
   const notOnList = await call('DELETE', `/api/lists/${kids}/items/${title.id}`, undefined, { cookie: token })
   expect(notOnList.status).toBe(204)
+})
+
+test('a JSON body over 16 KB sent chunked, with no Content-Length, is 413 payload_too_large', async () => {
+  const token = await signIn(uniqueEmail('wl-chunked'))
+  const chunk = new TextEncoder().encode(`{"title_id":1,"pad":"${'a'.repeat(20 << 10)}"}`)
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < chunk.length; i += 4096) controller.enqueue(chunk.slice(i, i + 4096))
+      controller.close()
+    },
+  })
+  const res = await fetch(`${APP}/api/watchlist`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: `__Host-ott_session=${token}`,
+      Origin: APP,
+      'X-Forwarded-For': uniqueIP(),
+    },
+    body,
+    duplex: 'half',
+  } as RequestInit & { duplex: 'half' })
+  expect(res.status).toBe(413)
+  expect(((await res.json()) as { error: { code: string } }).error.code).toBe('payload_too_large')
 })

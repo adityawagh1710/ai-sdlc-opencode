@@ -27,7 +27,7 @@ Streaming is not the default because React 19.3 holds the first streamed reveal 
 
 ## Catalog reads and caching
 
-Catalog reads target the Go routes over loopback on the app port. List and detail fetches share the `catalog` tag and a 300-second revalidation interval. `POST /api/internal/revalidate` requires the sync bearer token and expires that tag immediately. The next read waits for fresh data.
+Catalog reads target the Go routes over loopback on the app port. List and detail fetches share the `catalog` tag and a 300-second revalidation interval. `POST /api/internal/revalidate` requires the sync bearer token and expires that tag immediately. Its responses are `no-store`, a declared body over 16 KB is `413`, and wrong tokens are limited to 10 a minute (burst 5) apart from the valid token. The next read waits for fresh data.
 
 Before each data fetch the server requests `/api/health` with `cache: 'no-store'`. Its `X-Catalog-Revision` header combines SQLite's transactional data version with the IST day. Including this header in the catalog fetch key prevents reuse across a sync, a reference correction or midnight. All sync entry points benefit without a callback.
 

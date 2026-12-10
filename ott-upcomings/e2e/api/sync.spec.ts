@@ -162,3 +162,24 @@ test.describe('sync against fake sources', () => {
     expect(Number(res.headers()['retry-after'])).toBeGreaterThan(0)
   })
 })
+
+test('revalidate: a wrong-token flood is limited apart from the sync token, and nothing is cached', async ({
+  request,
+}) => {
+  const endpoint = `${noKeysApp}/api/internal/revalidate`
+  const statuses: number[] = []
+  let limited
+  for (let i = 0; i < 20; i++) {
+    const res = await request.post(endpoint, { headers: { Authorization: 'Bearer wrong' } })
+    statuses.push(res.status())
+    expect(res.headers()['cache-control']).toBe('no-store')
+    expect(((await res.json()) as { error: { code: string } }).error.code).toMatch(/^(unauthorized|rate_limited)$/)
+    if (res.status() === 429) limited = res
+  }
+  expect(statuses[0]).toBe(401)
+  expect(statuses.at(-1)).toBe(429)
+  expect(limited?.headers()['retry-after']).toMatch(/^[1-9]\d*$/)
+  const ok = await request.post(endpoint, { headers: auth })
+  expect(ok.status()).toBe(204)
+  expect(ok.headers()['cache-control']).toBe('no-store')
+})

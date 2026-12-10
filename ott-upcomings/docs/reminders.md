@@ -26,7 +26,7 @@ User routes need a session and the CSRF Origin check, and allow 60 writes a minu
 2. Reschedules reminders whose releases changed date (from `release_changes`) or went stale or upcoming again. Moving a date later re-arms reminders already sent, with a "Date changed" note.
 3. Marks due reminders of users who unsubscribed as `suppressed`, and anything more than 24 hours late as `skipped`.
 4. Per user, in one transaction: records each (reminder, target date) in `reminder_sends` and queues one digest email. A user gets at most 5 reminder emails per IST day; the rest move to 00:05 IST the next day.
-5. Delivers the outbox.
+5. Delivers the outbox. Each email is sent at most once. A send that fails is retried after 1, 5, 15 and 30 minutes, then marked `failed`. A row still `sending` 2 minutes after it was claimed means the app stopped mid-send, so it is marked `failed` and logged by id, never resent.
 
 Because sending is due-based, a laptop that sleeps through some hours simply sends on the next run. With `crontab -e`, next to the sync line in [sync.md](sync.md):
 
