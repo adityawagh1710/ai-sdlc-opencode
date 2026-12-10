@@ -59,13 +59,22 @@ export function noticeVersionOf(email: string): string | undefined {
   )
 }
 
-/** Puts a title on the account's watchlist. */
+/** Creates the account's default list if needed and returns its id. */
+export function defaultListId(db: DatabaseSync, email: string): number {
+  db.prepare(`INSERT INTO watchlists (user_id, name, name_key, is_default, created_at) SELECT id, 'Watchlist', 'watchlist', 1, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING`).run(iso(new Date()), email)
+  const row = db
+    .prepare(`SELECT l.id FROM watchlists l JOIN users u ON u.id = l.user_id WHERE u.email = ? AND l.is_default = 1`)
+    .get(email) as { id: number }
+  return row.id
+}
+
+/** Puts a title on the account's default list. */
 export function addToWatchlist(email: string, titleId: number): void {
   withDB((db) => {
-    db.prepare(`INSERT INTO watchlist (user_id, title_id, added_at) SELECT id, ?, ? FROM users WHERE email = ?`).run(
+    db.prepare(`INSERT INTO watchlist_items (list_id, title_id, added_at) VALUES (?, ?, ?)`).run(
+      defaultListId(db, email),
       titleId,
       iso(new Date()),
-      email,
     )
   })
 }

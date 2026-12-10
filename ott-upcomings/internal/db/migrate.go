@@ -49,11 +49,11 @@ func loadMigrations() ([]migration, error) {
 // Migrate applies pending embedded migrations in order, each in its own
 // transaction, recording progress in PRAGMA user_version. Safe to run again.
 func Migrate(ctx context.Context, w *sql.DB) error {
-	return migrateTo(ctx, w, math.MaxInt)
+	return MigrateTo(ctx, w, math.MaxInt)
 }
 
-// migrateTo is Migrate stopping after version maxVersion, so tests can seed an older schema.
-func migrateTo(ctx context.Context, w *sql.DB, maxVersion int) error {
+// MigrateTo is Migrate stopping after version maxVersion, so tests can seed an older schema.
+func MigrateTo(ctx context.Context, w *sql.DB, maxVersion int) error {
 	ms, err := loadMigrations()
 	if err != nil {
 		return err

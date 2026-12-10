@@ -148,6 +148,32 @@ func IDs(ctx context.Context, r *sql.DB, userID int64) ([]int64, error) {
 	return ids, rows.Err()
 }
 
+// Membership splits the user's listed title ids into those on the default
+// list and those on at least one named list; a title can be in both.
+func Membership(ctx context.Context, r *sql.DB, userID int64) (onDefault, onNamed []int64, err error) {
+	rows, err := r.QueryContext(ctx, `SELECT i.title_id, MAX(l.is_default), MIN(l.is_default) FROM watchlist_items i
+		JOIN watchlists l ON l.id = i.list_id WHERE l.user_id = ? GROUP BY i.title_id ORDER BY i.title_id`, userID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("watchlist: membership: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	onDefault, onNamed = []int64{}, []int64{}
+	for rows.Next() {
+		var id int64
+		var anyDefault, allDefault bool
+		if err := rows.Scan(&id, &anyDefault, &allDefault); err != nil {
+			return nil, nil, fmt.Errorf("watchlist: membership: %w", err)
+		}
+		if anyDefault {
+			onDefault = append(onDefault, id)
+		}
+		if !allDefault {
+			onNamed = append(onNamed, id)
+		}
+	}
+	return onDefault, onNamed, rows.Err()
+}
+
 // List returns the default list's entries, newest first, each with its title summary.
 func List(ctx context.Context, r *sql.DB, userID int64, now time.Time) ([]Entry, error) {
 	listID, ok, err := defaultID(ctx, r, userID)

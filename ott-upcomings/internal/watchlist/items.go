@@ -112,8 +112,11 @@ func OnAnyList(ctx context.Context, q querier, userID, titleID int64) (bool, err
 func releaseOrphans(ctx context.Context, tx *sql.Tx, userID int64, titleIDs []int64) error {
 	for _, id := range titleIDs {
 		on, err := OnAnyList(ctx, tx, userID, id)
-		if err != nil || on {
+		if err != nil {
 			return err
+		}
+		if on {
+			continue
 		}
 		for _, q := range []string{
 			`DELETE FROM reminders WHERE user_id = ? AND title_id = ?`,
@@ -145,14 +148,25 @@ func listTitleIDs(ctx context.Context, q querier, listID int64) ([]int64, error)
 	return ids, rows.Err()
 }
 
-// loadEntries reads a list's entries, newest first, with the user's preferred platforms.
-func loadEntries(ctx context.Context, r *sql.DB, userID, listID int64) ([]Entry, error) {
-	rows, err := r.QueryContext(ctx, `SELECT i.title_id, p.preferred_platform, i.added_at FROM watchlist_items i
-		LEFT JOIN title_preferences p ON p.user_id = ? AND p.title_id = i.title_id
-		WHERE i.list_id = ? ORDER BY i.added_at DESC, i.title_id`, userID, listID)
+// AllEntries returns every title on any of the user's lists once, most
+// recently added first, each with its title summary.
+func AllEntries(ctx context.Context, r *sql.DB, userID int64, now time.Time) ([]Entry, error) {
+	rows, err := r.QueryContext(ctx, `SELECT i.title_id, p.preferred_platform, MAX(i.added_at) AS added
+		FROM watchlist_items i JOIN watchlists l ON l.id = i.list_id
+		LEFT JOIN title_preferences p ON p.user_id = l.user_id AND p.title_id = i.title_id
+		WHERE l.user_id = ? GROUP BY i.title_id ORDER BY added DESC, i.title_id`, userID)
 	if err != nil {
-		return nil, fmt.Errorf("watchlist: entries: %w", err)
+		return nil, fmt.Errorf("watchlist: all entries: %w", err)
 	}
+	entries, err := scanEntries(rows)
+	if err != nil {
+		return nil, err
+	}
+	return attachTitles(ctx, r, entries, now)
+}
+
+// scanEntries reads (title_id, preferred_platform, added_at) rows and closes them.
+func scanEntries(rows *sql.Rows) ([]Entry, error) {
 	defer func() { _ = rows.Close() }()
 	entries := []Entry{}
 	for rows.Next() {
@@ -165,12 +179,28 @@ func loadEntries(ctx context.Context, r *sql.DB, userID, listID int64) ([]Entry,
 	return entries, rows.Err()
 }
 
+// loadEntries reads a list's entries, newest first, with the user's preferred platforms.
+func loadEntries(ctx context.Context, r *sql.DB, userID, listID int64) ([]Entry, error) {
+	rows, err := r.QueryContext(ctx, `SELECT i.title_id, p.preferred_platform, i.added_at FROM watchlist_items i
+		LEFT JOIN title_preferences p ON p.user_id = ? AND p.title_id = i.title_id
+		WHERE i.list_id = ? ORDER BY i.added_at DESC, i.title_id`, userID, listID)
+	if err != nil {
+		return nil, fmt.Errorf("watchlist: entries: %w", err)
+	}
+	return scanEntries(rows)
+}
+
 // entriesWithTitles is loadEntries with each entry's title summary attached.
 func entriesWithTitles(ctx context.Context, r *sql.DB, userID, listID int64, now time.Time) ([]Entry, error) {
 	entries, err := loadEntries(ctx, r, userID, listID)
 	if err != nil {
 		return nil, err
 	}
+	return attachTitles(ctx, r, entries, now)
+}
+
+// attachTitles sets each entry's title summary.
+func attachTitles(ctx context.Context, r *sql.DB, entries []Entry, now time.Time) ([]Entry, error) {
 	ids := make([]int64, 0, len(entries))
 	for _, e := range entries {
 		ids = append(ids, e.TitleID)

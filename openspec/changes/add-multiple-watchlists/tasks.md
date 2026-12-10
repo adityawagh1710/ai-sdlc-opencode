@@ -17,13 +17,13 @@
 
 ## 3. HTTP API
 
-- [ ] 3.1 Add `internal/api/lists.go` and Go routes `app/api/lists/route.go`, `app/api/lists/[id]/route.go` and `app/api/lists/[id]/items/[titleId]/route.go`. Add `CodeConflict = "conflict"`. Verify with `go test ./internal/api/...`: for every endpoint, check success, `401 unauthenticated`, a CSRF failure, `400 invalid_param` (bad ids, bad names, non-JSON), `404 not_found` (unknown title, another user's list), `409 conflict` and `409 limit_reached`, all in the error envelope
-- [ ] 3.2 Make `internal/api/watchlist.go` act on the default list through `EnsureDefault`, and make `PUT /api/reminders` add to the default list only when the title is on no list. Verify with the existing `watchlist_test.go` and `reminders_test.go`, unchanged except where the specs changed behaviour, plus new tests for "remove keeps reminders while on another list" and "title already on a named list"
+- [x] 3.1 Add `internal/api/lists.go` and Go routes `app/api/lists/route.go`, `app/api/lists/[id]/route.go` and `app/api/lists/[id]/items/[titleId]/route.go`. Add `CodeConflict = "conflict"`. Verify with `go test ./internal/api/...`: for every endpoint, check success, `401 unauthenticated`, a CSRF failure, `400 invalid_param` (bad ids, bad names, non-JSON), `404 not_found` (unknown title, another user's list), `409 conflict` and `409 limit_reached`, all in the error envelope
+- [x] 3.2 Make `internal/api/watchlist.go` act on the default list through `EnsureDefault`, and make `PUT /api/reminders` add to the default list only when the title is on no list. Verify with the existing `watchlist_test.go` and `reminders_test.go`, unchanged except where the specs changed behaviour, plus new tests for "remove keeps reminders while on another list" and "title already on a named list"
 
 ## 4. Any-list reads, export and delete
 
-- [ ] 4.1 Switch reminder eligibility (`internal/reminders`), calendar highlights and the "My watchlist" row (`internal/releases`, `lib/watchlist/server.ts`, `window.ts`) to "on any list" (design D5). Verify with Go tests and Vitest: a title only on a named list is highlighted and gets reminders
-- [ ] 4.2 Update `internal/account` export to write every list with name, default flag and items, and confirm that account deletion removes lists, items and preferences. Verify with `go test ./internal/account/...`
+- [x] 4.1 Switch reminder eligibility (`internal/reminders`), calendar highlights and the "My watchlist" row (`internal/releases`, `lib/watchlist/server.ts`, `window.ts`) to "on any list" (design D5). Verify with Go tests and Vitest: a title only on a named list is highlighted and gets reminders
+- [x] 4.2 Update `internal/account` export to write every list with name, default flag and items, and confirm that account deletion removes lists, items and preferences. Verify with `go test ./internal/account/...`
 
 ## 5. Frontend
 

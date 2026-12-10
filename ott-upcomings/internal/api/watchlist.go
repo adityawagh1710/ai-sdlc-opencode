@@ -49,7 +49,8 @@ func titleIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// GetWatchlist handles GET /api/watchlist; ?ids_only=1 returns just the title ids.
+// GetWatchlist handles GET /api/watchlist: the default list's entries, or with
+// ?scope=all every title on any list; ?ids_only=1 and ?from&to cover any list.
 func GetWatchlist(w http.ResponseWriter, r *http.Request) {
 	store, s, ok := userRequest(w, r)
 	if !ok {
@@ -76,10 +77,19 @@ func GetWatchlist(w http.ResponseWriter, r *http.Request) {
 			httpx.Internal(w, r, err)
 			return
 		}
-		httpx.JSON(w, http.StatusOK, map[string][]int64{"title_ids": ids})
+		onDefault, onNamed, err := watchlist.Membership(ctx, store.Reader, s.UserID)
+		if err != nil {
+			httpx.Internal(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, map[string][]int64{"title_ids": ids, "default_ids": onDefault, "other_ids": onNamed})
 		return
 	}
-	entries, err := watchlist.List(ctx, store.Reader, s.UserID, now())
+	list := watchlist.List
+	if r.URL.Query().Get("scope") == "all" {
+		list = watchlist.AllEntries
+	}
+	entries, err := list(ctx, store.Reader, s.UserID, now())
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return

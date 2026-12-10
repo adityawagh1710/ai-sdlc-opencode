@@ -3,9 +3,11 @@ package watchlist
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // List CRUD: create trims and orders after the default, rename keeps entries,
@@ -212,5 +214,87 @@ func TestRemindersFollowLastList(t *testing.T) {
 	if n := count(t, s, `SELECT COUNT(*) FROM reminders`) + count(t, s, `SELECT COUNT(*) FROM title_preferences`) +
 		count(t, s, `SELECT COUNT(*) FROM watchlist_items`); n != 0 {
 		t.Fatalf("rows left after the last list went: %d", n)
+	}
+}
+
+// AllEntries lists each title on any list once, newest addition first.
+func TestAllEntries(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	mustExec(t, s, `INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) VALUES (43, 't43', 'B', 'b', 'movie', 'tmdb')`)
+	kids, _ := CreateList(ctx, s.Writer, 1, "Kids", now)
+	if _, err := Add(ctx, s.Writer, 1, 42, ptr("netflix"), now); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{42, 43} {
+		if _, err := AddItem(ctx, s.Writer, 1, kids.ID, id, now.Add(time.Duration(id)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := AllEntries(ctx, s.Reader, 1, now)
+	if err != nil || len(all) != 2 || all[0].TitleID != 43 || all[1].TitleID != 42 || all[1].Title == nil ||
+		all[1].PreferredPlatform == nil || *all[1].PreferredPlatform != "netflix" {
+		t.Fatalf("all = %+v %v", all, err)
+	}
+	if def, _ := List(ctx, s.Reader, 1, now); len(def) != 1 || def[0].TitleID != 42 {
+		t.Fatalf("default = %+v", def)
+	}
+	_ = s.Close()
+	if _, err := AllEntries(ctx, s.Reader, 1, now); err == nil {
+		t.Error("AllEntries on closed db")
+	}
+}
+
+// Deleting a list releases every title on it that is on no other list, even
+// when an earlier title in the list is still listed elsewhere.
+func TestDeleteListReleasesEveryOrphan(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	mustExec(t, s, `INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) VALUES (43, 't43', 'B', 'b', 'movie', 'tmdb')`)
+	kids, _ := CreateList(ctx, s.Writer, 1, "Kids", now)
+	other, _ := CreateList(ctx, s.Writer, 1, "Other", now)
+	for _, id := range []int64{43, 42} {
+		if _, err := AddItem(ctx, s.Writer, 1, kids.ID, id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := AddItem(ctx, s.Writer, 1, other.ID, 43, now); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, s, `INSERT INTO reminders (user_id, title_id, lead, state, created_at) VALUES (1, 43, '1d', 'waiting', 't')`)
+	if err := DeleteList(ctx, s.Writer, 1, kids.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, s, `SELECT COUNT(*) FROM reminders WHERE title_id = 42`); n != 0 {
+		t.Fatalf("title 42 kept %d reminders after leaving its last list", n)
+	}
+	if n := count(t, s, `SELECT COUNT(*) FROM reminders WHERE title_id = 43`); n != 1 {
+		t.Fatalf("title 43 lost its reminder while still on Other: %d", n)
+	}
+}
+
+// Membership reports default-list and named-list titles separately; a title on both appears in both.
+func TestMembership(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	mustExec(t, s, `INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) VALUES (43, 't43', 'B', 'b', 'movie', 'tmdb'), (44, 't44', 'C', 'c', 'movie', 'tmdb')`)
+	kids, _ := CreateList(ctx, s.Writer, 1, "Kids", now)
+	for _, id := range []int64{42, 43} {
+		if _, err := Add(ctx, s.Writer, 1, id, nil, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []int64{43, 44} {
+		if _, err := AddItem(ctx, s.Writer, 1, kids.ID, id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	def, named, err := Membership(ctx, s.Reader, 1)
+	if err != nil || fmt.Sprint(def) != "[42 43]" || fmt.Sprint(named) != "[43 44]" {
+		t.Fatalf("membership %v %v %v", def, named, err)
+	}
+	_ = s.Close()
+	if _, _, err := Membership(ctx, s.Reader, 1); err == nil {
+		t.Error("Membership on closed db")
 	}
 }

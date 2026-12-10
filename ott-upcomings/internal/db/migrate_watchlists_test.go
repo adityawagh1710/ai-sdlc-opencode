@@ -16,7 +16,7 @@ func openAt(t *testing.T, v int) (*sql.DB, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = w.Close() })
-	if err := migrateTo(context.Background(), w, v); err != nil {
+	if err := MigrateTo(context.Background(), w, v); err != nil {
 		t.Fatal(err)
 	}
 	return w, path
@@ -71,6 +71,9 @@ func TestMigration006MovesEntriesToDefaultList(t *testing.T) {
 			t.Fatal(err)
 		}
 		got = append(got, it)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	want := []item{
 		{1, 10, "Watchlist", "2026-01-02T00:00:00Z", 1, sql.NullString{String: "netflix", Valid: true}},

@@ -37,11 +37,19 @@ type Export struct {
 	Consent    Consent          `json:"consent"`
 	Sessions   []ExportSession  `json:"sessions"`
 	Emails     []ExportEmail    `json:"queued_emails"`
-	Watchlist  []ExportWatch    `json:"watchlist"`
+	Lists      []ExportList     `json:"lists"`
 	Reminders  []ExportReminder `json:"reminders"`
 	Platforms  []string         `json:"platforms"`
 	// ReminderEmails is whether reminder emails are on.
 	ReminderEmails bool `json:"reminder_emails_enabled"`
+}
+
+// ExportList is one of the user's watchlists with its entries.
+type ExportList struct {
+	Name      string        `json:"name"`
+	IsDefault bool          `json:"is_default"`
+	CreatedAt string        `json:"created_at"`
+	Items     []ExportWatch `json:"items"`
 }
 
 // ExportWatch is one watchlist entry.
@@ -89,7 +97,7 @@ func BuildExport(ctx context.Context, r *sql.DB, userID int64, now time.Time) (E
 		return Export{}, err
 	}
 	e := Export{ExportedAt: now.UTC().Truncate(time.Second), Profile: p, Sessions: []ExportSession{}, Emails: []ExportEmail{},
-		Watchlist: []ExportWatch{}, Reminders: []ExportReminder{}, Platforms: []string{}}
+		Lists: []ExportList{}, Reminders: []ExportReminder{}, Platforms: []string{}}
 	var consentAt string
 	if err := r.QueryRowContext(ctx, `SELECT consent_at, notice_version, reminder_emails_enabled FROM users WHERE id = ?`, userID).
 		Scan(&consentAt, &e.Consent.NoticeVersion, &e.ReminderEmails); err != nil {
@@ -108,11 +116,7 @@ func BuildExport(ctx context.Context, r *sql.DB, userID int64, now time.Time) (E
 	}, userID, p.Email); err != nil {
 		return Export{}, err
 	}
-	if e.Watchlist, err = collect(ctx, r, `SELECT w.title_id, t.name, w.preferred_platform, w.added_at
-		FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ? ORDER BY w.added_at, w.title_id`,
-		func(rows *sql.Rows, x *ExportWatch) error {
-			return rows.Scan(&x.TitleID, &x.Title, &x.PreferredPlatform, &x.AddedAt)
-		}, userID); err != nil {
+	if e.Lists, err = exportLists(ctx, r, userID); err != nil {
 		return Export{}, err
 	}
 	if e.Reminders, err = collect(ctx, r, `SELECT title_id, lead, state, due_at FROM reminders WHERE user_id = ? ORDER BY title_id, lead`,
@@ -179,4 +183,48 @@ func Delete(ctx context.Context, w *sql.DB, k auth.Keys, userID int64) error {
 		return fmt.Errorf("account: commit delete: %w", err)
 	}
 	return nil
+}
+
+// exportLists returns the user's lists, default first, each with its entries
+// and the user's preferred platform for each title.
+func exportLists(ctx context.Context, r *sql.DB, userID int64) ([]ExportList, error) {
+	type row struct {
+		listID int64
+		list   ExportList
+		item   *ExportWatch
+	}
+	rows, err := collect(ctx, r, `SELECT l.id, l.name, l.is_default, l.created_at, i.title_id, t.name, p.preferred_platform, i.added_at
+		FROM watchlists l
+		LEFT JOIN watchlist_items i ON i.list_id = l.id
+		LEFT JOIN titles t ON t.id = i.title_id
+		LEFT JOIN title_preferences p ON p.user_id = l.user_id AND p.title_id = i.title_id
+		WHERE l.user_id = ? ORDER BY l.is_default DESC, l.created_at, l.id, i.added_at, i.title_id`,
+		func(rows *sql.Rows, x *row) error {
+			var titleID sql.NullInt64
+			var title, added sql.NullString
+			var preferred *string
+			if err := rows.Scan(&x.listID, &x.list.Name, &x.list.IsDefault, &x.list.CreatedAt, &titleID, &title, &preferred, &added); err != nil {
+				return err
+			}
+			if titleID.Valid {
+				x.item = &ExportWatch{TitleID: titleID.Int64, Title: title.String, PreferredPlatform: preferred, AddedAt: added.String}
+			}
+			return nil
+		}, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := []ExportList{}
+	var last int64
+	for _, x := range rows {
+		if len(out) == 0 || x.listID != last {
+			x.list.Items = []ExportWatch{}
+			out = append(out, x.list)
+			last = x.listID
+		}
+		if x.item != nil {
+			out[len(out)-1].Items = append(out[len(out)-1].Items, *x.item)
+		}
+	}
+	return out, nil
 }
