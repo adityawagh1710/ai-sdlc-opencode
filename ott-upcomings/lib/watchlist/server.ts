@@ -2,6 +2,22 @@
 // platforms, for server components only. Never cached.
 import { read, sessionToken } from '@/lib/auth/server'
 import type { TitleReminders, WatchlistEntry } from './types'
+import { NO_WATCHLIST, toWatchlistWindow, type WatchlistWindow, type WatchlistWindowResponse } from './window'
+
+/**
+ * The watchlist between two IST days, for calendar highlights. Signed out, or
+ * if the account service fails, it is empty: highlights never break the page.
+ */
+export async function watchlistWindow(from: string, to: string): Promise<WatchlistWindow> {
+  const token = await sessionToken()
+  if (!token) return NO_WATCHLIST
+  try {
+    const res = await read<WatchlistWindowResponse>(`/api/watchlist?from=${from}&to=${to}`, token)
+    return res ? toWatchlistWindow(res) : NO_WATCHLIST
+  } catch {
+    return NO_WATCHLIST
+  }
+}
 
 /** The watchlist ids, or null when signed out. */
 export async function watchlistIds(): Promise<number[] | null> {
