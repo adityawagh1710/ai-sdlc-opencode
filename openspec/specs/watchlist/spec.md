@@ -76,7 +76,7 @@ Catalog content SHALL remain served from the shared catalog cache for signed-in 
 - **THEN** the catalog grid comes from the shared cache, and watchlist highlights appear when the user's watchlist data arrives
 
 ### Requirement: Save to list picker
-Next to the watchlist toggle, a "Save to list..." control SHALL open a picker showing all of the user's lists as checkboxes, ticked for lists holding the title. Toggling a box SHALL add the title to, or remove it from, that list. The picker's code SHALL load only when it is first opened, and the picker SHALL be operable from the keyboard. Signed-out users who press it SHALL be sent to sign in and returned to the same page.
+Next to the watchlist toggle, a "Save to list..." control SHALL open a picker showing all of the user's lists as checkboxes, ticked for lists holding the title. Toggling a box SHALL add the title to, or remove it from, that list. The picker's code SHALL load only when it is first opened, and the picker SHALL be operable from the keyboard. Signed-out visitors SHALL NOT see the control; the watchlist toggle already sends them to sign in.
 
 #### Scenario: Save to a named list
 - **WHEN** a user opens "Save to list..." on title 42 and ticks "Kids"
