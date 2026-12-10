@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { APP, uniqueIP } from '../auth-client'
+import { busyDay, dayList } from '../calendar-data'
 import { expectNoSeriousAxeViolations } from './helpers'
 import { signInAs } from './session'
 
@@ -26,6 +27,13 @@ async function submitName(page: Page, field: string, button: string, name: strin
     await page.getByRole('button', { name: button }).click()
     await done()
   }).toPass()
+}
+
+/** Which of the user's lists hold the title, by name, read over the API. */
+async function listsHolding(page: Page, titleId: number | string): Promise<string[]> {
+  const res = await page.request.get(`/api/lists?title_id=${titleId}`)
+  const { lists } = (await res.json()) as { lists: { name: string; contains?: boolean }[] }
+  return lists.filter((l) => l.contains).map((l) => l.name)
 }
 
 /** Creates a list over the API as the signed-in page and returns its id. */
@@ -134,3 +142,86 @@ test('the picker works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-watchlist-button]').first()).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('cancelling the delete confirmation keeps the list', async ({ page }) => {
+  await signInAs(page, 'lists-cancel')
+  const id = await createList(page, 'Keep me')
+  await page.goto(`/lists/${id}`)
+  await page.getByRole('button', { name: 'Delete list' }).click()
+  await expect(page.getByRole('dialog', { name: /Delete .Keep me./ })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Keep me' })).toBeVisible()
+})
+
+test('saving to two lists by mouse ticks both', async ({ page }) => {
+  await signInAs(page, 'lists-two')
+  await createList(page, 'Kids')
+  await createList(page, 'Weekend')
+  await page.goto('/')
+  const titleId = (await firstPicker(page).getAttribute('data-save-to-list')) ?? ''
+  const menu = await openPicker(page)
+  for (const name of ['Kids', 'Weekend']) {
+    const item = menu.getByRole('menuitemcheckbox', { name })
+    await item.click()
+    await expect(item).toHaveAttribute('aria-checked', 'true')
+  }
+  await expect.poll(() => listsHolding(page, titleId)).toEqual(['Kids', 'Weekend'])
+})
+
+test('a title only on a named list looks followed and is highlighted on the calendar; the bookmark still toggles the default list', async ({
+  page,
+}) => {
+  const busy = await busyDay(page.request)
+  const titleId = (await dayList(page.request, busy.day)).items.find((t) => t.name === busy.title)?.id
+  expect(titleId).toBeDefined()
+  await signInAs(page, 'lists-named-only')
+  const id = await createList(page, 'Weekend')
+  const put = await page.request.put(`/api/lists/${id}/items/${titleId}`, { headers: { Origin: APP } })
+  expect(put.status()).toBe(200)
+
+  await page.goto(`/calendar?month=${busy.month}`)
+  await expect(page.getByRole('grid').locator(`[data-date="${busy.day}"]`)).toHaveAttribute(
+    'aria-label',
+    /includes your watchlist/,
+  )
+
+  await page.goto(`/title/${titleId}`)
+  const bookmark = page.locator(`[data-watchlist-button="${titleId}"]`).first()
+  await expect(bookmark).toHaveAttribute('data-state', 'ready')
+  await expect(bookmark).toHaveAttribute('aria-pressed', 'false')
+  await expect(bookmark).toHaveClass(/text-signal-ink/)
+  await bookmark.click()
+  await expect(bookmark).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => listsHolding(page, titleId ?? 0)).toEqual(['Watchlist', 'Weekend'])
+  await bookmark.click()
+  await expect(bookmark).toHaveAttribute('aria-pressed', 'false')
+  await expect(bookmark).toHaveClass(/text-signal-ink/)
+  await expect.poll(() => listsHolding(page, titleId ?? 0)).toEqual(['Weekend'])
+})
+
+for (const { leg, saved, device, theme } of [
+  { leg: 'light', saved: 'light', device: 'dark', theme: 'light' },
+  { leg: 'dark', saved: 'dark', device: 'light', theme: 'dark' },
+] as const) {
+  test.describe(`${leg} theme`, () => {
+    test.use({ colorScheme: device })
+    test('/lists and a list page have no serious axe violations or overflow at 360 and 1280px', async ({ page }) => {
+      await signInAs(page, `lists-a11y-${leg}`)
+      const id = await createList(page, 'Weekend')
+      await page.addInitScript((t) => localStorage.setItem('theme', t), saved)
+      for (const width of [360, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const path of ['/lists', `/lists/${id}`]) {
+          await page.goto(path)
+          await page.waitForLoadState('networkidle')
+          await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`))
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+          expect(overflow, `no horizontal overflow on ${path} at ${width}px`).toBeLessThanOrEqual(0)
+          await expectNoSeriousAxeViolations(page)
+        }
+      }
+    })
+  })
+}
