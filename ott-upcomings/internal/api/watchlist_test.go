@@ -31,6 +31,14 @@ func callURL(h func(http.ResponseWriter, *http.Request), method, target, body, c
 // setupUser creates a signed-in user and one title (id 42, on Netflix) and returns the session.
 func setupUser(t *testing.T) (*db.Store, string) {
 	t.Helper()
+	s, box, tok := setupUserBox(t)
+	_ = box
+	return s, tok
+}
+
+// setupUserBox is setupUser also returning the mailbox, for signing in more users.
+func setupUserBox(t *testing.T) (*db.Store, *inbox, string) {
+	t.Helper()
 	s, box := setupAccounts(t)
 	old := userWriteLimiter
 	userWriteLimiter = httpx.NewLimiter(6000, 1000)
@@ -43,7 +51,7 @@ func setupUser(t *testing.T) (*db.Store, string) {
 			t.Fatal(err)
 		}
 	}
-	return s, signUpAndIn(t, box, "asha@example.com", 1)
+	return s, box, signUpAndIn(t, box, "asha@example.com", 1)
 }
 
 func TestWatchlistEndpoints(t *testing.T) {
@@ -54,7 +62,7 @@ func TestWatchlistEndpoints(t *testing.T) {
 		}
 	}
 	w := callURL(GetWatchlist, "GET", "/api/watchlist?ids_only=1", "", tok)
-	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"title_ids":[42]}` {
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"default_ids":[42],"other_ids":[],"title_ids":[42]}` {
 		t.Fatalf("ids: %d %s", w.Code, w.Body)
 	}
 	w = callURL(GetWatchlist, "GET", "/api/watchlist", "", tok)
@@ -96,7 +104,10 @@ func TestWatchlistLimitIs409(t *testing.T) {
 		INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) SELECT i, 'k' || i, 'n', 'n', 'movie', 'tmdb' FROM n`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Writer.Exec(`INSERT INTO watchlist (user_id, title_id, added_at) SELECT u.id, t.id, 't' FROM users u, titles t WHERE t.id >= 1000`); err != nil {
+	if _, err := s.Writer.Exec(`INSERT INTO watchlists (user_id, name, name_key, is_default, created_at) SELECT id, 'Watchlist', 'watchlist', 1, 't' FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Writer.Exec(`INSERT INTO watchlist_items (list_id, title_id, added_at) SELECT l.id, t.id, 't' FROM watchlists l, titles t WHERE t.id >= 1000`); err != nil {
 		t.Fatal(err)
 	}
 	if w := call(PutWatchlist, "PUT", `{"title_id":42}`, tok); w.Code != http.StatusConflict || errCode(t, w) != CodeLimitReached {

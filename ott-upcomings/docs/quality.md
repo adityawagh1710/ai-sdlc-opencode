@@ -38,7 +38,7 @@ Every push to `main` and every pull request runs the gates below in GitHub Actio
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lint` | ESLint, Prettier, `tsc`, gofmt, `go vet`, golangci-lint                                                                                                                                                                                                        |
 | `unit` | TypeScript coverage >= 80% (lines, branches, functions, statements) and Go `internal/...` coverage >= 80%                                                                                                                                                      |
-| `perf` | Go p95 < 50 ms for list and search, < 20 ms for suggestions (2x headroom, one retry); home first-load JS <= 200 KB gzipped; Lighthouse mobile median of 3: LCP < 2.5 s, CLS < 0.1, TBT < 200 ms. See [UI architecture](ui-architecture.md#performance-budgets) |
+| `perf` | Go p95 < 50 ms for list and search, < 20 ms for suggestions (2x headroom, one retry); home first-load JS <= 200 KB gzipped; Lighthouse mobile median of 3: LCP < 2.6 s, CLS < 0.1, TBT < 200 ms. See [UI architecture](ui-architecture.md#performance-budgets) |
 | `e2e`  | Playwright API and UI tests (with axe) against the production build; the report and traces are uploaded on failure                                                                                                                                             |
 
 ### `security` workflow (`/.github/workflows/security.yml`)

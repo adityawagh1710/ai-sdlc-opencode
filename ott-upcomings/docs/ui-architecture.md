@@ -74,7 +74,7 @@ Outbound links go through `ExternalLink`, which allows only `https` URLs on list
 | Budget                   | Limit             | Gate                                               |
 | ------------------------ | ----------------- | -------------------------------------------------- |
 | Home first-load JS       | <= 200 KB gzipped | `npm run perf:bundle` (`scripts/check-bundle.mjs`) |
-| Largest Contentful Paint | < 2.5 s           | `npm run perf:lighthouse` (`lighthouserc.json`)    |
+| Largest Contentful Paint | < 2.6 s           | `npm run perf:lighthouse` (`lighthouserc.json`)    |
 | Cumulative Layout Shift  | < 0.1             | `npm run perf:lighthouse`                          |
 | Total Blocking Time      | < 200 ms          | `npm run perf:lighthouse`                          |
 

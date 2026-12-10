@@ -15,7 +15,10 @@ export interface SessionInfo {
   current: boolean
 }
 
-/** GET path as the visitor; null on 401. */
+/** Thrown by read when the API answers 404, so pages can render their not-found view. */
+export class NotFoundError extends Error {}
+
+/** GET path as the visitor; null on 401, NotFoundError on 404. */
 export async function read<T>(path: string, token: string): Promise<T | null> {
   const origin = `http://127.0.0.1:${process.env.PORT || '3000'}`
   const res = await fetch(`${origin}${path}`, {
@@ -24,6 +27,7 @@ export async function read<T>(path: string, token: string): Promise<T | null> {
     redirect: 'error',
   })
   if (res.status === 401) return null
+  if (res.status === 404) throw new NotFoundError(`Not found: ${path}`)
   if (!res.ok) throw new Error('The account service is unavailable. Please try again.')
   return (await res.json()) as T
 }

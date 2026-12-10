@@ -81,9 +81,17 @@ const listed = await (await fetch(`${app}/api/releases`)).json()
 const titleId = listed.items?.[0]?.id
 if (!titleId) fail('no catalog title to add to the watchlist')
 if ((await put('/api/watchlist', { title_id: titleId })).status !== 200) fail('watchlist add')
+const created = await fetch(`${app}/api/lists`, {
+  method: 'POST',
+  headers: { Origin: appOrigin, 'Content-Type': 'application/json', ...session },
+  body: JSON.stringify({ name: 'Weekend' }),
+})
+const listId = created.status === 201 ? (await created.json()).list?.id : undefined
+if (!listId) fail(`list create: ${created.status}`)
+if ((await put(`/api/lists/${listId}/items/${titleId}`)).status !== 200) fail('list item add')
 const remind = await put('/api/reminders', { title_id: titleId, offsets: ['1d'] })
 if (remind.status !== 200) fail(`reminder set: ${remind.status}`)
-log(`watchlist and a reminder set for title ${titleId}`)
+log(`watchlist, a named list and a reminder set for title ${titleId}`)
 
 compose('down')
 compose('up', '-d', '--build')
@@ -92,9 +100,11 @@ const after = await me(token)
 if (after.status !== 200 || (await after.json()).user?.email !== email) fail(`account after recreate: ${after.status}`)
 const ids = (await (await fetch(`${app}/api/watchlist?ids_only=1`, { headers: session })).json()).title_ids ?? []
 if (!ids.includes(titleId)) fail('watchlist entry lost on recreate')
+const lists = (await (await fetch(`${app}/api/lists?title_id=${titleId}`, { headers: session })).json()).lists ?? []
+if (!lists.some((l) => l.id === listId && l.name === 'Weekend' && l.contains)) fail('named list lost on recreate')
 const kept = (await (await fetch(`${app}/api/reminders`, { headers: session })).json()).reminders ?? []
 if (!kept.some((r) => r.title_id === titleId)) fail('reminder lost on recreate')
-log('account, session, watchlist and reminders survived down and up --build')
+log('account, session, watchlist, named lists and reminders survived down and up --build')
 
 const overrides = JSON.stringify([
   {

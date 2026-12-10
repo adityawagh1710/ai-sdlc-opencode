@@ -79,7 +79,7 @@ func loadReleases(ctx context.Context, q querier, titleID int64) ([]Release, err
 // preferredPlatform is the user's preferred platform for the title, or "".
 func preferredPlatform(ctx context.Context, q querier, userID, titleID int64) (string, error) {
 	var p sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT preferred_platform FROM watchlist WHERE user_id = ? AND title_id = ?`, userID, titleID).Scan(&p)
+	err := q.QueryRowContext(ctx, `SELECT preferred_platform FROM title_preferences WHERE user_id = ? AND title_id = ?`, userID, titleID).Scan(&p)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("reminders: preferred: %w", err)
 	}
@@ -115,15 +115,16 @@ func nullTime(p plan) (any, any, any) {
 	return p.target.ReleaseID, fmtTime(p.target.At), fmtTime(p.dueAt)
 }
 
-// Set replaces the title's reminder set with leads, adding the title to the
-// watchlist first. Leads already set keep their state; new ones are planned.
+// Set replaces the title's reminder set with leads, first adding the title to
+// the default list when it is on none of the user's lists. Leads already set
+// keep their state; new ones are planned.
 func Set(ctx context.Context, w *sql.DB, userID, titleID int64, leads []Lead, now time.Time) error {
 	tx, err := w.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("reminders: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := watchlist.AddTx(ctx, tx, userID, titleID, nil, now); err != nil {
+	if err := ensureListed(ctx, tx, userID, titleID, now); err != nil {
 		return err
 	}
 	var others int
@@ -234,4 +235,14 @@ func List(ctx context.Context, r *sql.DB, userID, onlyTitle int64) ([]TitleRemin
 		out = append(out, tr)
 	}
 	return out, rows.Err()
+}
+
+// ensureListed adds the title to the default list unless it is already on one of the user's lists.
+func ensureListed(ctx context.Context, tx *sql.Tx, userID, titleID int64, now time.Time) error {
+	on, err := watchlist.OnAnyList(ctx, tx, userID, titleID)
+	if err != nil || on {
+		return err
+	}
+	_, err = watchlist.AddTx(ctx, tx, userID, titleID, nil, now)
+	return err
 }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,6 +49,11 @@ func loadMigrations() ([]migration, error) {
 // Migrate applies pending embedded migrations in order, each in its own
 // transaction, recording progress in PRAGMA user_version. Safe to run again.
 func Migrate(ctx context.Context, w *sql.DB) error {
+	return MigrateTo(ctx, w, math.MaxInt)
+}
+
+// MigrateTo is Migrate stopping after version maxVersion, so tests can seed an older schema.
+func MigrateTo(ctx context.Context, w *sql.DB, maxVersion int) error {
 	ms, err := loadMigrations()
 	if err != nil {
 		return err
@@ -57,7 +63,7 @@ func Migrate(ctx context.Context, w *sql.DB) error {
 		return fmt.Errorf("db: read user_version: %w", err)
 	}
 	for _, m := range ms {
-		if m.version <= current {
+		if m.version <= current || m.version > maxVersion {
 			continue
 		}
 		tx, err := w.BeginTx(ctx, nil)

@@ -1,6 +1,6 @@
-// Package watchlist stores the titles a signed-in user follows
-// (specs/watchlist). Writes run in one transaction so the size cap holds under
-// concurrent requests.
+// Package watchlist stores the titles a signed-in user follows, grouped into
+// named lists with one default list per user (specs/watchlist). Writes run in
+// one transaction so the caps and reminder clean-up hold under concurrency.
 package watchlist
 
 import (
@@ -8,13 +8,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"ott-tracker/internal/ist"
 	"time"
 
+	"ott-tracker/internal/ist"
 	"ott-tracker/internal/releases"
 )
 
-// MaxEntries is the per-user watchlist cap.
+// MaxEntries is the per-list title cap.
 const MaxEntries = 500
 
 var (
@@ -22,13 +22,13 @@ var (
 	ErrTitleNotFound = errors.New("watchlist: title not found")
 	// ErrPlatformNotOffered means the preferred platform has no release of the title.
 	ErrPlatformNotOffered = errors.New("watchlist: platform not offered for title")
-	// ErrLimitReached means the watchlist already holds MaxEntries titles.
+	// ErrLimitReached means a list cap (MaxEntries) or the list count cap (MaxLists) is hit.
 	ErrLimitReached = errors.New("watchlist: limit reached")
 )
 
 const timeLayout = "2006-01-02T15:04:05Z"
 
-// Entry is one watchlisted title.
+// Entry is one title on a list.
 type Entry struct {
 	TitleID           int64                  `json:"title_id"`
 	PreferredPlatform *string                `json:"preferred_platform"`
@@ -36,39 +36,44 @@ type Entry struct {
 	Title             *releases.TitleSummary `json:"title"`
 }
 
-// Add puts titleID on userID's watchlist, or updates its preferred platform
-// when it is already there. preferred nil or "" means any platform.
+// withTx runs fn in a write transaction and commits it.
+func withTx(ctx context.Context, w *sql.DB, fn func(*sql.Tx) error) error {
+	tx, err := w.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("watchlist: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("watchlist: commit: %w", err)
+	}
+	return nil
+}
+
+// Add puts titleID on userID's default list, or updates its preferred platform
+// when it is already there. preferred nil or "" keeps the current preference.
 func Add(ctx context.Context, w *sql.DB, userID, titleID int64, preferred *string, now time.Time) (Entry, error) {
+	var e Entry
+	err := withTx(ctx, w, func(tx *sql.Tx) error {
+		var err error
+		e, err = AddTx(ctx, tx, userID, titleID, preferred, now)
+		return err
+	})
+	return e, err
+}
+
+// AddTx is Add inside the caller's transaction.
+func AddTx(ctx context.Context, tx *sql.Tx, userID, titleID int64, preferred *string, now time.Time) (Entry, error) {
 	if preferred != nil && *preferred == "" {
 		preferred = nil
 	}
-	tx, err := w.BeginTx(ctx, nil)
-	if err != nil {
-		return Entry{}, fmt.Errorf("watchlist: begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	e, err := AddTx(ctx, tx, userID, titleID, preferred, now)
-	if err != nil {
+	if err := checkTitle(ctx, tx, titleID); err != nil {
 		return Entry{}, err
 	}
-	if err := tx.Commit(); err != nil {
-		return Entry{}, fmt.Errorf("watchlist: commit: %w", err)
-	}
-	return e, nil
-}
-
-// AddTx is Add inside the caller's transaction (reminders add titles too).
-// An existing entry keeps its preferred platform unless preferred is set.
-func AddTx(ctx context.Context, tx *sql.Tx, userID, titleID int64, preferred *string, now time.Time) (Entry, error) {
-	var one int
-	err := tx.QueryRowContext(ctx, `SELECT 1 FROM titles WHERE id = ?`, titleID).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Entry{}, ErrTitleNotFound
-	}
-	if err != nil {
-		return Entry{}, fmt.Errorf("watchlist: title: %w", err)
-	}
 	if preferred != nil {
+		var one int
 		err := tx.QueryRowContext(ctx, `SELECT 1 FROM releases WHERE title_id = ? AND platform = ?`, titleID, *preferred).Scan(&one)
 		if errors.Is(err, sql.ErrNoRows) {
 			return Entry{}, ErrPlatformNotOffered
@@ -77,61 +82,57 @@ func AddTx(ctx context.Context, tx *sql.Tx, userID, titleID int64, preferred *st
 			return Entry{}, fmt.Errorf("watchlist: platform: %w", err)
 		}
 	}
+	listID, err := EnsureDefaultTx(ctx, tx, userID, now)
+	if err != nil {
+		return Entry{}, err
+	}
 	e := Entry{TitleID: titleID}
-	err = tx.QueryRowContext(ctx, `SELECT preferred_platform, added_at FROM watchlist WHERE user_id = ? AND title_id = ?`,
-		userID, titleID).Scan(&e.PreferredPlatform, &e.AddedAt)
-	switch {
-	case err == nil:
-		if preferred != nil {
-			if _, err := tx.ExecContext(ctx, `UPDATE watchlist SET preferred_platform = ? WHERE user_id = ? AND title_id = ?`,
-				*preferred, userID, titleID); err != nil {
-				return Entry{}, fmt.Errorf("watchlist: update: %w", err)
-			}
-			e.PreferredPlatform = preferred
+	if e.AddedAt, err = addItemTx(ctx, tx, listID, titleID, now); err != nil {
+		return Entry{}, err
+	}
+	if preferred != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO title_preferences (user_id, title_id, preferred_platform) VALUES (?, ?, ?)
+			ON CONFLICT (user_id, title_id) DO UPDATE SET preferred_platform = excluded.preferred_platform`,
+			userID, titleID, *preferred); err != nil {
+			return Entry{}, fmt.Errorf("watchlist: preference: %w", err)
 		}
-		return e, nil
-	case !errors.Is(err, sql.ErrNoRows):
-		return Entry{}, fmt.Errorf("watchlist: read: %w", err)
 	}
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM watchlist WHERE user_id = ?`, userID).Scan(&n); err != nil {
-		return Entry{}, fmt.Errorf("watchlist: count: %w", err)
-	}
-	if n >= MaxEntries {
-		return Entry{}, ErrLimitReached
-	}
-	e.AddedAt, e.PreferredPlatform = now.UTC().Format(timeLayout), preferred
-	if _, err := tx.ExecContext(ctx, `INSERT INTO watchlist (user_id, title_id, preferred_platform, added_at) VALUES (?, ?, ?, ?)`,
-		userID, titleID, preferred, e.AddedAt); err != nil {
-		return Entry{}, fmt.Errorf("watchlist: insert: %w", err)
+	if e.PreferredPlatform, err = PreferredPlatform(ctx, tx, userID, titleID); err != nil {
+		return Entry{}, err
 	}
 	return e, nil
 }
 
-// Remove deletes the entry and the title's reminders. It reports whether an entry existed.
-func Remove(ctx context.Context, w *sql.DB, userID, titleID int64) (bool, error) {
-	tx, err := w.BeginTx(ctx, nil)
-	if err != nil {
-		return false, fmt.Errorf("watchlist: begin: %w", err)
+// PreferredPlatform is the user's preferred platform for the title, or nil.
+func PreferredPlatform(ctx context.Context, q querier, userID, titleID int64) (*string, error) {
+	var p *string
+	err := q.QueryRowContext(ctx, `SELECT preferred_platform FROM title_preferences WHERE user_id = ? AND title_id = ?`,
+		userID, titleID).Scan(&p)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("watchlist: preference: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM reminders WHERE user_id = ? AND title_id = ?`, userID, titleID); err != nil {
-		return false, fmt.Errorf("watchlist: remove reminders: %w", err)
-	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM watchlist WHERE user_id = ? AND title_id = ?`, userID, titleID)
-	if err != nil {
-		return false, fmt.Errorf("watchlist: remove: %w", err)
-	}
-	n, _ := res.RowsAffected()
-	if err := tx.Commit(); err != nil {
-		return false, fmt.Errorf("watchlist: commit: %w", err)
-	}
-	return n > 0, nil
+	return p, nil
 }
 
-// IDs returns the watchlisted title ids, newest first.
+// Remove takes the title off the default list; its reminders go only when it
+// is on no other list. It reports whether an entry existed.
+func Remove(ctx context.Context, w *sql.DB, userID, titleID int64) (bool, error) {
+	var removed bool
+	err := withTx(ctx, w, func(tx *sql.Tx) error {
+		listID, ok, err := defaultID(ctx, tx, userID)
+		if err != nil || !ok {
+			return err
+		}
+		removed, err = removeItemTx(ctx, tx, userID, listID, titleID)
+		return err
+	})
+	return removed, err
+}
+
+// IDs returns the ids of titles on any of the user's lists, most recently added first.
 func IDs(ctx context.Context, r *sql.DB, userID int64) ([]int64, error) {
-	rows, err := r.QueryContext(ctx, `SELECT title_id FROM watchlist WHERE user_id = ? ORDER BY added_at DESC, title_id`, userID)
+	rows, err := r.QueryContext(ctx, `SELECT i.title_id FROM watchlist_items i JOIN watchlists l ON l.id = i.list_id
+		WHERE l.user_id = ? GROUP BY i.title_id ORDER BY MAX(i.added_at) DESC, i.title_id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("watchlist: ids: %w", err)
 	}
@@ -147,44 +148,42 @@ func IDs(ctx context.Context, r *sql.DB, userID int64) ([]int64, error) {
 	return ids, rows.Err()
 }
 
-func loadEntries(ctx context.Context, r *sql.DB, userID int64) ([]Entry, error) {
-	rows, err := r.QueryContext(ctx, `SELECT title_id, preferred_platform, added_at FROM watchlist
-		WHERE user_id = ? ORDER BY added_at DESC, title_id`, userID)
+// Membership splits the user's listed title ids into those on the default
+// list and those on at least one named list; a title can be in both.
+func Membership(ctx context.Context, r *sql.DB, userID int64) (onDefault, onNamed []int64, err error) {
+	rows, err := r.QueryContext(ctx, `SELECT i.title_id, MAX(l.is_default), MIN(l.is_default) FROM watchlist_items i
+		JOIN watchlists l ON l.id = i.list_id WHERE l.user_id = ? GROUP BY i.title_id ORDER BY i.title_id`, userID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("watchlist: membership: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	onDefault, onNamed = []int64{}, []int64{}
+	for rows.Next() {
+		var id int64
+		var anyDefault, allDefault bool
+		if err := rows.Scan(&id, &anyDefault, &allDefault); err != nil {
+			return nil, nil, fmt.Errorf("watchlist: membership: %w", err)
+		}
+		if anyDefault {
+			onDefault = append(onDefault, id)
+		}
+		if !allDefault {
+			onNamed = append(onNamed, id)
+		}
+	}
+	return onDefault, onNamed, rows.Err()
+}
+
+// List returns the default list's entries, newest first, each with its title summary.
+func List(ctx context.Context, r *sql.DB, userID int64, now time.Time) ([]Entry, error) {
+	listID, ok, err := defaultID(ctx, r, userID)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	entries := []Entry{}
-	for rows.Next() {
-		var e Entry
-		if err := rows.Scan(&e.TitleID, &e.PreferredPlatform, &e.AddedAt); err != nil {
-			return nil, err
-		}
-		entries = append(entries, e)
+	if !ok {
+		return []Entry{}, nil
 	}
-	return entries, rows.Err()
-}
-
-// List returns the entries, newest first, each with its title summary.
-func List(ctx context.Context, r *sql.DB, userID int64, now time.Time) ([]Entry, error) {
-	entries, err := loadEntries(ctx, r, userID)
-	if err != nil {
-		return nil, fmt.Errorf("watchlist: list: %w", err)
-	}
-	ids := make([]int64, 0, len(entries))
-	for _, e := range entries {
-		ids = append(ids, e.TitleID)
-	}
-	sums, err := releases.Summaries(ctx, r, ids, now)
-	if err != nil {
-		return nil, fmt.Errorf("watchlist: summaries: %w", err)
-	}
-	for i := range entries {
-		if s, ok := sums[entries[i].TitleID]; ok {
-			entries[i].Title = &s
-		}
-	}
-	return entries, nil
+	return entriesWithTitles(ctx, r, userID, listID, now)
 }
 
 // MaxRangeDays caps a ?from&to window (two months, as the calendar needs).
@@ -197,14 +196,14 @@ type Dated struct {
 	Days    []string `json:"days"`
 }
 
-// InRange lists the user's watchlisted titles with exact-date releases in the
-// IST window [from, to], for calendar highlights. One indexed join over the
-// user's own watchlist (at most 500 rows).
+// InRange lists titles on any of the user's lists with exact-date releases in
+// the IST window [from, to], for calendar highlights.
 func InRange(ctx context.Context, r *sql.DB, userID int64, from, to ist.Date) ([]Dated, error) {
 	start, end := ist.Window(from, to)
-	rows, err := r.QueryContext(ctx, `SELECT w.title_id, rel.release_at FROM watchlist w
+	rows, err := r.QueryContext(ctx, `SELECT w.title_id, rel.release_at
+		FROM (SELECT DISTINCT i.title_id FROM watchlist_items i JOIN watchlists l ON l.id = i.list_id WHERE l.user_id = ?) w
 		JOIN releases rel ON rel.title_id = w.title_id
-		WHERE w.user_id = ? AND rel.status = 'upcoming' AND rel.date_precision = 'day'
+		WHERE rel.status = 'upcoming' AND rel.date_precision = 'day'
 		AND rel.release_at >= ? AND rel.release_at < ?
 		ORDER BY w.title_id, rel.release_at`, userID, ist.FormatUTC(start), ist.FormatUTC(end))
 	if err != nil {

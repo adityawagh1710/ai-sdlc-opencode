@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { call, sessionFrom, uniqueIP } from '../auth-client'
 import fakes from '../fakes/config.json' with { type: 'json' }
+import { defaultListId } from '../db'
 import { codeIn, waitForMessage } from '../mailpit'
 
 export const remindApp = `http://127.0.0.1:${fakes.remindPort}`
@@ -84,10 +85,11 @@ export function fillWatchlist(email: string, n: number): number {
       const name = `cap ${tag} ${i}`
       ids.push(Number(insertTitle.run(`e2e:${tag}:${i}`, name, name).lastInsertRowid))
     }
+    const listId = defaultListId(db, email)
     const add = db.prepare(
-      `INSERT INTO watchlist (user_id, title_id, added_at) SELECT id, ?, '2026-12-01T00:00:00Z' FROM users WHERE email = ?`,
+      `INSERT INTO watchlist_items (list_id, title_id, added_at) VALUES (?, ?, '2026-12-01T00:00:00Z')`,
     )
-    for (const id of ids.slice(0, n)) add.run(id, email)
+    for (const id of ids.slice(0, n)) add.run(listId, id)
     db.exec('COMMIT')
     return ids[n] ?? 0
   } finally {

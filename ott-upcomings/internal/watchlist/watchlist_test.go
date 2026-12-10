@@ -57,7 +57,7 @@ func TestAddTwiceKeepsOneEntry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM watchlist`); n != 1 {
+	if n := count(t, s, `SELECT COUNT(*) FROM watchlist_items`); n != 1 {
 		t.Fatalf("entries = %d, want 1", n)
 	}
 	e, err := Add(ctx, s.Writer, 1, 42, ptr("netflix"), now.Add(time.Hour))
@@ -80,7 +80,7 @@ func TestAddValidation(t *testing.T) {
 	if _, err := Add(ctx, s.Writer, 1, 42, ptr("zee5"), now); !errors.Is(err, ErrPlatformNotOffered) {
 		t.Fatalf("platform not offered: %v", err)
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM watchlist`); n != 0 {
+	if n := count(t, s, `SELECT COUNT(*) FROM watchlist_items`); n != 0 {
 		t.Fatalf("failed adds left %d entries", n)
 	}
 }
@@ -90,7 +90,11 @@ func TestLimitReached(t *testing.T) {
 	ctx := context.Background()
 	mustExec(t, s, `WITH RECURSIVE n(i) AS (SELECT 1000 UNION ALL SELECT i + 1 FROM n WHERE i < 1000 + ? - 1)
 		INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source) SELECT i, 'k' || i, 'n', 'n', 'movie', 'tmdb' FROM n`, MaxEntries)
-	mustExec(t, s, `INSERT INTO watchlist (user_id, title_id, added_at) SELECT 1, id, 't' FROM titles WHERE id >= 1000`)
+	listID, err := EnsureDefault(ctx, s.Writer, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, s, `INSERT INTO watchlist_items (list_id, title_id, added_at) SELECT ?, id, 't' FROM titles WHERE id >= 1000`, listID)
 	if _, err := Add(ctx, s.Writer, 1, 42, nil, now); !errors.Is(err, ErrLimitReached) {
 		t.Fatalf("501st title: %v", err)
 	}
@@ -103,14 +107,18 @@ func TestLimitReached(t *testing.T) {
 func TestRemoveClearsReminders(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
-	if _, err := Add(ctx, s.Writer, 1, 42, nil, now); err != nil {
+	if ok, err := Remove(ctx, s.Writer, 1, 42); ok || err != nil {
+		t.Fatalf("remove with no default list: %v %v", ok, err)
+	}
+	if _, err := Add(ctx, s.Writer, 1, 42, ptr("netflix"), now); err != nil {
 		t.Fatal(err)
 	}
 	ok, err := Remove(ctx, s.Writer, 1, 42)
 	if err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM watchlist`) + count(t, s, `SELECT COUNT(*) FROM reminders`); n != 0 {
+	if n := count(t, s, `SELECT COUNT(*) FROM watchlist_items`) + count(t, s, `SELECT COUNT(*) FROM reminders`) +
+		count(t, s, `SELECT COUNT(*) FROM title_preferences`); n != 0 {
 		t.Fatalf("%d rows left", n)
 	}
 	if ok, _ := Remove(ctx, s.Writer, 1, 42); ok {

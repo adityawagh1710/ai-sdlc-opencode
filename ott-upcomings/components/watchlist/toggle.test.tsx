@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { hydrateWatchlist, resetWatchlist } from '@/lib/watchlist/store'
 import { BOOKMARK_SYMBOL_ID, BookmarkSprite } from './BookmarkSprite'
 import { WatchlistToggle } from './WatchlistToggle'
 
@@ -12,6 +13,7 @@ vi.mock('next/headers', () => ({
 
 afterEach(() => {
   cleanup()
+  resetWatchlist()
   jar.session = false
   jar.path = '/browse?platform=netflix'
 })
@@ -37,6 +39,14 @@ test('signed out: the icon points at the one bookmark symbol the layout defines'
   expect(screen.getByRole('link').querySelector('path')).toBeNull()
 })
 
+test('signed out: only the one sign-in link, with no list control or wrapper', async () => {
+  const { container } = render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat', className: 'absolute' }))
+  expect(screen.getAllByRole('link')).toHaveLength(1)
+  expect(container.querySelector('[data-save-to-list]')).toBeNull()
+  expect(container.firstElementChild?.tagName).toBe('A')
+  expect(container.firstElementChild?.className).toContain('absolute')
+})
+
 test('signed out, full variant: the text label names the action; no path falls back to home', async () => {
   jar.path = null
   render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat', variant: 'full' }))
@@ -48,5 +58,8 @@ test('with a session cookie: the interactive button', async () => {
   jar.session = true
   render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat' }))
   expect(screen.getByRole('button', { name: 'Add Panchayat to watchlist' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Save Panchayat to a list' })).toBeNull()
   expect(screen.queryByRole('link')).toBeNull()
+  act(() => hydrateWatchlist([]))
+  expect(await screen.findByRole('button', { name: 'Save Panchayat to a list' })).toBeTruthy()
 })

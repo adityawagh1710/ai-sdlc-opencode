@@ -66,9 +66,14 @@ sql
     `INSERT INTO sessions (user_id, token_hash, created_at, last_seen_at, expires_at, device_label) VALUES (?, ?, ?, ?, ?, 'Lighthouse')`,
   )
   .run(user, createHash('sha256').update(SESSION_TOKEN).digest(), now, now, later)
+const list = sql
+  .prepare(
+    `INSERT INTO watchlists (user_id, name, name_key, is_default, created_at) VALUES (?, 'Watchlist', 'watchlist', 1, ?)`,
+  )
+  .run(user, now).lastInsertRowid
 sql
-  .prepare(`INSERT INTO watchlist (user_id, title_id, added_at) SELECT ?, id, ? FROM titles ORDER BY id LIMIT 8`)
-  .run(user, now)
+  .prepare(`INSERT INTO watchlist_items (list_id, title_id, added_at) SELECT ?, id, ? FROM titles ORDER BY id LIMIT 8`)
+  .run(list, now)
 for (const p of ['netflix', 'prime-video', 'jiohotstar'])
   sql.prepare(`INSERT INTO user_platforms VALUES (?, ?)`).run(user, p)
 sql.close()

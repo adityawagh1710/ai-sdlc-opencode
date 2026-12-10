@@ -99,7 +99,7 @@ func TestExportHasTheUsersDataAndNoSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	if e.Profile.Email != "asha@example.com" || e.Consent.NoticeVersion != auth.NoticeVersion || !e.Consent.At.Equal(t0) ||
-		len(e.Sessions) != 1 || e.Sessions[0].DeviceLabel != "Firefox on Linux" || len(e.Emails) != 1 || e.Watchlist == nil {
+		len(e.Sessions) != 1 || e.Sessions[0].DeviceLabel != "Firefox on Linux" || len(e.Emails) != 1 || e.Lists == nil {
 		t.Fatalf("export %+v", e)
 	}
 	raw, _ := json.Marshal(e)

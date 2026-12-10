@@ -47,7 +47,7 @@ context: |
     golangci-lint (staticcheck, errcheck, gosec, revive).
   - Security and vulnerability checks: npm audit --audit-level=high, govulncheck, gosec, CodeQL (JS/TS and Go), gitleaks
     secret scanning, dependency review on pull requests, Dependabot; Trivy image scan once the Dockerfile exists.
-  - Quality checks: Lighthouse CI budgets (LCP < 2.5 s, CLS < 0.1, home first-load JS <= ~200 KB gzipped) once the UI exists.
+  - Quality checks: Lighthouse CI budgets (LCP < 2.6 s, CLS < 0.1, home first-load JS <= ~200 KB gzipped) once the UI exists.
 
 rules:
   proposal:

@@ -1,6 +1,8 @@
 // The signed-in user's watchlist ids, shared by every WatchlistButton and by
-// any view that highlights followed titles (the calendar, say). It is an
-// external store, so filling it never re-renders or delays catalog content.
+// any view that highlights followed titles (the calendar, say). `ids` is the
+// default list, which the bookmark toggles; `otherIds` holds titles on named
+// lists. It is an external store, so filling it never re-renders or delays
+// catalog content.
 import { useSyncExternalStore } from 'react'
 import { api } from '@/lib/auth/client'
 
@@ -9,13 +11,15 @@ export type WatchlistStatus = 'unknown' | 'signed-out' | 'ready'
 export interface WatchlistState {
   status: WatchlistStatus
   ids: ReadonlySet<number>
+  /** Titles on at least one named (non-default) list. */
+  otherIds: ReadonlySet<number>
   /** The last failure, shown once as a toast. */
   message: string | null
 }
 
 export type ToggleResult = 'added' | 'removed' | 'signed-out' | 'failed' | 'busy'
 
-const INITIAL: WatchlistState = { status: 'unknown', ids: new Set(), message: null }
+const INITIAL: WatchlistState = { status: 'unknown', ids: new Set(), otherIds: new Set(), message: null }
 
 let state = INITIAL
 const listeners = new Set<() => void>()
@@ -38,9 +42,13 @@ function withId(ids: ReadonlySet<number>, id: number, on: boolean): ReadonlySet<
   return next
 }
 
-/** Fills the store from the server: the ids, or null when signed out. */
-export function hydrateWatchlist(ids: readonly number[] | null): void {
-  setState(ids === null ? { ...INITIAL, status: 'signed-out' } : { status: 'ready', ids: new Set(ids), message: null })
+/** Fills the store from the server: default-list ids and named-list ids, or null when signed out. */
+export function hydrateWatchlist(ids: readonly number[] | null, otherIds: readonly number[] = []): void {
+  setState(
+    ids === null
+      ? { ...INITIAL, status: 'signed-out' }
+      : { status: 'ready', ids: new Set(ids), otherIds: new Set(otherIds), message: null },
+  )
 }
 
 /** Back to the unknown state; for tests. */
@@ -95,11 +103,25 @@ export function useWatchlist(): WatchlistState {
   return useSyncExternalStore(subscribe, getWatchlistState, serverSnapshot)
 }
 
-/** Whether one title is followed; re-renders only that subscriber on change. */
+/** Whether one title is on any list; re-renders only that subscriber on change. */
 export function useIsWatched(id: number): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => state.ids.has(id),
+    () => state.ids.has(id) || state.otherIds.has(id),
     () => false,
   )
+}
+
+/**
+ * Records one title's list membership after the list picker changed it, or
+ * shows the picker's failure message; ignored until the store is ready.
+ */
+export function setTitleLists(id: number, onDefault: boolean, onOther: boolean, message: string | null = null): void {
+  if (state.status === 'ready')
+    setState({
+      ...state,
+      ids: withId(state.ids, id, onDefault),
+      otherIds: withId(state.otherIds, id, onOther),
+      message,
+    })
 }
