@@ -267,3 +267,16 @@ func TestETag(t *testing.T) {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
 	}
 }
+
+// With no trusted proxies, forged X-Forwarded-For values can't buy separate
+// buckets: every request through the local Next.js server shares the peer's.
+func TestForgedForwardedForSharesThePeerBucket(t *testing.T) {
+	l := NewLimiter(60, 1)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	if !RateLimit(httptest.NewRecorder(), req("127.0.0.1:5000", "1.2.3.4"), l, nil, now) {
+		t.Fatal("first request limited")
+	}
+	if RateLimit(httptest.NewRecorder(), req("127.0.0.1:5001", "5.6.7.8"), l, nil, now) {
+		t.Fatal("a forged X-Forwarded-For got its own bucket")
+	}
+}

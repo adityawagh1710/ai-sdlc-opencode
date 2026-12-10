@@ -13,22 +13,10 @@ import (
 // CodeJobsDisabled is returned while JOBS_TOKEN is unset or shorter than 32 characters.
 const CodeJobsDisabled = "jobs_disabled"
 
-// jobsLimiter caps admin job calls per client; the token is the real gate.
-var jobsLimiter = httpx.NewLimiter(10, 5)
-
 // AdminMaintenance handles POST /api/admin/maintenance. It authenticates with
 // its own bearer JOBS_TOKEN (never SYNC_TOKEN), so it skips the Origin check.
 func AdminMaintenance(w http.ResponseWriter, r *http.Request) {
-	if !httpx.CheckRequest(w, r) || !httpx.RateLimit(w, r, jobsLimiter, trusted(), now()) {
-		return
-	}
-	token := config.JobsToken(getenv)
-	if token == "" {
-		httpx.Error(w, http.StatusServiceUnavailable, CodeJobsDisabled, "Maintenance is disabled: JOBS_TOKEN is not configured.")
-		return
-	}
-	if !authorized(r, token) {
-		httpx.Error(w, http.StatusUnauthorized, CodeUnauthorized, "A valid bearer token is required.")
+	if !jobGate(w, r, maintenanceLimits, "Maintenance is disabled: JOBS_TOKEN is not configured.") {
 		return
 	}
 	if !auth.CheckJSONBody(w, r) {

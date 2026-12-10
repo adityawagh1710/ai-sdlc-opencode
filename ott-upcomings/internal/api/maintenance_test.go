@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"ott-tracker/internal/httpx"
 	"ott-tracker/internal/ist"
 	"ott-tracker/internal/maintenance"
 )
@@ -27,9 +26,7 @@ func maint(token string) *httptest.ResponseRecorder {
 func TestAdminMaintenanceTokens(t *testing.T) {
 	s, _ := setupAccounts(t)
 	jobs, sync := strings.Repeat("j", 32), strings.Repeat("y", 32)
-	old := jobsLimiter
-	jobsLimiter = httpx.NewLimiter(6000, 1000)
-	t.Cleanup(func() { jobsLimiter = old })
+	unlimitJobs(t)
 
 	withEnv(t, map[string]string{"JOBS_TOKEN": "short"})
 	if w := maint("short"); w.Code != http.StatusServiceUnavailable || errCode(t, w) != CodeJobsDisabled {

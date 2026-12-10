@@ -5,7 +5,7 @@ import { call, COOLDOWN_MS, getCode, sessionFrom, uniqueEmail, uniqueIP, waitOut
 import { message, messagesTo, waitForMessage } from '../mailpit'
 
 // Endpoint scenarios of specs/passwordless-auth. Rules that need a clock
-// (expiry, 10-per-day bombing, the 20-failure cap) or database inspection
+// (expiry, 10-per-day bombing, the 20-failure lock ending after 24 h) or database inspection
 // (codes stored only as HMACs) are proven by the Go unit tests in internal/auth.
 
 test.describe.configure({ mode: 'parallel' })
@@ -112,6 +112,26 @@ test('the fifth wrong attempt invalidates the code', async () => {
   const res = await call('POST', '/api/auth/verify-code', { email, code })
   expect(res.status).toBe(400)
   expect((await res.json()).error.code).toBe('invalid_code')
+})
+
+test('after 20 failures, more guesses and a correct code all get the generic 400 invalid_code', async () => {
+  test.setTimeout(30_000 + 4 * COOLDOWN_MS)
+  const email = uniqueEmail('locked')
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) await waitOutCooldown()
+    const code = await getCode(email, i === 0)
+    const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(6, '0')
+    for (let j = 0; j < 5; j++) {
+      expect((await call('POST', '/api/auth/verify-code', { email, code: wrongCode })).status).toBe(400)
+    }
+  }
+  await waitOutCooldown()
+  const fresh = await getCode(email)
+  for (const code of ['000000', fresh]) {
+    const res = await call('POST', '/api/auth/verify-code', { email, code })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: { code: 'invalid_code', message: expect.any(String) } })
+  }
 })
 
 test('every verification failure looks the same', async () => {

@@ -40,6 +40,7 @@ Because sending is due-based, a laptop that sleeps through some hours simply sen
 | `200`               | Counts: rescheduled, suppressed, skipped, digests, reminders, deferred and mail. |
 | `401 unauthorized`  | The token is missing or wrong (the sync token is refused).                       |
 | `409 job_running`   | Another run holds the lock.                                                      |
+| `429 rate_limited`  | Over 10 calls a minute (burst 5), counted separately for good and bad tokens.    |
 | `503 jobs_disabled` | `JOBS_TOKEN` is unset or shorter than 32 characters.                             |
 
 ## Unsubscribe links

@@ -3,9 +3,15 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"pgregory.net/rapid"
+
+	"ott-tracker/internal/db"
 )
 
 func TestVerifyAndSignInActivatesAndStartsASession(t *testing.T) {
@@ -81,6 +87,84 @@ func TestLockedAddressFailsEvenWithTheCorrectCode(t *testing.T) {
 	if _, ok, _ := svc.VerifyAndSignIn(ctx, "asha@example.com", code, "", ""); ok {
 		t.Fatal("correct code accepted after 20 failures")
 	}
+}
+
+func TestGuessingWhileLockedDoesNotExtendTheLock(t *testing.T) {
+	svc, _, sender := newService(t)
+	ctx := context.Background()
+	now := t0
+	svc.Now = func() time.Time { return now }
+	if _, err := svc.Signup(ctx, SignupInput{Email: "asha@example.com", Consent: true, IP: "203.0.113.1"}); err != nil {
+		t.Fatal(err)
+	}
+	code := codeFrom(t, sender.waitFor(t, 1)[0].Text)
+	for range VerifyFailCap.Max {
+		if _, ok, err := svc.VerifyAndSignIn(ctx, "asha@example.com", wrong(code), "", ""); ok || err != nil {
+			t.Fatalf("wrong code: ok=%v err=%v", ok, err)
+		}
+	}
+	// An attacker keeps guessing every 10 minutes for the whole lock.
+	for now = t0.Add(10 * time.Minute); now.Before(t0.Add(VerifyFailCap.Window)); now = now.Add(10 * time.Minute) {
+		if _, ok, err := svc.VerifyAndSignIn(ctx, "asha@example.com", "000000", "", ""); ok || err != nil {
+			t.Fatalf("guess while locked: ok=%v err=%v", ok, err)
+		}
+	}
+	now = t0.Add(VerifyFailCap.Window + time.Minute)
+	if _, err := svc.RequestCode(ctx, "asha@example.com", "203.0.113.2"); err != nil {
+		t.Fatal(err)
+	}
+	fresh := codeFrom(t, sender.waitFor(t, 1)[1].Text)
+	if _, ok, err := svc.VerifyAndSignIn(ctx, "asha@example.com", fresh, "", ""); !ok || err != nil {
+		t.Fatalf("correct code refused 24h after the first failure: ok=%v err=%v", ok, err)
+	}
+}
+
+// Whatever the guess times, at most VerifyFailCap.Max failures are ever
+// recorded in one window, so guessing while locked can't keep the lock alive.
+func TestRecordedFailuresNeverExceedTheCap(t *testing.T) {
+	svc, s, _ := newService(t)
+	ctx := context.Background()
+	var run atomic.Int32
+	rapid.Check(t, func(rt *rapid.T) {
+		n := run.Add(1)
+		email := fmt.Sprintf("g%d@example.com", n)
+		gaps := rapid.SliceOfN(rapid.Int64Range(0, 3600), 1, 120).Draw(rt, "gaps")
+		now := t0.Add(time.Duration(n) * 30 * 24 * time.Hour) // runs don't share windows
+		svc.Now = func() time.Time { return now }
+		for _, g := range gaps {
+			now = now.Add(time.Duration(g) * time.Second)
+			if _, ok, err := svc.VerifyAndSignIn(ctx, email, "000000", "", ""); ok || err != nil {
+				rt.Fatalf("guess: ok=%v err=%v", ok, err)
+			}
+		}
+		if got := maxInWindow(failureTimes(rt, s, email), VerifyFailCap.Window); got > VerifyFailCap.Max {
+			rt.Fatalf("%d failures recorded within %v, cap %d", got, VerifyFailCap.Window, VerifyFailCap.Max)
+		}
+	})
+}
+
+func failureTimes(rt *rapid.T, s *db.Store, email string) []time.Time {
+	rows, err := s.Writer.Query(`SELECT at FROM auth_events WHERE email_hash = ? AND kind = ?`, emailHash(testKeys, email), eventVerifyFailed)
+	if err != nil {
+		rt.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []time.Time
+	for rows.Next() {
+		var at string
+		if err := rows.Scan(&at); err != nil {
+			rt.Fatal(err)
+		}
+		ts, err := time.Parse(timeLayout, at)
+		if err != nil {
+			rt.Fatal(err)
+		}
+		out = append(out, ts)
+	}
+	if err := rows.Err(); err != nil {
+		rt.Fatal(err)
+	}
+	return out
 }
 
 func TestEndSession(t *testing.T) {

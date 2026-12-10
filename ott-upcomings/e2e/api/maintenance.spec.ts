@@ -21,3 +21,17 @@ test('the jobs token runs the clean-up without an Origin header', async () => {
   expect(res.status).toBe(200)
   expect(await res.json()).toMatchObject({ pending_accounts: expect.any(Number), sessions: expect.any(Number) })
 })
+
+test('a flood of no-token calls does not rate limit the jobs token', async () => {
+  const ip = { 'X-Forwarded-For': '198.19.0.77' }
+  const statuses: number[] = []
+  for (let i = 0; i < 20; i++) {
+    const res = await maintenance(ip)
+    statuses.push(res.status)
+    const code = (await res.json()).error.code
+    expect(code).toBe(res.status === 429 ? 'rate_limited' : 'unauthorized')
+  }
+  expect(new Set(statuses)).toEqual(new Set([401, 429]))
+  const res = await maintenance({ ...ip, Authorization: `Bearer ${fakes.jobsToken}` })
+  expect(res.status).toBe(200)
+})

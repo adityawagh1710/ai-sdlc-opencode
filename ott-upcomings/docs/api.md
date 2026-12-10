@@ -208,6 +208,10 @@ Behind Next.js the Go process always sees Next itself (`127.0.0.1`) as the peer,
 - **Default (empty):** one shared bucket for all clients. Safe, and fine for local use.
 - **`TRUSTED_PROXIES=127.0.0.1`:** per-client buckets, but spoofable unless a reverse proxy in front overwrites `X-Forwarded-For`.
 
+This is the "Client IP without trusted proxies" requirement in `openspec/specs/api-request-safety`.
+
+The admin job routes (`POST /api/admin/maintenance` and `POST /api/admin/reminders`) check the bearer token before any rate limit. Each route has two buckets of 10 calls a minute (burst 5): one for calls with the jobs token and one for calls without it. A flood of bad-token calls gets `401`, then `429`, and never uses up the scheduler's allowance.
+
 ## Example coverage
 
 Every example above is exercised by `e2e/api/*.spec.ts` against a production build:
