@@ -1,7 +1,7 @@
 // Server-side reads of the signed-in user's watchlist, reminders and
 // platforms, for server components only. Never cached.
 import { read, sessionToken } from '@/lib/auth/server'
-import type { TitleReminders, WatchlistEntry } from './types'
+import type { ListInfo, TitleReminders, WatchlistEntry } from './types'
 import { NO_WATCHLIST, toWatchlistWindow, type WatchlistWindow, type WatchlistWindowResponse } from './window'
 
 /**
@@ -19,11 +19,19 @@ export async function watchlistWindow(from: string, to: string): Promise<Watchli
   }
 }
 
-/** The watchlist ids, or null when signed out. */
-export async function watchlistIds(): Promise<number[] | null> {
+export interface WatchlistIds {
+  /** Titles on the default list. */
+  defaultIds: number[]
+  /** Titles on at least one named list. */
+  otherIds: number[]
+}
+
+/** The title ids split by default and named lists, or null when signed out. */
+export async function watchlistIds(): Promise<WatchlistIds | null> {
   const token = await sessionToken()
   if (!token) return null
-  return (await read<{ title_ids: number[] }>('/api/watchlist?ids_only=1', token))?.title_ids ?? null
+  const res = await read<{ default_ids: number[]; other_ids: number[] }>('/api/watchlist?ids_only=1', token)
+  return res ? { defaultIds: res.default_ids, otherIds: res.other_ids } : null
 }
 
 export interface PersonalData {
@@ -38,7 +46,7 @@ export async function personalData(): Promise<PersonalData | null> {
   const token = await sessionToken()
   if (!token) return null
   const [list, platforms, reminders, emails] = await Promise.all([
-    read<{ entries: WatchlistEntry[] }>('/api/watchlist', token),
+    read<{ entries: WatchlistEntry[] }>('/api/watchlist?scope=all', token),
     read<{ platforms: string[] }>('/api/me/platforms', token),
     read<{ reminders: TitleReminders[] }>('/api/reminders', token),
     read<{ enabled: boolean }>('/api/me/reminder-emails', token),
@@ -77,8 +85,25 @@ export async function personalRowsData(): Promise<{
   const token = await sessionToken()
   if (!token) return null
   const [list, platforms] = await Promise.all([
-    read<{ entries: WatchlistEntry[] }>('/api/watchlist', token),
+    read<{ entries: WatchlistEntry[] }>('/api/watchlist?scope=all', token),
     read<{ platforms: string[] }>('/api/me/platforms', token),
   ])
   return list && platforms ? { entries: list.entries, platforms: platforms.platforms, now: Date.now() } : null
+}
+
+/** The user's lists, default first, or null when signed out. */
+export async function listsData(): Promise<ListInfo[] | null> {
+  const token = await sessionToken()
+  if (!token) return null
+  return (await read<{ lists: ListInfo[] }>('/api/lists', token))?.lists ?? null
+}
+
+/**
+ * One of the user's lists with its entries, soonest release first; null when
+ * signed out. Another user's or a missing list throws NotFoundError.
+ */
+export async function listData(id: number): Promise<{ list: ListInfo; entries: WatchlistEntry[] } | null> {
+  const token = await sessionToken()
+  if (!token) return null
+  return read<{ list: ListInfo; entries: WatchlistEntry[] }>(`/api/lists/${id}`, token)
 }

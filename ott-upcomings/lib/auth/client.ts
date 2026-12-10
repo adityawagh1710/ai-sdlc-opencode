@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   unauthenticated: 'Please sign in again.',
   limit_reached: "You've reached the limit. Remove one to add another.",
   not_found: 'That title is no longer in the catalog.',
+  conflict: 'You already have a list with that name.',
 }
 const FALLBACK = 'Something went wrong. Please try again.'
 

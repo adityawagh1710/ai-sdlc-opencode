@@ -61,7 +61,9 @@ export function noticeVersionOf(email: string): string | undefined {
 
 /** Creates the account's default list if needed and returns its id. */
 export function defaultListId(db: DatabaseSync, email: string): number {
-  db.prepare(`INSERT INTO watchlists (user_id, name, name_key, is_default, created_at) SELECT id, 'Watchlist', 'watchlist', 1, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING`).run(iso(new Date()), email)
+  db.prepare(
+    `INSERT INTO watchlists (user_id, name, name_key, is_default, created_at) SELECT id, 'Watchlist', 'watchlist', 1, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING`,
+  ).run(iso(new Date()), email)
   const row = db
     .prepare(`SELECT l.id FROM watchlists l JOIN users u ON u.id = l.user_id WHERE u.email = ? AND l.is_default = 1`)
     .get(email) as { id: number }

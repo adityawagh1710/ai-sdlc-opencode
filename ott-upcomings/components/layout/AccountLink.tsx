@@ -20,9 +20,14 @@ export async function AccountLink() {
     )
   }
   return (
-    <Link href="/account" className={`${link} block truncate`} title="Your account">
-      <span className="sr-only">Account: </span>
-      {user.display_name ?? 'Account'}
-    </Link>
+    <span className="flex min-w-0 items-center">
+      <Link href="/lists" className={`${link} shrink-0`}>
+        My lists
+      </Link>
+      <Link href="/account" className={`${link} block truncate`} title="Your account">
+        <span className="sr-only">Account: </span>
+        {user.display_name ?? 'Account'}
+      </Link>
+    </span>
   )
 }

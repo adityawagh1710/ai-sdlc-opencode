@@ -86,7 +86,9 @@ export function fillWatchlist(email: string, n: number): number {
       ids.push(Number(insertTitle.run(`e2e:${tag}:${i}`, name, name).lastInsertRowid))
     }
     const listId = defaultListId(db, email)
-    const add = db.prepare(`INSERT INTO watchlist_items (list_id, title_id, added_at) VALUES (?, ?, '2026-12-01T00:00:00Z')`)
+    const add = db.prepare(
+      `INSERT INTO watchlist_items (list_id, title_id, added_at) VALUES (?, ?, '2026-12-01T00:00:00Z')`,
+    )
     for (const id of ids.slice(0, n)) add.run(listId, id)
     db.exec('COMMIT')
     return ids[n] ?? 0

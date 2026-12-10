@@ -1,5 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { dismissWatchlistMessage, getWatchlistState, hydrateWatchlist, resetWatchlist, toggleWatchlist } from './store'
+import {
+  dismissWatchlistMessage,
+  getWatchlistState,
+  hydrateWatchlist,
+  resetWatchlist,
+  setTitleLists,
+  showWatchlistMessage,
+  toggleWatchlist,
+} from './store'
 import { offsetStatus, leadLabel, type ReminderOffset } from './types'
 
 afterEach(() => {
@@ -76,4 +84,28 @@ test('offset labels and statuses read naturally', () => {
   expect(offsetStatus(o('sent'))).toBe('Sent')
   expect(offsetStatus(o('skipped'))).toMatch(/already passed/)
   expect(offsetStatus(o('suppressed'))).toMatch(/emails are off/)
+})
+
+test('a title only on a named list shows as watched; the bookmark adds it to the default list', async () => {
+  const fetchMock = vi.fn(async () => Response.json({ entry: {} }))
+  vi.stubGlobal('fetch', fetchMock)
+  hydrateWatchlist([], [4])
+  expect(getWatchlistState().ids.has(4)).toBe(true)
+  expect(await toggleWatchlist(4)).toBe('added')
+  expect(getWatchlistState().defaultIds.has(4)).toBe(true)
+  expect(await toggleWatchlist(4)).toBe('removed')
+  expect(getWatchlistState().ids.has(4)).toBe(true)
+  expect(getWatchlistState().defaultIds.has(4)).toBe(false)
+})
+
+test('setTitleLists records picker changes only once the store is ready', () => {
+  setTitleLists(5, true, false)
+  expect(getWatchlistState().ids.has(5)).toBe(false)
+  hydrateWatchlist([])
+  setTitleLists(5, false, true)
+  expect(getWatchlistState().ids.has(5)).toBe(true)
+  setTitleLists(5, false, false)
+  expect(getWatchlistState().ids.has(5)).toBe(false)
+  showWatchlistMessage('x')
+  expect(getWatchlistState().message).toBe('x')
 })

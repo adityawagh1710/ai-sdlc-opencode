@@ -51,7 +51,7 @@ function app(appPort, env, overrides) {
     AUTH_SECRET_PREVIOUS: '',
     JOBS_TOKEN: '',
     EMAIL_FROM: 'OTT Tracker <no-reply@localhost>',
-    SMTP_URL: 'smtp://127.0.0.1:1125',
+    SMTP_URL: `smtp://127.0.0.1:${process.env.E2E_MAILPIT_SMTP_PORT ?? '1125'}`,
     EMAIL_API_KEY: '',
     ...env,
   })

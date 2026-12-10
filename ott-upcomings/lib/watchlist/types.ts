@@ -55,3 +55,14 @@ export function offsetStatus(o: ReminderOffset): string {
       return 'Not sent: reminder emails are off'
   }
 }
+
+/** One of the user's lists, as GET /api/lists returns it. */
+export interface ListInfo {
+  id: number
+  name: string
+  is_default: boolean
+  item_count: number
+  created_at: string
+  /** Whether the list holds the title asked about (only with ?title_id=). */
+  contains?: boolean
+}

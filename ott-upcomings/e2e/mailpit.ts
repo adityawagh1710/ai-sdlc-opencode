@@ -1,5 +1,5 @@
 // Reads the local Mailpit inbox through its API (scripts/mailpit.mjs).
-export const MAILPIT_URL = 'http://127.0.0.1:8125'
+export const MAILPIT_URL = `http://127.0.0.1:${process.env.E2E_MAILPIT_HTTP_PORT ?? '8125'}`
 
 interface Address {
   Address: string

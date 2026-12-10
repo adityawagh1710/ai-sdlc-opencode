@@ -6,13 +6,20 @@ import { dismissWatchlistMessage, hydrateWatchlist, useWatchlist } from '@/lib/w
 
 const TOAST_MS = 6000
 
+interface Props {
+  /** Default-list title ids, or null when signed out. */
+  ids: readonly number[] | null
+  /** Title ids on named lists. */
+  otherIds?: readonly number[]
+}
+
 /** Fills the watchlist store once the ids arrive, and shows rollback messages as a toast. */
-export function WatchlistHydrator({ ids }: { ids: readonly number[] | null }) {
+export function WatchlistHydrator({ ids, otherIds }: Props) {
   const { message } = useWatchlist()
 
   useEffect(() => {
-    hydrateWatchlist(ids)
-  }, [ids])
+    hydrateWatchlist(ids, otherIds)
+  }, [ids, otherIds])
 
   useEffect(() => {
     if (!message) return

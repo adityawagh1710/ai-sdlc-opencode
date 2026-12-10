@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { SESSION_COOKIE } from '@/lib/auth/server'
-import { watchlistIds } from '@/lib/watchlist/server'
+import { watchlistIds, type WatchlistIds } from '@/lib/watchlist/server'
 import { WatchlistHydrator } from './WatchlistHydrator'
 
 /**
@@ -11,11 +11,11 @@ import { WatchlistHydrator } from './WatchlistHydrator'
  */
 export async function WatchlistProvider() {
   if (!(await cookies()).has(SESSION_COOKIE)) return null
-  let ids: number[] | null = null
+  let ids: WatchlistIds | null = null
   try {
     ids = await watchlistIds()
   } catch {
     // Account service down: behave as signed out rather than break the page.
   }
-  return <WatchlistHydrator ids={ids} />
+  return <WatchlistHydrator ids={ids?.defaultIds ?? null} otherIds={ids?.otherIds} />
 }
