@@ -2,7 +2,8 @@
 
 import { ListPlus } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -112,4 +113,24 @@ export function SaveToListMenu({ titleId, label, className, open, onOpenChange }
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+type PortalProps = { trigger: HTMLElement; titleId: number; label: string }
+
+/**
+ * Mounts an open menu beside the server-rendered trigger and hides that trigger
+ * in the same commit, so the Radix trigger takes its place with no visible swap.
+ * Unmounting shows the plain trigger again.
+ */
+export function SaveToListPortal({ trigger, titleId, label }: PortalProps) {
+  const [open, setOpen] = useState(true)
+  useLayoutEffect(() => {
+    trigger.setAttribute('hidden', '')
+    return () => {
+      trigger.removeAttribute('hidden')
+    }
+  }, [trigger])
+  const host = trigger.parentElement
+  if (!host) return null
+  return createPortal(<SaveToListMenu titleId={titleId} label={label} open={open} onOpenChange={setOpen} />, host)
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { hydrateWatchlist, resetWatchlist } from '@/lib/watchlist/store'
+import { resetWatchlist } from '@/lib/watchlist/store'
 import { BOOKMARK_SYMBOL_ID, BookmarkSprite } from './BookmarkSprite'
 import { WatchlistToggle } from './WatchlistToggle'
 
@@ -58,8 +58,6 @@ test('with a session cookie: the interactive button', async () => {
   jar.session = true
   render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat' }))
   expect(screen.getByRole('button', { name: 'Add Panchayat to watchlist' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Save Panchayat to a list' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Save Panchayat to a list' }).getAttribute('aria-haspopup')).toBe('menu')
   expect(screen.queryByRole('link')).toBeNull()
-  act(() => hydrateWatchlist([]))
-  expect(await screen.findByRole('button', { name: 'Save Panchayat to a list' })).toBeTruthy()
 })
