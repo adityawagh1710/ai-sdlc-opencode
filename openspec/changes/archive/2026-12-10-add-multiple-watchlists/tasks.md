@@ -43,7 +43,7 @@
 
 - [x] 6.1 Extend `scripts/check-persistence.mjs` to assert that the default list and a named list survive a rebuild. Document the new endpoints in `docs/`. Verify by running the Docker persistence check
 - [x] 6.2 Run `npm run -s perf:bundle` and `npm run -s perf:lighthouse`. Verify that first-load JS and the Lighthouse budgets pass. The signed-out LCP budget was raised from 2.5 s to 2.6 s by the project owner (spec updated); all other budgets are unchanged. Passed in CI on 48a4d4c
-- [ ] 6.3 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
+- [x] 6.3 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
 
 ## Workflow follow-up
 
