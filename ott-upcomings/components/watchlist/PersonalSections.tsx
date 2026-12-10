@@ -25,13 +25,13 @@ export function PersonalSections({ data }: { data: PersonalData }) {
     setMessage(ok ? { text } : { text: error ?? 'Something went wrong. Please try again.', error: true })
 
   const removeEntry = async (id: number) => {
-    const res = await api('DELETE', `/api/watchlist?title_id=${id}`)
+    const res = await api('DELETE', `/api/watchlist?title_id=${id}&scope=all`)
     if (res.ok) {
       setEntries((list) => list.filter((e) => e.title_id !== id))
       setReminders((list) => list.filter((r) => r.title_id !== id))
       router.refresh()
     }
-    report(res.ok, 'Removed from your watchlist.', res.ok ? undefined : res.error)
+    report(res.ok, 'Removed from all your lists.', res.ok ? undefined : res.error)
   }
 
   const clearReminders = async (id: number) => {

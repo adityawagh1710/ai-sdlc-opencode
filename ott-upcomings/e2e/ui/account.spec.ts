@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { COOLDOWN_MS, uniqueEmail, uniqueIP } from '../auth-client'
+import { APP, COOLDOWN_MS, uniqueEmail, uniqueIP } from '../auth-client'
 import { expireCode, insertSession, insertUser, noticeVersionOf } from '../db'
 import { codeIn, waitForMessage } from '../mailpit'
 import notice from '../../internal/auth/privacy-notice.json' with { type: 'json' }
 import { expectNoSeriousAxeViolations } from './helpers'
+import { signInAs } from './session'
 
 // Every test is its own client, so per-IP limits never couple them.
 // On the context, so page.request calls get this test's client IP too.
@@ -161,4 +162,29 @@ test('the privacy notice shows its version and is accessible', async ({ page }) 
   await expect(page.getByTestId('notice-version')).toHaveText(notice.version)
   await expect(page.getByRole('heading', { name: 'Your rights' })).toBeVisible()
   await expectNoSeriousAxeViolations(page)
+})
+
+test('Remove on the account page takes a title off a named list too', async ({ page }) => {
+  await signInAs(page, 'acct-remove')
+  const catalog = await page.request.get('/api/releases?page_size=1')
+  const [title] = ((await catalog.json()) as { items: { id: number }[] }).items
+  if (!title) throw new Error('the seeded catalog is empty')
+  const created = await page.request.post('/api/lists', { data: { name: 'Kids' }, headers: { Origin: APP } })
+  expect(created.status()).toBe(201)
+  const kids = ((await created.json()) as { list: { id: number } }).list.id
+  const added = await page.request.put(`/api/lists/${kids}/items/${title.id}`, { headers: { Origin: APP } })
+  expect(added.status()).toBe(200)
+
+  await page.goto(`/lists/${kids}`)
+  await expect(page.locator(`a[href="/title/${title.id}"]`).first()).toBeVisible()
+  await page.goto('/account')
+  const section = page.locator('#watchlist')
+  const entry = section.getByRole('listitem').filter({ has: page.locator(`a[href="/title/${title.id}"]`) })
+  await entry.getByRole('button', { name: /^Remove/ }).click()
+  await expect(page.getByText('Removed from all your lists.')).toBeVisible()
+
+  await page.reload()
+  await expect(section.locator(`a[href="/title/${title.id}"]`)).toHaveCount(0)
+  await page.goto(`/lists/${kids}`)
+  await expect(page.locator(`a[href="/title/${title.id}"]`)).toHaveCount(0)
 })

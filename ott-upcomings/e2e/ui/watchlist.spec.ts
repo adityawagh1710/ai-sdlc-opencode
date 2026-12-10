@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { APP, uniqueIP } from '../auth-client'
+import { ensureReleasedTitle } from '../db'
 import { expectNoSeriousAxeViolations } from './helpers'
 import { signInAs } from './session'
 
@@ -99,4 +100,23 @@ test('the unsubscribe page changes nothing until confirmed, and rejects a bad li
   await expectNoSeriousAxeViolations(page)
   await page.getByRole('button', { name: 'Unsubscribe from reminder emails' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'not valid' })).toBeVisible()
+})
+
+test('the My watchlist row leaves out released titles and See all opens /lists', async ({ page }) => {
+  await signInAs(page, 'wl-home-row')
+  const released = ensureReleasedTitle()
+  const catalog = await page.request.get('/api/releases?page_size=1')
+  const [upcoming] = ((await catalog.json()) as { items: { id: number }[] }).items
+  if (!upcoming) throw new Error('the seeded catalog is empty')
+  for (const id of [released, upcoming.id]) {
+    const res = await page.request.put('/api/watchlist', { data: { title_id: id }, headers: { Origin: APP } })
+    expect(res.status()).toBe(200)
+  }
+
+  await page.goto('/')
+  const row = page.locator('section[aria-labelledby="row-watchlist"]')
+  await expect(row.locator(`a[href="/title/${upcoming.id}"]`).first()).toBeVisible()
+  await expect(row.locator(`a[href="/title/${released}"]`)).toHaveCount(0)
+  await row.getByRole('link', { name: /See all/ }).click()
+  await expect(page).toHaveURL(/\/lists$/)
 })

@@ -2,14 +2,16 @@ import Link from 'next/link'
 import type { TitleSummary } from '@/app/_preview/types'
 import { TitleRow } from '@/components/catalog/TitleRow'
 import { listReleases } from '@/lib/catalog/api'
+import { groupEntries } from '@/lib/watchlist/group'
 import { personalRowsData } from '@/lib/watchlist/server'
 
 const ROW_SIZE = '20'
 
 /**
- * "My watchlist" and "New on your platforms" for a signed-in user, or a prompt
- * to choose platforms. Signed-out visitors see nothing. The home page renders
- * this in its own Suspense boundary after the catalog rows.
+ * "My watchlist" (saved titles still to come, soonest first) and "New on your
+ * platforms" for a signed-in user, or a prompt to choose platforms. Signed-out
+ * visitors see nothing. The home page renders this in its own Suspense boundary
+ * after the catalog rows.
  */
 export async function PersonalRows() {
   let data: Awaited<ReturnType<typeof personalRowsData>> = null
@@ -20,7 +22,9 @@ export async function PersonalRows() {
   }
   if (!data) return null
   const { now } = data
-  const watched = data.entries.map((e) => e.title).filter((t): t is TitleSummary => t !== null)
+  const watched = groupEntries(data.entries, now)
+    .comingUp.map((e) => e.title)
+    .filter((t): t is TitleSummary => t !== null)
   let onPlatforms: readonly TitleSummary[] = []
   if (data.platforms.length > 0) {
     const params = new URLSearchParams([['page_size', ROW_SIZE], ...data.platforms.map((p) => ['platform', p])])
@@ -33,13 +37,7 @@ export async function PersonalRows() {
   return (
     <>
       {watched.length > 0 && (
-        <TitleRow
-          id="row-watchlist"
-          heading="My watchlist"
-          titles={watched}
-          now={now}
-          seeAllHref="/account#watchlist"
-        />
+        <TitleRow id="row-watchlist" heading="My watchlist" titles={watched} now={now} seeAllHref="/lists" />
       )}
       {data.platforms.length === 0 ? (
         <section aria-labelledby="row-platforms" className="grid gap-2 rounded-lg border border-border p-5">

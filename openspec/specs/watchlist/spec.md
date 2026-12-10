@@ -31,10 +31,14 @@ All three SHALL require a session and pass the CSRF checks.
 - **THEN** the response is `400` with code `invalid_param`
 
 ### Requirement: Watchlist entries reference titles and platforms
-`title_id` MUST exist. `preferred_platform`, when given, MUST be a platform on which that title has a release.
+`title_id` MUST exist, when adding and when removing. Removing a title that exists but is not on the list SHALL succeed with `204`. `preferred_platform`, when given, MUST be a platform on which that title has a release.
 
 #### Scenario: Unknown title
 - **WHEN** a user adds title id 999999, which does not exist
+- **THEN** the response is `404` with code `not_found`
+
+#### Scenario: Remove an unknown title
+- **WHEN** a user calls `DELETE /api/watchlist?title_id=999999`, with or without `scope=all`, and title 999999 does not exist
 - **THEN** the response is `404` with code `not_found`
 
 #### Scenario: Platform not offered
@@ -56,7 +60,6 @@ A user SHALL have at most 20 lists, counting the default list. Each list SHALL h
 Signed-in users SHALL see a watchlist toggle on title cards, the hero and the detail page. It SHALL add the title to, or remove it from, the default list.
 - Toggles SHALL update instantly and roll back with a toast if the request fails.
 - Titles on any of the user's lists SHALL show a filled state everywhere.
-- The home page SHALL show a "My watchlist" row of upcoming titles from any list.
 
 Signed-out users who press the toggle SHALL be sent to sign in and returned to the same page.
 
@@ -146,6 +149,14 @@ The title MUST exist, or the response SHALL be `404` with code `not_found`. Non-
 #### Scenario: Unknown title
 - **WHEN** a user PUTs title 999999, which does not exist, into a list
 - **THEN** the response is `404` with code `not_found`
+
+#### Scenario: Remove an unknown title from a list
+- **WHEN** a user calls `DELETE /api/lists/<id>/items/999999` on their own list, and title 999999 does not exist
+- **THEN** the response is `404` with code `not_found`, and the list is unchanged
+
+#### Scenario: Remove a title that is not on the list
+- **WHEN** a user calls `DELETE /api/lists/<id>/items/42` on their own list, and title 42 exists but is not on that list
+- **THEN** the response is `204`, and the list is unchanged
 
 ### Requirement: Reminders end when a title leaves its last list
 Removing a title from a list, by any endpoint, or deleting a list SHALL remove the title's reminders and preferred platform only when the title is then on none of the user's lists. Otherwise both SHALL remain.
@@ -261,3 +272,40 @@ On upgrade, every user's existing watchlist entries SHALL move into that user's 
 #### Scenario: Upgrade keeps entries
 - **WHEN** a user with 3 watchlist entries and reminders on one of them upgrades
 - **THEN** their default list holds the same 3 titles with the same `added_at` and `preferred_platform`, and the reminders are unchanged
+
+### Requirement: Remove a title from every list
+`DELETE /api/watchlist?title_id=<id>&scope=all` SHALL remove the title from every one of the user's lists in one step, and return `204`. Its reminders and preferred platform SHALL be deleted with it. Any `scope` value other than `all` SHALL return `400` with code `invalid_param`. The endpoint SHALL require a session and pass the CSRF checks.
+
+#### Scenario: Remove from every list
+- **WHEN** title 42 is on the default list and on "Kids" with a reminder, and the user calls `DELETE /api/watchlist?title_id=42&scope=all`
+- **THEN** the response is `204`, title 42 is on none of the user's lists, and its reminders and preferred platform are deleted
+
+#### Scenario: Unknown scope on delete
+- **WHEN** a user calls `DELETE /api/watchlist?title_id=42&scope=some`
+- **THEN** the response is `400` with code `invalid_param` in the `{"error":{"code","message"}}` envelope, and no list changes
+
+### Requirement: Home watchlist row
+The home "My watchlist" row SHALL show titles from any of the user's lists that have a release still to come or no release date yet. Titles whose every release is out SHALL NOT appear. Dated titles SHALL come first, soonest release first, then undated titles. The row's "See all" link SHALL go to `/lists`. When no title qualifies, the row SHALL be hidden.
+
+#### Scenario: Released titles left out
+- **WHEN** a user's lists hold one title releasing next week, one releasing tomorrow, one with no date and one released last month
+- **THEN** the row shows the title releasing tomorrow, then next week's title, then the undated one, and not the released title
+
+#### Scenario: See all
+- **WHEN** a user follows the row's "See all" link
+- **THEN** they land on `/lists`
+
+#### Scenario: Nothing upcoming
+- **WHEN** every title on the user's lists has already been released
+- **THEN** the home page shows no "My watchlist" row
+
+### Requirement: Account page watchlist removal
+The account page's Watchlist section SHALL list every title on any of the user's lists. Its Remove button SHALL take the title off every one of the user's lists, which also clears its reminders and preferred platform, and SHALL say that it did. A failed removal SHALL leave the title listed and show an error message.
+
+#### Scenario: Title only on a named list
+- **WHEN** title 42 is only on "Kids" and the user presses Remove for it on the account page
+- **THEN** the page says the title was removed from all lists, and title 42 is still absent after a reload and from `/lists/<Kids id>`
+
+#### Scenario: Removal fails
+- **WHEN** the user presses Remove and the request fails
+- **THEN** the title stays in the list and an error message is shown
