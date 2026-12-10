@@ -102,3 +102,16 @@ test('multiple sources: winner first, others as Also reported by', () => {
   expect(html).not.toContain('Reference')
   expect(alsoReportedBy({ source: 'seed' })).toEqual([])
 })
+
+test('a title without a backdrop shows no hero, and its poster is the priority image', () => {
+  const imgs = (html: string) => html.match(/<img [^>]*>/g) ?? []
+  const without = imgs(render(<TitleDetailView title={detail()} now={NOW} />))
+  expect(without).toHaveLength(1)
+  expect(without[0]).toContain('poster-fallback')
+  expect(without[0]).toContain('fetchPriority="high"')
+
+  const backdrop = 'https://image.tmdb.org/t/p/w1280/backdrop.jpg'
+  const withHero = imgs(render(<TitleDetailView title={detail({ backdrop_url: backdrop })} now={NOW} />))
+  expect(withHero).toHaveLength(2)
+  expect(withHero.find((img) => img.includes('poster-fallback'))).not.toContain('fetchPriority="high"')
+})

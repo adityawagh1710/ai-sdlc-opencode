@@ -157,3 +157,30 @@ test('a failed list load says so instead of showing an empty menu', async () => 
   await openPicker()
   expect(await screen.findByText("Couldn't load your lists.")).toBeTruthy()
 })
+
+test.each([
+  ['pointerover', (el: HTMLElement) => fireEvent.pointerOver(el)],
+  ['focusin', (el: HTMLElement) => fireEvent.focusIn(el)],
+])('warms the menu code on the first %s of a trigger, without opening it', async (_, intent) => {
+  vi.resetModules()
+  const warmed = { count: 0 }
+  vi.doMock('./SaveToListMenu', async (load) => {
+    warmed.count++
+    return load()
+  })
+  const { SaveToListActivator: FreshActivator } = await import('./SaveToListActivator')
+  render(
+    <>
+      <div>
+        <SaveToListTrigger titleId={7} titleName="Panchayat" />
+      </div>
+      <FreshActivator />
+    </>,
+  )
+  fireEvent.pointerOver(document.body)
+  fireEvent.focusIn(document.body)
+  expect(warmed.count).toBe(0)
+  intent(trigger())
+  await waitFor(() => expect(warmed.count).toBe(1))
+  expect(screen.queryByRole('menu')).toBeNull()
+})
