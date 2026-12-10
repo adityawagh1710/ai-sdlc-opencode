@@ -13,7 +13,7 @@ context: |
   Go route constraints: CGO disabled; all Go routes compile into one shared process in production; package init runs at startup;
   runtime file reads are not traced into the build (use go:embed or copy explicitly); deps must be pre-downloaded (go mod download).
   Keep business logic in internal/ packages so handlers stay thin and portable; route packages cannot be go-tested directly.
-  Toolchain: Go 1.27 targeted, Go 1.26 fallback (Next requires >= 1.24); Node 22.
+  Toolchain: Go 1.27 targeted, Go 1.26 fallback (Next requires >= 1.24); Node 26 (LTS).
   Deployment target (decided 2026-12-09): local-first, personal, non-commercial use on the developer's machine.
   - Runs with `npm run dev` and, later, as one local Docker container (Docker Compose adds only a scheduler) on localhost.
     No public hosting, reverse proxy or TLS for now; keep designs proxy-ready (APP_URL, trusted-proxy setting) so it can go public later.

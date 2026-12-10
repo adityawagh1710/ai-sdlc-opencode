@@ -12,7 +12,7 @@ Tracks upcoming OTT releases in India (Netflix, Prime Video, JioHotstar, SonyLIV
 
 ## Run locally
 
-Requires Node 22+ and Go 1.26+ on `PATH`.
+Requires Node 26+ (see `ott-upcomings/.nvmrc`) and Go 1.26+ on `PATH`.
 
 ```bash
 cd ott-upcomings

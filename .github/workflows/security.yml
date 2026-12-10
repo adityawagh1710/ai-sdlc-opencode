@@ -17,7 +17,7 @@ defaults:
 
 env:
   GO_VERSION: '1.27.5'
-  NODE_VERSION: '22'
+  NODE_VERSION: '26'
 
 jobs:
   audit:
