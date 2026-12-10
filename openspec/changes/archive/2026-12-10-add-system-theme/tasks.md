@@ -20,8 +20,8 @@
 
 ## 3. Specs, docs and CI
 
-- [ ] 3.1 Run `npm run -s perf:bundle` and `npm run -s perf:lighthouse`. Verify that first-load JS stays within budget and that the Lighthouse budgets pass with no budget changed
-- [ ] 3.2 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e and security pass, and TypeScript and Go coverage are both at least 80%
+- [x] 3.1 Run `npm run -s perf:bundle` and `npm run -s perf:lighthouse`. Verify that first-load JS stays within budget and that the Lighthouse budgets pass with no budget changed
+- [x] 3.2 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e and security pass, and TypeScript and Go coverage are both at least 80%
 
 ## Workflow follow-up
 
