@@ -29,4 +29,4 @@
 
   Use ports away from 3000, 1025, 8025, 1125 and 8125. Verify with the Playwright run
 - [x] 4.2 Run `npm run lint`, `npm run typecheck`, `npm run -s perf:bundle`, `go test ./internal/...` and `govulncheck ./...`. Verify signed-out first-load JS is unchanged from `main`
-- [ ] 4.3 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
+- [x] 4.3 Confirm the full CI pipeline is green for this change, on the pull request checks page: lint, unit, perf, e2e, docker and security pass, and TypeScript and Go coverage are both at least 80%
