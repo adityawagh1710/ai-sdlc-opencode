@@ -27,7 +27,7 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Run `go test -race -coverprofile ./internal/...`, `npm run lint`, `npm run typecheck`, `npm run test` and the full Playwright suite against a production build. Verify that everything passes, coverage is still at least 80% for Go and TS, and the full CI pipeline is green on the pull request.
+- [x] 5.1 Run `go test -race -coverprofile ./internal/...`, `npm run lint`, `npm run typecheck`, `npm run test` and the full Playwright suite against a production build. Verify that everything passes, coverage is still at least 80% for Go and TS, and the full CI pipeline is green on the pull request.
 - [x] 5.2 Run `openspec validate fix-auth-abuse-limits --strict` and verify it passes.
 
 ## Workflow follow-up
