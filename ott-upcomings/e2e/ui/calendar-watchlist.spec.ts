@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test'
 import { uniqueIP } from '../auth-client'
 import { busyDay, dayList } from '../calendar-data'
 import { addToWatchlist } from '../db'
+import { waitForHydration } from './helpers'
 import { signInAs } from './session'
 
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
+// On the context, so page.request calls get this test's client IP too.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
 })
 
 const LEGEND = 'Days with a dot include titles on your watchlist.'
@@ -22,6 +24,7 @@ test('signed in: a watchlisted title highlights its day and its card, with text 
   await expect(day).toHaveAttribute('aria-label', /includes your watchlist/)
   await expect(page.getByText(LEGEND)).toBeVisible()
 
+  await waitForHydration(day)
   await day.click()
   const card = page
     .getByRole('link', { name: busy.title })

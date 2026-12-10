@@ -159,6 +159,11 @@ Signed-in only: each route needs a session cookie, writes need the same-origin `
 | `PUT /api/lists/{id}/items/{titleId}`    | `200 {"entry": {...}}`, idempotent; `409 limit_reached` at 500                              |
 | `DELETE /api/lists/{id}/items/{titleId}` | `204`                                                                                       |
 
+In `GET /api/lists`, each list also has:
+
+- `preview`: up to 3 poster URLs of its soonest titles, soonest first;
+- `next_release`: `{title_id, name, date, date_precision}` for its soonest upcoming dated release, or `null`.
+
 Another user's list, or one that doesn't exist, is `404 not_found`. A title's reminders and preferred platform are released only when it leaves its last list. `/api/watchlist` keeps working on the default list; see [reminders.md](reminders.md) for it and the other user routes.
 
 ## Caching

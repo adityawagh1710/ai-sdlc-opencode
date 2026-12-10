@@ -249,3 +249,40 @@ func TestRemindersWithNamedLists(t *testing.T) {
 		t.Fatalf("reminders after leaving the last list = %d %v", n, err)
 	}
 }
+
+// GET /api/lists carries each list's preview and next release, and never
+// another user's titles.
+func TestListPreviews(t *testing.T) {
+	s, box, tok := setupUserBox(t)
+	other := signUpAndIn(t, box, "ravi@example.com", 1)
+	for _, q := range []string{
+		`UPDATE titles SET poster_url = 'https://image.tmdb.org/t/p/w342/p42.jpg' WHERE id = 42`,
+		`INSERT INTO titles (id, title_key, name, name_norm, type, metadata_source, poster_url) VALUES (43, 't43', 'Secret', 'secret', 'movie', 'tmdb', 'https://image.tmdb.org/t/p/w342/p43.jpg')`,
+		`INSERT INTO releases (title_id, platform, release_at, date_precision, source) VALUES (43, 'netflix', '2027-01-02T00:00:00Z', 'day', 'tmdb')`,
+	} {
+		if _, err := s.Writer.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w := call(PutWatchlist, "PUT", `{"title_id":42}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	if w := call(PutWatchlist, "PUT", `{"title_id":43}`, other); w.Code != http.StatusOK {
+		t.Fatalf("put other: %d %s", w.Code, w.Body)
+	}
+	w := callURL(GetLists, "GET", "/api/lists", "", tok)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, `"preview":["https://image.tmdb.org/t/p/w342/p42.jpg"]`) ||
+		!strings.Contains(body, `"next_release":{"title_id":42,"name":"Pushpa 3","date":"2027-01-19T00:00:00Z","date_precision":"day"}`) {
+		t.Fatalf("lists: %d %s", w.Code, body)
+	}
+	if strings.Contains(body, "Secret") || strings.Contains(body, "p43") {
+		t.Fatalf("another user's title leaked: %s", body)
+	}
+	kids := createList(t, tok, "Kids")
+	w = callURL(GetLists, "GET", "/api/lists", "", tok)
+	if !strings.Contains(w.Body.String(), fmt.Sprintf(`"id":%d,"name":"Kids","is_default":false,"item_count":0,"created_at":`, kids.ID)) ||
+		!strings.Contains(w.Body.String(), `"preview":[],"next_release":null`) {
+		t.Fatalf("empty list overview: %s", w.Body)
+	}
+}

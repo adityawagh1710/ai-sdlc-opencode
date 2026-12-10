@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import fakes from '../fakes/config.json' with { type: 'json' }
 
 export const emptyApp = `http://127.0.0.1:${fakes.emptyPort}`
@@ -24,7 +24,32 @@ export async function pickTheme(page: Page, choice: 'Light' | 'Dark' | 'System')
   await menu.getByRole('menuitemradio', { name: choice }).click()
 }
 
+/**
+ * Waits until React has hydrated the element, so a click or key press reaches
+ * its handler instead of landing on server-rendered markup and being lost.
+ */
+export async function waitForHydration(target: Locator) {
+  await expect.poll(() => target.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps')))).toBe(true)
+}
+
+/**
+ * Waits for every finite animation (card fade-ins, menu transitions) to end, so
+ * colour checks never measure a half-faded element. Looping ones, such as
+ * skeleton pulses, are skipped.
+ */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  )
+}
+
 export async function expectNoSeriousAxeViolations(page: Page) {
+  await settleAnimations(page)
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze()
