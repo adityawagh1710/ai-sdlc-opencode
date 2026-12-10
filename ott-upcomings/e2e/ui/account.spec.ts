@@ -6,8 +6,9 @@ import notice from '../../internal/auth/privacy-notice.json' with { type: 'json'
 import { expectNoSeriousAxeViolations } from './helpers'
 
 // Every test is its own client, so per-IP limits never couple them.
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
+// On the context, so page.request calls get this test's client IP too.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
 })
 
 /** Records every URL the page visits, to prove the email and code never appear in one. */

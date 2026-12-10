@@ -3,8 +3,9 @@ import { APP, uniqueIP } from '../auth-client'
 import { expectNoSeriousAxeViolations } from './helpers'
 import { signInAs } from './session'
 
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
+// On the context, so page.request calls get this test's client IP too.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
 })
 
 const firstCardButton = (page: Page) => page.locator('[data-watchlist-button]').first()

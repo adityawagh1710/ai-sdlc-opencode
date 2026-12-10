@@ -3,8 +3,9 @@ import { uniqueIP } from '../auth-client'
 import { pickTheme } from './helpers'
 import { signInAs } from './session'
 
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
+// On the context, so page.request calls get this test's client IP too.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
 })
 
 const SHOTS = process.env.HEADER_SHOTS_DIR

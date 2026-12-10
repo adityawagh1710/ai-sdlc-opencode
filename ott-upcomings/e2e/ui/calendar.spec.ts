@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addMonths, busyDay, istToday, quietDay } from '../calendar-data'
+import { waitForHydration } from './helpers'
 
 // Calendar tests get their own client address, apart from the other UI specs.
 test.use({ extraHTTPHeaders: { 'X-Forwarded-For': '192.0.2.31' } })
@@ -50,6 +51,7 @@ test('selecting a day updates the URL without a reload and lists its titles', as
   const busy = await busyDay(page.request)
   await page.goto(`/calendar?month=${busy.month}`)
   await page.evaluate(() => Object.assign(window, { __sameDocument: true }))
+  await waitForHydration(cell(page, busy.day))
   await cell(page, busy.day).click()
   await expect(page).toHaveURL(new RegExp(`day=${busy.day}`))
   await expect(dayHeading(page, busy.day)).toBeVisible()
@@ -65,6 +67,7 @@ test('an empty day says so', async ({ page }) => {
     'aria-label',
     `${Number(day.slice(8))}, no releases, ${longDay(day)}${day === istToday() ? ', today' : ''}`,
   )
+  await waitForHydration(cell(page, day))
   await cell(page, day).click()
   await expect(page).toHaveURL(new RegExp(`day=${day}`))
   await expect(page.getByText('No releases on this day')).toBeVisible()
@@ -90,6 +93,7 @@ test('keyboard only: ArrowDown from the 10th then Enter selects the 17th', async
   // Tab into the grid: its single tab stop is the 1st of a month without today.
   const start = cell(page, `${month}-01`)
   await expect(start).toHaveAttribute('tabindex', '0')
+  await waitForHydration(start)
   await start.focus()
   for (let i = 1; i < 10; i++) await page.keyboard.press('ArrowRight')
   await expect(cell(page, `${month}-10`)).toBeFocused()
