@@ -1,0 +1,106 @@
+# release-reminders Specification
+
+## Purpose
+
+Emails signed-in users before titles they follow are released. Reminders stay correct when dates are approximate or change, never send twice, and stop as soon as the user opts out.
+
+## Requirements
+
+### Requirement: Manage reminders
+- `GET /api/reminders` SHALL list the user's reminders per title, with their offsets and next send times in IST.
+- `PUT /api/reminders` with `{title_id, offsets}` SHALL replace that title's reminder set. Offsets are a non-empty subset of `release_day`, `1d`, `1w`. A title not yet on the watchlist SHALL be added to it.
+- `DELETE /api/reminders?title_id=<id>` SHALL remove that title's reminders.
+
+All three SHALL require a session and pass the CSRF checks.
+
+#### Scenario: Set two offsets
+- **WHEN** a user PUTs `{title_id: 42, offsets: ["1d","release_day"]}`
+- **THEN** title 42 has exactly those two reminders and is on the watchlist
+
+#### Scenario: Invalid offset
+- **WHEN** offsets contain `"2h"` or are empty
+- **THEN** the response is `400` with code `invalid_param`
+
+### Requirement: Reminder limit
+A user SHALL have reminders on at most 50 titles. Setting reminders on a 51st title SHALL return `409` with code `limit_reached`.
+
+#### Scenario: Fifty-first title
+- **WHEN** a user with reminders on 50 titles sets one on another title
+- **THEN** the response is `409`, and nothing changes
+
+### Requirement: Send time
+A reminder for a title SHALL target the earliest upcoming `day`-precision release among:
+- the user's preferred platform, if one is set;
+- otherwise, all the title's platforms.
+
+It SHALL be due at 09:00 IST on the release day, the day before, or 7 days before, according to its offset. Times SHALL be stored in UTC. A reminder whose due time has already passed when it is set SHALL NOT be sent.
+
+#### Scenario: One day before
+- **WHEN** a release is on 19 Dec 2026 and the user picks `1d`
+- **THEN** the reminder is due at 09:00 IST on 18 Dec 2026 (03:30 UTC)
+
+#### Scenario: Offset already past
+- **WHEN** a user sets `1w` three days before release
+- **THEN** that offset is stored as skipped, and only the remaining offsets are sent
+
+### Requirement: Approximate and unknown dates
+Reminders for a title with no `day`-precision upcoming release SHALL wait. When a sync gives the title an exact date, the reminders SHALL be scheduled. The first email for that title SHALL say the exact date has been announced.
+
+#### Scenario: Month becomes exact
+- **WHEN** a followed title moves from "January 2027" to 14 Jan 2027
+- **THEN** its reminders are scheduled for that date, and the next reminder email notes "date announced"
+
+### Requirement: Date changes recalculate reminders
+When a release date changes, unsent reminders SHALL be rescheduled. The next email for that title SHALL state the old and new dates. If the date moved later, reminders already sent for the old date SHALL be re-armed for the new date. A release that becomes stale SHALL pause its reminders until it is upcoming again.
+
+#### Scenario: Postponed after the 1-week reminder
+- **WHEN** the 1-week reminder was sent for 12 Dec, and the release then moves to 26 Dec
+- **THEN** all offsets are scheduled against 26 Dec, and the next email says "Date changed: 12 Dec -> 26 Dec"
+
+#### Scenario: Release goes stale
+- **WHEN** a followed release is marked stale
+- **THEN** its pending reminders are not sent while it remains stale
+
+### Requirement: Hourly sending job
+`POST /api/admin/reminders` SHALL require the jobs bearer token, compared in constant time. It SHALL send every reminder due at or before now. Each reminder SHALL be sent at most once per (reminder, target date). A run that crashes or is retried SHALL NOT send duplicates. Concurrent runs SHALL be prevented, with `409` `job_running`.
+
+#### Scenario: Retry after crash
+- **WHEN** a run crashes after queuing emails and the job is called again
+- **THEN** no user receives the same reminder twice
+
+#### Scenario: Wrong token
+- **WHEN** the job is called with the sync token
+- **THEN** the response is `401`, and nothing is sent
+
+### Requirement: Digest and daily cap
+All of a user's reminders due in the same run SHALL be sent as one email listing each title. A user SHALL receive at most 5 reminder emails per IST day. Reminders beyond the cap SHALL go into the next day's first digest, and SHALL NOT be dropped.
+
+#### Scenario: Three reminders due together
+- **WHEN** three of a user's reminders are due in one run
+- **THEN** the user receives one email listing all three titles
+
+#### Scenario: Cap reached
+- **WHEN** a user has already received 5 reminder emails today and another reminder is due
+- **THEN** it is sent in the first digest after 00:00 IST
+
+### Requirement: Reminder email content
+Each reminder email SHALL list, for each title: the name (with season), platform, IST date, any date-change or date-announced note, and a link to its detail page. Each email SHALL include a one-click unsubscribe link and `List-Unsubscribe` plus `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. Text from outside sources SHALL be escaped.
+
+#### Scenario: Email headers
+- **WHEN** a reminder email is captured in the mail catcher
+- **THEN** it has both unsubscribe headers, and the body has an unsubscribe link and a detail link per title
+
+### Requirement: Unsubscribe
+The unsubscribe link SHALL carry a signed, user-specific token. A `POST` to it SHALL turn off reminder emails for that user, without a session. Opening the link in a browser SHALL show a confirmation page with a button that sends the `POST`. Re-enabling SHALL be possible from the account page. Tokens SHALL NOT reveal the email address, and a tampered token SHALL be rejected.
+
+#### Scenario: One-click unsubscribe
+- **WHEN** a mail client POSTs to the `List-Unsubscribe` URL
+- **THEN** reminder emails stop for that user, and the response is `200`
+
+#### Scenario: Tampered token
+- **WHEN** the token is altered
+- **THEN** the response is `400` with code `invalid_token`, and nothing changes
+
+#### Scenario: Opted-out user
+- **WHEN** a user has unsubscribed and a reminder becomes due
+- **THEN** no email is sent, and the reminder is marked `suppressed`
