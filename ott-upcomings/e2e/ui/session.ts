@@ -5,9 +5,9 @@ import { uniqueEmail } from '../auth-client'
 import { insertUser } from '../db'
 import { codeIn, waitForMessage } from '../mailpit'
 
-export async function signInAs(page: Page, tag: string): Promise<string> {
+export async function signInAs(page: Page, tag: string, displayName: string | null = null): Promise<string> {
   const email = uniqueEmail(tag)
-  insertUser(email)
+  insertUser(email, displayName)
   await page.goto('/signin')
   const since = new Date(Date.now() - 1000)
   await page.getByLabel('Email').fill(email)
