@@ -2,7 +2,7 @@ import { cookies, headers } from 'next/headers'
 import { SESSION_COOKIE } from '@/lib/auth/server'
 import { signInHref } from '@/lib/return-path'
 import { cn } from 'cn'
-import { BOOKMARK_SYMBOL_ID, LIST_PLUS_SYMBOL_ID } from './BookmarkSprite'
+import { BOOKMARK_SYMBOL_ID } from './BookmarkSprite'
 import { watchlistButtonClass } from './button-style'
 import { SaveToListSlot, WatchlistButton, type WatchlistButtonProps } from './WatchlistButton'
 
@@ -10,49 +10,35 @@ import { SaveToListSlot, WatchlistButton, type WatchlistButtonProps } from './Wa
 export const RETURN_PATH_HEADER = 'x-return-path'
 
 /**
- * The watchlist control for a title, with its "Save to list..." control beside
- * it. Signed-out visitors get plain links to sign in that come back to this
- * page, with no client JavaScript, so catalog pages stay light; with a session
- * cookie they are the interactive button and the lazily loaded list picker.
+ * The watchlist control for a title. Signed-out visitors get one plain link to
+ * sign in that comes back to this page, with no client JavaScript and no list
+ * control, so catalog pages stay as light as they were; with a session cookie
+ * it is the interactive button beside the lazily loaded "Save to list" picker.
  */
 export async function WatchlistToggle(props: WatchlistButtonProps) {
-  const { titleId, titleName, variant = 'icon', className } = props
   if ((await cookies()).has(SESSION_COOKIE))
     return (
-      <div className={cn('flex gap-2', className)}>
+      <div className={cn('flex gap-2', props.className)}>
         <WatchlistButton {...props} className={undefined} />
-        <SaveToListSlot titleId={titleId} titleName={titleName} />
+        <SaveToListSlot titleId={props.titleId} titleName={props.titleName} />
       </div>
     )
+  const { titleId, titleName, variant = 'icon', className } = props
   const label = `Add ${titleName} to watchlist`
-  const listLabel = `Save ${titleName} to a list`
-  const href = signInHref((await headers()).get(RETURN_PATH_HEADER) ?? '/')
+  const back = (await headers()).get(RETURN_PATH_HEADER) ?? '/'
   return (
-    <div className={cn('flex gap-2', className)}>
-      <a
-        href={href}
-        aria-label={variant === 'icon' ? label : undefined}
-        title={variant === 'icon' ? label : undefined}
-        data-watchlist-button={titleId}
-        data-state="signed-out"
-        className={watchlistButtonClass(variant, false)}
-      >
-        <svg aria-hidden="true" className="size-5">
-          <use href={`#${BOOKMARK_SYMBOL_ID}`} />
-        </svg>
-        {variant === 'full' && <span>Add to watchlist</span>}
-      </a>
-      <a
-        href={href}
-        aria-label={listLabel}
-        title={listLabel}
-        data-save-to-list={titleId}
-        className={watchlistButtonClass('icon', false)}
-      >
-        <svg aria-hidden="true" className="size-5">
-          <use href={`#${LIST_PLUS_SYMBOL_ID}`} />
-        </svg>
-      </a>
-    </div>
+    <a
+      href={signInHref(back)}
+      aria-label={variant === 'icon' ? label : undefined}
+      title={variant === 'icon' ? label : undefined}
+      data-watchlist-button={titleId}
+      data-state="signed-out"
+      className={cn(watchlistButtonClass(variant, false), className)}
+    >
+      <svg aria-hidden="true" className="size-5">
+        <use href={`#${BOOKMARK_SYMBOL_ID}`} />
+      </svg>
+      {variant === 'full' && <span>Add to watchlist</span>}
+    </a>
   )
 }

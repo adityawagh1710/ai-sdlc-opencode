@@ -35,11 +35,12 @@ async function createList(page: Page, name: string): Promise<number> {
   return ((await res.json()) as { list: { id: number } }).list.id
 }
 
-test('signed out: /lists goes to sign in, and "Save to list" is a sign-in link', async ({ page }) => {
+test('signed out: /lists goes to sign in, and cards carry no list control', async ({ page }) => {
   await page.goto('/lists')
   await expect(page).toHaveURL(/\/signin\?next=%2Flists$/)
   await page.goto('/')
-  await expect(firstPicker(page)).toHaveAttribute('href', /^\/signin\?next=/)
+  await expect(page.locator('[data-watchlist-button]').first()).toHaveAttribute('data-state', 'signed-out')
+  await expect(page.locator('[data-save-to-list]')).toHaveCount(0)
 })
 
 test('create, rename, save a title from a card, remove it, and delete the list', async ({ page }) => {

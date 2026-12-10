@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { hydrateWatchlist, resetWatchlist } from '@/lib/watchlist/store'
-import { BOOKMARK_SYMBOL_ID, BookmarkSprite, LIST_PLUS_SYMBOL_ID } from './BookmarkSprite'
+import { BOOKMARK_SYMBOL_ID, BookmarkSprite } from './BookmarkSprite'
 import { WatchlistToggle } from './WatchlistToggle'
 
 const jar = { session: false, path: '/browse?platform=netflix' as string | null }
@@ -33,22 +33,18 @@ test('signed out: the icon points at the one bookmark symbol the layout defines'
       {await WatchlistToggle({ titleId: 7, titleName: 'Panchayat' })}
     </>,
   )
-  const bookmark = screen.getByRole('link', { name: 'Add Panchayat to watchlist' })
-  const list = screen.getByRole('link', { name: 'Save Panchayat to a list' })
-  expect(bookmark.querySelector('use')?.getAttribute('href')).toBe(`#${BOOKMARK_SYMBOL_ID}`)
-  expect(list.querySelector('use')?.getAttribute('href')).toBe(`#${LIST_PLUS_SYMBOL_ID}`)
+  const use = screen.getByRole('link').querySelector('use')
+  expect(use?.getAttribute('href')).toBe(`#${BOOKMARK_SYMBOL_ID}`)
   expect(container.querySelectorAll(`symbol#${BOOKMARK_SYMBOL_ID} path`)).toHaveLength(1)
-  expect(container.querySelectorAll(`symbol#${LIST_PLUS_SYMBOL_ID} path`)).toHaveLength(1)
-  expect(bookmark.querySelector('path')).toBeNull()
-  expect(list.querySelector('path')).toBeNull()
+  expect(screen.getByRole('link').querySelector('path')).toBeNull()
 })
 
-test('signed out: "Save to list" is also a sign-in link back to this page', async () => {
-  render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat', className: 'absolute' }))
-  const link = screen.getByRole('link', { name: 'Save Panchayat to a list' })
-  expect(link.getAttribute('href')).toBe('/signin?next=%2Fbrowse%3Fplatform%3Dnetflix')
-  expect(link.dataset.saveToList).toBe('7')
-  expect(link.parentElement?.className).toContain('absolute')
+test('signed out: only the one sign-in link, with no list control or wrapper', async () => {
+  const { container } = render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat', className: 'absolute' }))
+  expect(screen.getAllByRole('link')).toHaveLength(1)
+  expect(container.querySelector('[data-save-to-list]')).toBeNull()
+  expect(container.firstElementChild?.tagName).toBe('A')
+  expect(container.firstElementChild?.className).toContain('absolute')
 })
 
 test('signed out, full variant: the text label names the action; no path falls back to home', async () => {

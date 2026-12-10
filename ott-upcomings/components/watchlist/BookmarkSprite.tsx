@@ -1,12 +1,9 @@
 /** Id of the bookmark symbol that signed-out watchlist links draw with `<use>`. */
 export const BOOKMARK_SYMBOL_ID = 'watchlist-bookmark'
 
-/** Id of the list-plus symbol that signed-out "Save to list" links draw with `<use>`. */
-export const LIST_PLUS_SYMBOL_ID = 'watchlist-list-plus'
-
 /**
- * The bookmark and list-plus icons defined once per page (lucide's paths), so
- * each signed-out card link references them instead of carrying a copy. Always
+ * The bookmark icon defined once per page (lucide's Bookmark path), so each
+ * signed-out card link references it instead of carrying its own copy. Always
  * rendered by the layout: signing out is a client navigation that keeps the layout.
  */
 export function BookmarkSprite() {
@@ -21,17 +18,6 @@ export function BookmarkSprite() {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-      </symbol>
-      <symbol
-        id={LIST_PLUS_SYMBOL_ID}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" />
       </symbol>
     </svg>
   )
