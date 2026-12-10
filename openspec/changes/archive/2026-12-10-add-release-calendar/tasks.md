@@ -20,4 +20,4 @@
 
 - [x] 3.1 Add axe checks for the calendar in both themes at 360 px and 1280 px, a CSP-violation check, and `/calendar` to `lighthouserc.json`; verify no serious or critical violations and budgets pass
 - [x] 3.2 Document the calendar URL format and API in `docs/api.md`; verify every documented example is covered by a Playwright test
-- [ ] 3.3 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page
+- [x] 3.3 Confirm the full CI pipeline is green for this change: lint, unit, perf, e2e and security pass, and TypeScript and Go coverage are both at least 80%; verify on the pull request checks page
