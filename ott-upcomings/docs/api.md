@@ -188,11 +188,11 @@ All errors are JSON, `{"error":{"code":"...","message":"..."}}`, with `Cache-Con
 | ------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 400    | `invalid_param`           | Unknown parameter, value off an allow-list, bad search length, bad date window, page or size out of range, malformed id       |
 | 404    | `not_found`               | Unknown title id                                                                                                              |
-| 413    | `payload_too_large`       | Request body over 16 KB                                                                                                       |
+| 413    | `payload_too_large`       | Request body over 16 KB, declared up front or found while reading a chunked body                                              |
 | 414    | `uri_too_long`            | Query string over 2 KB                                                                                                        |
 | 429    | `rate_limited`            | Per-client limit exceeded (list and detail 60/min with burst 30; suggest and health 120/min with burst 20); see `Retry-After` |
 | 500    | `internal`                | Unexpected failure (details only in server logs)                                                                              |
-| 503    | `timeout` / `unavailable` | Database work over 5 s, or the database can't be opened                                                                       |
+| 503    | `timeout` / `unavailable` | Database work over 5 s (the sync, reminders and maintenance jobs are exempt), or the database can't be opened                 |
 
 ```bash
 curl 'http://localhost:3000/api/releases?platform=hulu-fake'   # 400 invalid_param

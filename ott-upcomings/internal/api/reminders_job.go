@@ -83,22 +83,27 @@ func AdminReminders(w http.ResponseWriter, r *http.Request) {
 
 // unsubscribeToken reads ?t= (one-click from mail clients, form body
 // List-Unsubscribe=One-Click) or a JSON {"token"} from the confirmation page.
-func unsubscribeToken(r *http.Request) (string, bool) {
+// It returns errNoToken when there is none, or the read error for an oversized body.
+func unsubscribeToken(r *http.Request) (string, error) {
 	if t := r.URL.Query().Get("t"); t != "" {
-		return t, true
+		return t, nil
 	}
 	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if mt != "application/json" {
-		return "", false
+		return "", errNoToken
 	}
 	var body struct {
 		Token string `json:"token"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Token == "" {
-		return "", false
+	if err := json.NewDecoder(r.Body).Decode(&body); httpx.TooLarge(err) {
+		return "", err
+	} else if err != nil || body.Token == "" {
+		return "", errNoToken
 	}
-	return body.Token, true
+	return body.Token, nil
 }
+
+var errNoToken = errors.New("api: no unsubscribe token")
 
 // PostUnsubscribe handles POST /api/reminders/unsubscribe. The signed token is
 // the credential, so there's no session or Origin check. It's idempotent.
@@ -111,8 +116,11 @@ func PostUnsubscribe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	token, ok := unsubscribeToken(r)
-	if !ok {
+	token, err := unsubscribeToken(r)
+	if httpx.TooLarge(err) {
+		httpx.RejectTooLarge(w)
+		return
+	} else if err != nil {
 		httpx.Error(w, http.StatusBadRequest, CodeInvalidToken, "This unsubscribe link is not valid.")
 		return
 	}

@@ -73,7 +73,10 @@ func accountRequest(w http.ResponseWriter, r *http.Request) (config.Auth, *db.St
 
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(v); err != nil {
+	if err := dec.Decode(v); httpx.TooLarge(err) {
+		httpx.RejectTooLarge(w)
+		return false
+	} else if err != nil {
 		httpx.Error(w, http.StatusBadRequest, CodeInvalidBody, "The request body is not valid JSON.")
 		return false
 	}

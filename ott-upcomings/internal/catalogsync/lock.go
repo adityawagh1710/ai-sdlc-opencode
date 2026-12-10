@@ -63,12 +63,14 @@ func Release(ctx context.Context, w *sql.DB, runID int64) error {
 	return err
 }
 
-// Fresh reports whether a success or partial run finished within FreshFor of now.
+// Fresh reports whether a fresh run finished within FreshFor of now: a success,
+// or a partial run with no source or step error (such as a spent Watchmode budget).
 func Fresh(ctx context.Context, q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }, now time.Time) (bool, error) {
 	var one int
-	err := q.QueryRowContext(ctx, `SELECT 1 FROM sync_runs WHERE status IN ('success', 'partial') AND finished_at > ? LIMIT 1`,
+	err := q.QueryRowContext(ctx, `SELECT 1 FROM sync_runs WHERE (status = 'success' OR (status = 'partial' AND error IS NULL))
+		AND finished_at > ? LIMIT 1`,
 		ts(now.Add(-FreshFor))).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil

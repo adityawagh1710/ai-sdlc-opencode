@@ -82,31 +82,34 @@ type syncRequest struct {
 	Mode string `json:"mode"`
 }
 
-func parseMode(r *http.Request) (string, bool) {
+// parseMode reads the optional {"mode"} body; an oversized body returns the read error.
+func parseMode(r *http.Request) (string, error) {
 	if r.Body == nil || r.Body == http.NoBody {
-		return catalogsync.ModeFull, true
+		return catalogsync.ModeFull, nil
 	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return "", false
+		return "", err
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
-		return catalogsync.ModeFull, true
+		return catalogsync.ModeFull, nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	var req syncRequest
 	if err := dec.Decode(&req); err != nil || dec.More() {
-		return "", false
+		return "", errInvalidMode
 	}
 	switch req.Mode {
 	case "", catalogsync.ModeFull:
-		return catalogsync.ModeFull, true
+		return catalogsync.ModeFull, nil
 	case catalogsync.ModeIfStale:
-		return catalogsync.ModeIfStale, true
+		return catalogsync.ModeIfStale, nil
 	}
-	return "", false
+	return "", errInvalidMode
 }
+
+var errInvalidMode = errors.New("api: invalid sync mode")
 
 // takeSyncCall records an authenticated call if fewer than syncCallsPerHour
 // were accepted in the last hour, atomically, so it holds across processes.
@@ -152,8 +155,11 @@ func AdminSync(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnauthorized, CodeUnauthorized, "A valid bearer token is required.")
 		return
 	}
-	mode, ok := parseMode(r)
-	if !ok {
+	mode, err := parseMode(r)
+	if httpx.TooLarge(err) {
+		httpx.RejectTooLarge(w)
+		return
+	} else if err != nil {
 		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam, `invalid body: expected {"mode":"full"} or {"mode":"if_stale"}`)
 		return
 	}

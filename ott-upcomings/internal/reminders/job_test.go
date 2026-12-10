@@ -212,3 +212,46 @@ func TestDigestRejectsBadAddress(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// crashAfterSend hands the email to f, then cancels the run, as a crash right
+// after the mail server accepted it would.
+type crashAfterSend struct {
+	f      *fakeSender
+	cancel context.CancelFunc
+}
+
+func (c crashAfterSend) Send(ctx context.Context, m mail.Message) error {
+	err := c.f.Send(ctx, m)
+	c.cancel()
+	return err
+}
+
+// A reminder email accepted by the mail server just before a crash is not sent
+// again when the job runs after the send lease; its outbox row ends failed.
+func TestCrashAfterSendIsNotResent(t *testing.T) {
+	s := openStore(t)
+	addUser(t, s, 1, "a@example.com")
+	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-15T00:00:00Z", "day"})
+	setReminders(t, s, 1, 42, LeadOneDay)
+	f := &fakeSender{}
+	ctx, cancel := context.WithCancel(context.Background())
+	o := jobOpts(f)
+	o.Sender = crashAfterSend{f: f, cancel: cancel}
+	if _, err := Run(ctx, s.Writer, o, istAt(14, 0)); err == nil {
+		t.Fatal("crash not reported")
+	}
+	if len(f.sent) != 1 {
+		t.Fatalf("%d emails before the crash", len(f.sent))
+	}
+	res, err := Run(context.Background(), s.Writer, jobOpts(f), istAt(14, time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.sent) != 1 || res.Mail.Failed != 1 {
+		t.Fatalf("after the lease: %d emails, %+v", len(f.sent), res.Mail)
+	}
+	var status string
+	if err := s.Writer.QueryRow(`SELECT status FROM email_outbox`).Scan(&status); err != nil || status != "failed" {
+		t.Fatalf("outbox row %q %v", status, err)
+	}
+}

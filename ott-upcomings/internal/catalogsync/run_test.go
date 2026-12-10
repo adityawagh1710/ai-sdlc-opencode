@@ -2,6 +2,7 @@ package catalogsync
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -326,4 +327,34 @@ func (s *slowOurs) Fetch(ctx context.Context, _ sources.Window) (sources.Batch, 
 	time.Sleep(s.d)
 	_ = s.store.Writer.QueryRowContext(ctx, "SELECT expires_at FROM sync_lock WHERE id = 1").Scan(&s.lockSeen)
 	return s.b, nil
+}
+
+// A run where TMDB failed records its error and is not fresh, so the next
+// if_stale check retries; a run where only the Watchmode budget ran out is fresh.
+func TestOnlyErrorFreePartialRunsAreFresh(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t)
+	outage := runner(s, &fakeTMDB{configured: true, err: errors.New("tmdb: 503")}, &fakeWM{}, &fakeOurs{batch: oursBatch()}, testNow)
+	sum, err := outage.Run(ctx, ModeFull)
+	if err != nil || sum.Status != StatusPartial || sum.Error == "" {
+		t.Fatalf("outage run = %+v err=%v", sum, err)
+	}
+	if f, err := Fresh(ctx, s.Writer, testNow.Add(time.Hour)); f || err != nil {
+		t.Fatalf("a run with a failed source counted as fresh (%v)", err)
+	}
+
+	s = openStore(t)
+	wmb := sources.Batch{Source: "watchmode", Status: "budget_exhausted"}
+	budget := runner(s, &fakeTMDB{configured: true, batch: tmdbBatch()}, &fakeWM{configured: true, batch: wmb}, &fakeOurs{batch: oursBatch()}, testNow)
+	sum, err = budget.Run(ctx, ModeFull)
+	if err != nil || sum.Status != StatusPartial || sum.Error != "" {
+		t.Fatalf("budget run = %+v err=%v", sum, err)
+	}
+	var stored sql.NullString
+	if err := s.Writer.QueryRow("SELECT error FROM sync_runs WHERE id = ?", sum.RunID).Scan(&stored); err != nil || stored.Valid {
+		t.Fatalf("budget run stored error %+v %v", stored, err)
+	}
+	if f, err := Fresh(ctx, s.Writer, testNow.Add(time.Hour)); !f || err != nil {
+		t.Fatalf("a budget-limited run must count as fresh (%v)", err)
+	}
 }

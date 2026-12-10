@@ -107,18 +107,29 @@ func TestDeliverBacksOffThenFails(t *testing.T) {
 	}
 }
 
-func TestDeliverReclaimsAnAbandonedSend(t *testing.T) {
+// A row left in sending by a crashed worker is never sent again: it waits out
+// its lease, then is marked failed and counted, since the send may have gone out.
+func TestDeliverNeverResendsAnAbandonedSend(t *testing.T) {
 	s, f := openStore(t), &fakeSender{}
 	enqueueOne(t, s)
-	// A worker claimed the row and crashed before recording the result.
 	if _, err := claim(context.Background(), s.Writer, t0, 10); err != nil {
 		t.Fatal(err)
 	}
 	if res, _ := Deliver(context.Background(), s.Writer, f, t0.Add(time.Minute), 10); res != (Result{}) {
-		t.Fatalf("claimed row resent inside its lease: %+v", res)
+		t.Fatalf("claimed row touched inside its lease: %+v", res)
 	}
-	if res, _ := Deliver(context.Background(), s.Writer, f, t0.Add(sendLease), 10); res.Sent != 1 {
-		t.Fatalf("row not reclaimed after the lease: %+v", res)
+	res, err := Deliver(context.Background(), s.Writer, f, t0.Add(sendLease), 10)
+	if err != nil || res != (Result{Failed: 1}) {
+		t.Fatalf("after the lease: %+v %v", res, err)
+	}
+	if len(f.sent) != 0 {
+		t.Fatalf("abandoned row was sent %d times", len(f.sent))
+	}
+	if r := readRow(t, s); r.status != "failed" {
+		t.Fatalf("row %+v", r)
+	}
+	if res, _ := Deliver(context.Background(), s.Writer, f, t0.Add(time.Hour), 10); res != (Result{}) || len(f.sent) != 0 {
+		t.Fatalf("failed row picked up again: %+v", res)
 	}
 }
 

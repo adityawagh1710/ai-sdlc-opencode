@@ -107,13 +107,24 @@ func CheckRequest(w http.ResponseWriter, r *http.Request) bool {
 		if r.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, MaxDrainBytes))
 		}
-		Error(w, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "The request body is too large.")
+		RejectTooLarge(w)
 		return false
 	}
 	if r.Body != nil && r.Body != http.NoBody {
 		r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
 	}
 	return true
+}
+
+// TooLarge reports whether err came from reading past the MaxBytesReader limit.
+func TooLarge(err error) bool {
+	var tooLarge *http.MaxBytesError
+	return errors.As(err, &tooLarge)
+}
+
+// RejectTooLarge writes the 413 payload_too_large response.
+func RejectTooLarge(w http.ResponseWriter) {
+	Error(w, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "The request body is too large.")
 }
 
 // DBContext bounds database work for one request.

@@ -59,20 +59,32 @@ func TestFresh(t *testing.T) {
 	if f, err := Fresh(ctx, s.Writer, testNow); f || err != nil {
 		t.Fatal("empty history is not fresh")
 	}
-	insert := func(status string, finished time.Time) {
-		if _, err := s.Writer.Exec("INSERT INTO sync_runs (mode, status, started_at, finished_at) VALUES ('full', ?, ?, ?)",
-			status, ts(finished), ts(finished)); err != nil {
+	insert := func(status string, finished time.Time, errText any) {
+		if _, err := s.Writer.Exec("INSERT INTO sync_runs (mode, status, started_at, finished_at, error) VALUES ('full', ?, ?, ?, ?)",
+			status, ts(finished), ts(finished), errText); err != nil {
 			t.Fatal(err)
 		}
 	}
-	insert("failed", testNow.Add(-time.Hour))
-	insert("success", testNow.Add(-31*time.Hour))
+	insert("failed", testNow.Add(-time.Hour), "tmdb: down")
+	insert("success", testNow.Add(-31*time.Hour), nil)
+	insert("partial", testNow.Add(-25*time.Hour), nil)
 	if f, _ := Fresh(ctx, s.Writer, testNow); f {
-		t.Fatal("31 h old success (and a recent failure) must not count as fresh")
+		t.Fatal("runs older than 20 h (and a recent failure) must not count as fresh")
 	}
-	insert("partial", testNow.Add(-3*time.Hour))
+	insert("partial", testNow.Add(-2*time.Hour), "tmdb: 503 Service Unavailable")
+	if f, _ := Fresh(ctx, s.Writer, testNow); f {
+		t.Fatal("a recent partial run with a source error must not count as fresh")
+	}
+	insert("partial", testNow.Add(-3*time.Hour), nil)
 	if f, _ := Fresh(ctx, s.Writer, testNow); !f {
-		t.Fatal("3 h old partial run counts as fresh")
+		t.Fatal("3 h old partial run without an error counts as fresh")
+	}
+	if _, err := s.Writer.Exec("DELETE FROM sync_runs WHERE status = 'partial'"); err != nil {
+		t.Fatal(err)
+	}
+	insert("success", testNow.Add(-19*time.Hour), nil)
+	if f, _ := Fresh(ctx, s.Writer, testNow); !f {
+		t.Fatal("19 h old success counts as fresh")
 	}
 	_ = s.Close()
 	if _, err := Fresh(ctx, s.Writer, testNow); err == nil {

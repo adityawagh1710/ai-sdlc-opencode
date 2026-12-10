@@ -30,14 +30,14 @@ Keys stay in the git-ignored `.env`. They never appear in URLs, logs, run record
 
 ```bash
 npm run sync            # full sync now
-npm run sync:if-stale   # sync only if none succeeded in the last 20 hours
+npm run sync:if-stale   # sync only if no fresh run in the last 20 hours
 ```
 
 Both print a one-line summary, for example `sync: run 12 success in 4180 ms; inserted 31, updated 4, staled 1; tmdb=ok(58) watchmode=ok(12) ours=ok(43)`. They exit with 0 for success, partial or skipped, 1 for a failed run or HTTP error, and 2 for a missing or short `SYNC_TOKEN`.
 
 ### Hourly catch-up on a laptop
 
-A laptop is often asleep at 02:00, so call the `if_stale` mode every hour. It costs nothing when the last success is under 20 hours old: no source is contacted. With `crontab -e`:
+A laptop is often asleep at 02:00, so call the `if_stale` mode every hour. It costs nothing when a fresh run finished in the last 20 hours: no source is contacted. A fresh run is a `success`, or a `partial` run with no error, such as one where only the Watchmode budget ran out. A run where a source failed is retried at the next hourly check. With `crontab -e`:
 
 ```cron
 0 * * * * cd /path/to/ai-sdlc-opencode/ott-upcomings && npm run -s sync:if-stale >> data/sync.log 2>&1

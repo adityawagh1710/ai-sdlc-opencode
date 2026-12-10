@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -278,5 +279,23 @@ func TestForgedForwardedForSharesThePeerBucket(t *testing.T) {
 	}
 	if RateLimit(httptest.NewRecorder(), req("127.0.0.1:5001", "5.6.7.8"), l, nil, now) {
 		t.Fatal("a forged X-Forwarded-For got its own bucket")
+	}
+}
+
+// TooLarge spots only the MaxBytesReader limit error, even when wrapped, and
+// RejectTooLarge writes the 413 envelope.
+func TestTooLarge(t *testing.T) {
+	rec := httptest.NewRecorder()
+	body := http.MaxBytesReader(rec, io.NopCloser(strings.NewReader(strings.Repeat("a", 32))), 8)
+	_, err := io.ReadAll(body)
+	if !TooLarge(err) || !TooLarge(fmt.Errorf("decode: %w", err)) {
+		t.Fatalf("limit error not recognised: %v", err)
+	}
+	if TooLarge(nil) || TooLarge(io.ErrUnexpectedEOF) {
+		t.Fatal("other errors must not count as too large")
+	}
+	RejectTooLarge(rec)
+	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), `"code":"payload_too_large"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
