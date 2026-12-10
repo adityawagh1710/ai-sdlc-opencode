@@ -15,9 +15,10 @@
 
 ## 4. Measure and confirm
 
-- [ ] 4.1 On the pull request, record the wall time and the per-job times for `perf-signed-out`, `perf-signed-in` and each `e2e` shard. Compare them with the baseline (`perf` 6:12, `e2e` 5:24, wall about 6:12), on one cold-cache run and one warm-cache run. Verify that the warm run's wall time is below 5:00
+- [x] 4.1 On the pull request, record the wall time and the per-job times for `perf-signed-out`, `perf-signed-in` and each `e2e` shard. Compare them with the baseline (`perf` 6:12, `e2e` 5:24, wall about 6:12), on one cold-cache run and one warm-cache run. Verify that the warm run's wall time is below 5:00
   - Cold-cache run (329a7de): wall 4:23; perf-signed-out 4:16, perf-signed-in 2:32; e2e shards 4:02, 3:09, 2:42; all checks green
-- [ ] 4.2 Confirm the full CI pipeline is green for this change, on the pull request checks page: the required checks `lint`, `unit`, `perf`, `e2e`, `audit`, `govulncheck`, CodeQL, `gitleaks` and `dependency-review` all pass, plus `docker`, and TypeScript and Go coverage are both at least 80%
+  - Warm-cache run (5e6fe4c, `.next` and Playwright caches restored): wall 4:12; perf-signed-out 3:46, perf-signed-in 2:40; e2e shards 4:03, 3:20, 2:38; all checks green
+- [x] 4.2 Confirm the full CI pipeline is green for this change, on the pull request checks page: the required checks `lint`, `unit`, `perf`, `e2e`, `audit`, `govulncheck`, CodeQL, `gitleaks` and `dependency-review` all pass, plus `docker`, and TypeScript and Go coverage are both at least 80%
 
 ## Workflow follow-up
 
