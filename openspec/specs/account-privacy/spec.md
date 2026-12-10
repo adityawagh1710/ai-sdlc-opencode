@@ -38,7 +38,7 @@ Logs SHALL NOT contain codes, session tokens or full email addresses; emails are
 - **THEN** the JSON contains both lists by name, marks the default list, and lists title 42 under "Kids"
 
 ### Requirement: Account deletion
-`DELETE /api/me` SHALL permanently delete the user and everything linked to them: sessions, codes, watchlist, reminders and queued emails. It SHALL clear the session cookie and return `204`. The account page SHALL require typing the account's email to confirm.
+`DELETE /api/me` SHALL permanently delete the user and everything linked to them: sessions, codes, watchlist, reminders and queued emails. It SHALL clear the session cookie and return `204`. The account page SHALL require typing the account's email to confirm. Copies in nightly backups SHALL age out within 7 days, and the privacy notice SHALL say so.
 
 #### Scenario: Delete account
 - **WHEN** a user confirms deletion
@@ -47,6 +47,10 @@ Logs SHALL NOT contain codes, session tokens or full email addresses; emails are
 #### Scenario: Re-sign-up after deletion
 - **WHEN** the same email signs up again later
 - **THEN** a fresh pending account is created with no previous data
+
+#### Scenario: Deleted data in backups
+- **WHEN** a user deletes their account and 8 nightly backups have run since
+- **THEN** no backup file contains their user id or email
 
 ### Requirement: Privacy notice and consent
 A `/privacy` page SHALL describe in plain language:
