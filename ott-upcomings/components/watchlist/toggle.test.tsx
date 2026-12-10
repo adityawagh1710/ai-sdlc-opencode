@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { hydrateWatchlist, resetWatchlist } from '@/lib/watchlist/store'
 import { BOOKMARK_SYMBOL_ID, BookmarkSprite, LIST_PLUS_SYMBOL_ID } from './BookmarkSprite'
 import { WatchlistToggle } from './WatchlistToggle'
 
@@ -12,6 +13,7 @@ vi.mock('next/headers', () => ({
 
 afterEach(() => {
   cleanup()
+  resetWatchlist()
   jar.session = false
   jar.path = '/browse?platform=netflix'
 })
@@ -60,6 +62,8 @@ test('with a session cookie: the interactive button', async () => {
   jar.session = true
   render(await WatchlistToggle({ titleId: 7, titleName: 'Panchayat' }))
   expect(screen.getByRole('button', { name: 'Add Panchayat to watchlist' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Save Panchayat to a list' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Save Panchayat to a list' })).toBeNull()
   expect(screen.queryByRole('link')).toBeNull()
+  act(() => hydrateWatchlist([]))
+  expect(await screen.findByRole('button', { name: 'Save Panchayat to a list' })).toBeTruthy()
 })

@@ -9,8 +9,6 @@ vi.mock('./SaveToListMenu', async (load) => {
   loaded.count++
   return load()
 })
-const goToSignIn = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/return-path', async (load) => ({ ...(await load<object>()), goToSignIn }))
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -52,7 +50,6 @@ beforeEach(() => {
     },
   )
   hydrateWatchlist([], [])
-  goToSignIn.mockReset()
 })
 afterEach(() => {
   cleanup()
@@ -94,11 +91,11 @@ test('ticking saves with PUT and marks the title; unticking removes with DELETE'
   await act(async () => fireEvent.click(await kids()))
   expect(calls.at(-1)).toEqual({ method: 'PUT', url: '/api/lists/2/items/7' })
   expect((await kids()).getAttribute('aria-checked')).toBe('true')
-  await waitFor(() => expect(getWatchlistState().ids.has(7)).toBe(true))
-  expect(getWatchlistState().defaultIds.has(7)).toBe(false)
+  await waitFor(() => expect(getWatchlistState().otherIds.has(7)).toBe(true))
+  expect(getWatchlistState().ids.has(7)).toBe(false)
   await act(async () => fireEvent.click(await kids()))
   expect(calls.at(-1)).toEqual({ method: 'DELETE', url: '/api/lists/2/items/7' })
-  await waitFor(() => expect(getWatchlistState().ids.has(7)).toBe(false))
+  await waitFor(() => expect(getWatchlistState().otherIds.has(7)).toBe(false))
 })
 
 test('a refused save rolls the box back and shows the API message', async () => {
@@ -110,7 +107,7 @@ test('a refused save rolls the box back and shows the API message', async () => 
     expect(screen.getByRole('menuitemcheckbox', { name: 'Kids' }).getAttribute('aria-checked')).toBe('false'),
   )
   expect(getWatchlistState().message).toMatch(/Couldn't update "Kids"/)
-  expect(getWatchlistState().ids.has(7)).toBe(false)
+  expect(getWatchlistState().otherIds.has(7)).toBe(false)
 })
 
 test('keyboard: Space on a focused item toggles it; other keys on the trigger do nothing', async () => {
@@ -133,13 +130,4 @@ test('a failed list load says so instead of showing an empty menu', async () => 
   render(<SaveToList titleId={7} titleName="Panchayat" />)
   await openPicker()
   expect(await screen.findByText("Couldn't load your lists.")).toBeTruthy()
-})
-
-test('signed out: pressing it goes to sign in without loading the menu', () => {
-  hydrateWatchlist(null)
-  const before = loaded.count
-  render(<SaveToList titleId={7} titleName="Panchayat" />)
-  fireEvent.click(trigger())
-  expect(goToSignIn).toHaveBeenCalledOnce()
-  expect(loaded.count).toBe(before)
 })

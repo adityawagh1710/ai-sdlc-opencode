@@ -4,8 +4,7 @@ import { signInHref } from '@/lib/return-path'
 import { cn } from 'cn'
 import { BOOKMARK_SYMBOL_ID, LIST_PLUS_SYMBOL_ID } from './BookmarkSprite'
 import { watchlistButtonClass } from './button-style'
-import { SaveToList } from './SaveToList'
-import { WatchlistButton, type WatchlistButtonProps } from './WatchlistButton'
+import { SaveToListSlot, WatchlistButton, type WatchlistButtonProps } from './WatchlistButton'
 
 /** Request header the proxy sets to the page's path and query, for sign-in return links. */
 export const RETURN_PATH_HEADER = 'x-return-path'
@@ -22,7 +21,7 @@ export async function WatchlistToggle(props: WatchlistButtonProps) {
     return (
       <div className={cn('flex gap-2', className)}>
         <WatchlistButton {...props} className={undefined} />
-        <SaveToList titleId={titleId} titleName={titleName} />
+        <SaveToListSlot titleId={titleId} titleName={titleName} />
       </div>
     )
   const label = `Add ${titleName} to watchlist`

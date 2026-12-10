@@ -5,7 +5,6 @@ import {
   hydrateWatchlist,
   resetWatchlist,
   setTitleLists,
-  showWatchlistMessage,
   toggleWatchlist,
 } from './store'
 import { offsetStatus, leadLabel, type ReminderOffset } from './types'
@@ -86,26 +85,28 @@ test('offset labels and statuses read naturally', () => {
   expect(offsetStatus(o('suppressed'))).toMatch(/emails are off/)
 })
 
-test('a title only on a named list shows as watched; the bookmark adds it to the default list', async () => {
-  const fetchMock = vi.fn(async () => Response.json({ entry: {} }))
-  vi.stubGlobal('fetch', fetchMock)
+test('a title only on a named list stays watched while the bookmark adds and removes it from the default list', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ entry: {} })),
+  )
   hydrateWatchlist([], [4])
-  expect(getWatchlistState().ids.has(4)).toBe(true)
+  expect(getWatchlistState().otherIds.has(4)).toBe(true)
   expect(await toggleWatchlist(4)).toBe('added')
-  expect(getWatchlistState().defaultIds.has(4)).toBe(true)
-  expect(await toggleWatchlist(4)).toBe('removed')
   expect(getWatchlistState().ids.has(4)).toBe(true)
-  expect(getWatchlistState().defaultIds.has(4)).toBe(false)
+  expect(await toggleWatchlist(4)).toBe('removed')
+  expect(getWatchlistState().ids.has(4)).toBe(false)
+  expect(getWatchlistState().otherIds.has(4)).toBe(true)
 })
 
-test('setTitleLists records picker changes only once the store is ready', () => {
+test('setTitleLists records picker changes and messages only once the store is ready', () => {
   setTitleLists(5, true, false)
   expect(getWatchlistState().ids.has(5)).toBe(false)
   hydrateWatchlist([])
   setTitleLists(5, false, true)
+  expect(getWatchlistState().otherIds.has(5)).toBe(true)
+  setTitleLists(5, true, false, 'x')
   expect(getWatchlistState().ids.has(5)).toBe(true)
-  setTitleLists(5, false, false)
-  expect(getWatchlistState().ids.has(5)).toBe(false)
-  showWatchlistMessage('x')
+  expect(getWatchlistState().otherIds.has(5)).toBe(false)
   expect(getWatchlistState().message).toBe('x')
 })

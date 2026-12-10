@@ -1,8 +1,9 @@
 'use client'
 
 import { Bookmark, BookmarkCheck } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { goToSignIn } from '@/lib/return-path'
-import { toggleWatchlist, useIsOnDefault, useIsWatched, useWatchlist } from '@/lib/watchlist/store'
+import { toggleWatchlist, useIsWatched, useWatchlist } from '@/lib/watchlist/store'
 import { cn } from 'cn'
 import { watchlistButtonClass } from './button-style'
 
@@ -28,9 +29,9 @@ export function WatchlistButton({
   variant = 'icon',
   className,
 }: WatchlistButtonProps) {
-  const { status } = useWatchlist()
+  const { status, ids } = useWatchlist()
   const watched = useIsWatched(titleId)
-  const onDefault = useIsOnDefault(titleId)
+  const onDefault = ids.has(titleId)
 
   const onClick = async () => {
     const result = await toggleWatchlist(titleId, preferredPlatform)
@@ -53,5 +54,22 @@ export function WatchlistButton({
       <Icon aria-hidden="true" className="size-5" />
       {variant === 'full' && <span>{onDefault ? 'On your watchlist' : 'Add to watchlist'}</span>}
     </button>
+  )
+}
+
+const SaveToList = lazy(() => import('./SaveToList').then((m) => ({ default: m.SaveToList })))
+
+/**
+ * Space for the "Save to list" control, which loads only once the store knows
+ * the visitor is signed in, so its code never joins a page's first-load JS.
+ */
+export function SaveToListSlot({ titleId, titleName }: Pick<WatchlistButtonProps, 'titleId' | 'titleName'>) {
+  const { status } = useWatchlist()
+  const placeholder = <span aria-hidden="true" className={cn(watchlistButtonClass('icon', false), 'invisible')} />
+  if (status !== 'ready') return placeholder
+  return (
+    <Suspense fallback={placeholder}>
+      <SaveToList titleId={titleId} titleName={titleName} />
+    </Suspense>
   )
 }

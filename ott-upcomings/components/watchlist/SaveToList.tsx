@@ -2,8 +2,6 @@
 
 import { ListPlus } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
-import { goToSignIn } from '@/lib/return-path'
-import { useWatchlist } from '@/lib/watchlist/store'
 import { cn } from 'cn'
 import { watchlistButtonClass } from './button-style'
 import type { SaveToListMenu as Menu } from './SaveToListMenu'
@@ -19,12 +17,11 @@ export interface SaveToListProps {
 }
 
 /**
- * "Save to list..." control beside the watchlist button. It paints as a plain
- * button and loads the Radix menu only when first opened, so catalog pages
- * don't ship the picker code up front.
+ * "Save to list..." control beside the watchlist button, for signed-in
+ * visitors only. It paints as a plain button and loads the Radix menu only
+ * when first opened, so catalog pages don't ship the picker code up front.
  */
 export function SaveToList({ titleId, titleName, className }: SaveToListProps) {
-  const { status } = useWatchlist()
   const [MenuPopup, setMenuPopup] = useState<MenuComponent | null>(null)
   const [open, setOpen] = useState(false)
   const label = `Save ${titleName} to a list`
@@ -33,7 +30,6 @@ export function SaveToList({ titleId, titleName, className }: SaveToListProps) {
     return <MenuPopup titleId={titleId} label={label} className={className} open={open} onOpenChange={setOpen} />
 
   const openMenu = () => {
-    if (status === 'signed-out') return goToSignIn()
     void loadMenu().then((component) => {
       setMenuPopup(() => component)
       setOpen(true)

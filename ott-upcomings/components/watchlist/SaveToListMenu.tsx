@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/auth/client'
-import { setTitleLists, showWatchlistMessage } from '@/lib/watchlist/store'
+import { setTitleLists } from '@/lib/watchlist/store'
 import type { ListInfo } from '@/lib/watchlist/types'
 import { cn } from 'cn'
 import { watchlistButtonClass } from './button-style'
@@ -26,12 +26,13 @@ type Props = {
   onOpenChange: (open: boolean) => void
 }
 
-/** Pushes one title's list membership into the shared store, so bookmarks stay in step. */
-function syncStore(titleId: number, lists: readonly ListInfo[]) {
+/** Pushes one title's list membership, and any failure message, into the shared store so bookmarks stay in step. */
+function syncStore(titleId: number, lists: readonly ListInfo[], message: string | null = null) {
   setTitleLists(
     titleId,
     lists.some((l) => l.is_default && l.contains),
     lists.some((l) => !l.is_default && l.contains),
+    message,
   )
 }
 
@@ -51,7 +52,9 @@ export function SaveToListMenu({ titleId, label, className, open, onOpenChange }
     void api<{ lists: ListInfo[] }>('GET', `/api/lists?title_id=${titleId}`).then((res) => {
       if (!live) return
       setFailed(!res.ok)
-      if (res.ok) setLists(res.data.lists)
+      if (!res.ok) return
+      setLists(res.data.lists)
+      syncStore(titleId, res.data.lists)
     })
     return () => {
       live = false
@@ -67,20 +70,15 @@ export function SaveToListMenu({ titleId, label, className, open, onOpenChange }
   }, [open, lists])
 
   const toggle = async (list: ListInfo, checked: boolean) => {
-    const apply = (on: boolean) => (prev: ListInfo[] | null) =>
-      prev?.map((l) => (l.id === list.id ? { ...l, contains: on } : l)) ?? null
+    const apply = (on: boolean) => (lists ?? []).map((l) => (l.id === list.id ? { ...l, contains: on } : l))
     setLists(apply(checked))
+    syncStore(titleId, apply(checked))
     const path = `/api/lists/${list.id}/items/${titleId}`
     const res = checked ? await api('PUT', path) : await api('DELETE', path)
-    if (!res.ok) {
-      setLists(apply(!checked))
-      showWatchlistMessage(`Couldn't update "${list.name}". ${res.error}`)
-    }
+    if (res.ok) return
+    setLists(apply(!checked))
+    syncStore(titleId, apply(!checked), `Couldn't update "${list.name}". ${res.error}`)
   }
-
-  useEffect(() => {
-    if (lists) syncStore(titleId, lists)
-  }, [lists, titleId])
 
   return (
     // Non-modal: a modal menu locks scrolling with an injected <style>, which the CSP blocks.
