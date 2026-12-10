@@ -161,6 +161,7 @@ test('the privacy notice shows its version and is accessible', async ({ page }) 
   await page.goto('/privacy')
   await expect(page.getByTestId('notice-version')).toHaveText(notice.version)
   await expect(page.getByRole('heading', { name: 'Your rights' })).toBeVisible()
+  await expect(page.getByText('Backups: kept for at most 7 days.')).toBeVisible()
   await expectNoSeriousAxeViolations(page)
 })
 

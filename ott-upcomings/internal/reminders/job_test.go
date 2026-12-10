@@ -255,3 +255,29 @@ func TestCrashAfterSendIsNotResent(t *testing.T) {
 		t.Fatalf("outbox row %q %v", status, err)
 	}
 }
+
+// A reminder suppressed while emails were off stays unsent after the user turns
+// emails back on; the user's next due reminder is still sent.
+func TestSuppressedReminderStaysUnsentAfterReEnabling(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+	addUser(t, s, 1, "a@example.com")
+	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-15T00:00:00Z", "day"})
+	setReminders(t, s, 1, 42, LeadOneDay, LeadReleaseDay)
+	mustExec(t, s, `UPDATE users SET reminder_emails_enabled = 0 WHERE id = 1`)
+	f := &fakeSender{}
+	if res, err := Run(ctx, s.Writer, jobOpts(f), istAt(14, 0)); err != nil || res.Suppressed != 1 {
+		t.Fatalf("emails off: %+v %v", res, err)
+	}
+	mustExec(t, s, `UPDATE users SET reminder_emails_enabled = 1 WHERE id = 1`)
+	if _, err := Run(ctx, s.Writer, jobOpts(f), istAt(14, time.Hour)); err != nil || len(f.sent) != 0 {
+		t.Fatalf("after re-enabling: %v, %d emails", err, len(f.sent))
+	}
+	if _, err := Run(ctx, s.Writer, jobOpts(f), istAt(15, 0)); err != nil || len(f.sent) != 1 {
+		t.Fatalf("release day: %v, %d emails", err, len(f.sent))
+	}
+	rows := reminderRows(t, s, 1, 42)
+	if rows["1d"].State != StateSuppressed || rows["release_day"].State != StateSent {
+		t.Fatalf("states: 1d=%s release_day=%s", rows["1d"].State, rows["release_day"].State)
+	}
+}

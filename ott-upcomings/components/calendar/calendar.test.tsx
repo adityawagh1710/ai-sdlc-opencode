@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { dayLabel, parseCalendarParams } from '@/lib/catalog/calendar'
 import { CalendarGrid, pendingFocus } from './CalendarGrid'
+import { SometimeThisMonth } from './CalendarParts'
 
 const replace = vi.fn()
 const router = { replace }
@@ -114,5 +115,25 @@ describe('CalendarGrid', () => {
     expect(dayLabel('2026-12-05', 2, { prefix: 'Sat', isToday: true })).toBe(
       'Sat 5, 2 releases, Saturday 5 December 2026, today',
     )
+  })
+})
+
+describe('SometimeThisMonth', () => {
+  test('links to browse with only the calendar platform, genre, language and type filters', () => {
+    render(
+      <SometimeThisMonth state={state('month=2026-12&day=2026-12-10&page=2&platform=netflix&type=movie')} count={3} />,
+    )
+    const link = screen.getByRole('link', { name: 'Sometime this month: 3 titles' })
+    const url = new URL(link.getAttribute('href') ?? '', 'http://localhost')
+    expect(url.pathname).toBe('/browse')
+    expect([...url.searchParams.entries()]).toEqual([
+      ['platform', 'netflix'],
+      ['type', 'movie'],
+    ])
+  })
+
+  test('renders nothing when no title has a month-only date', () => {
+    const { container } = render(<SometimeThisMonth state={state('month=2026-12&platform=netflix')} count={0} />)
+    expect(container.innerHTML).toBe('')
   })
 })
