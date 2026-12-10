@@ -166,15 +166,16 @@ describe('scheduler', () => {
           await h.runFor(hours)
           const end = start.getTime() + hours * HOUR
           const fullTimes = fulls(h.requests).map((r) => r.at.getTime())
-          // Every 02:00 IST strictly after start (the start tick is if_stale) and up to end gets one full sync.
+          // Every 02:00 IST strictly after start (the start tick is if_stale) and before end gets one
+          // full sync; runFor stops once the clock reaches end, so a tick due exactly at end never runs.
           const expected: number[] = []
-          for (let d = ist(0, 2).getTime(); d <= end; d += 24 * HOUR) {
+          for (let d = ist(0, 2).getTime(); d < end; d += 24 * HOUR) {
             if (d > start.getTime()) expected.push(d)
           }
           expect(fullTimes).toEqual(expected)
         },
       ),
-      { numRuns: 60 },
+      { numRuns: 60, examples: [[0, 26]] },
     )
   })
 })
