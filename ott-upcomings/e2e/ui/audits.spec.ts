@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { uiClient } from './helpers'
+import { pickTheme, uiClient } from './helpers'
 
 test.use(uiClient)
 
@@ -57,7 +57,8 @@ test('no page reports a CSP violation, including while animations and countdowns
     }
     await page.waitForTimeout(1500)
   })
-  await page.getByRole('button', { name: /Switch to (light|dark) theme/ }).click()
+  await pickTheme(page, 'Light')
+  await pickTheme(page, 'System')
   expect(await violations()).toEqual([])
 })
 
@@ -83,7 +84,7 @@ test('client storage holds only the theme', async ({ page }) => {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   })
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await pickTheme(page, 'Light')
   const storage = await page.evaluate(async () => ({
     local: Object.keys(localStorage),
     session: Object.keys(sessionStorage),

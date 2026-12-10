@@ -13,6 +13,15 @@ import {
   DialogTrigger,
 } from './dialog'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './dropdown-menu'
+import {
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -113,6 +122,25 @@ test('an open select lists its options', () => {
     </Select>,
   )
   expect(screen.getByRole('option', { name: 'Beta' })).toBeTruthy()
+})
+
+test('an open dropdown menu marks the checked radio item', () => {
+  render(
+    <DropdownMenu defaultOpen>
+      <DropdownMenuTrigger>Sort</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuLabel>Order</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup value="new">
+          <DropdownMenuRadioItem value="new">Newest</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="old">Oldest</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  )
+  expect(screen.getByRole('menuitemradio', { name: 'Newest' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('menuitemradio', { name: 'Oldest' }).getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByText('Order')).toBeTruthy()
 })
 
 test('tabs show the active panel', () => {

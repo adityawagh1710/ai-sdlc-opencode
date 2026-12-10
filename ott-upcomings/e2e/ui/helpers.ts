@@ -10,6 +10,17 @@ export const TMDB_NOTICE = 'This product uses the TMDB API but is not endorsed o
 // UI tests send their own client IP so API rate-limit bursts never throttle pages.
 export const uiClient = { extraHTTPHeaders: { 'X-Forwarded-For': '192.0.2.10' } }
 
+/** Picks Light, Dark or System from the header theme menu. */
+export async function pickTheme(page: Page, choice: 'Light' | 'Dark' | 'System') {
+  const item = page.getByRole('menuitemradio', { name: choice })
+  // A click before hydration doesn't open the menu, so retry until it shows.
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByRole('button', { name: 'Theme' }).click()
+    await expect(item).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await item.click()
+}
+
 export async function expectNoSeriousAxeViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

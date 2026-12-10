@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { TMDB_NOTICE, uiClient } from './helpers'
+import { pickTheme, TMDB_NOTICE, uiClient } from './helpers'
 
 test.use(uiClient)
 
@@ -16,9 +16,11 @@ for (const path of ['/', '/browse', '/title/1', '/title/999999']) {
 }
 
 test('the saved light theme applies before any app JavaScript runs', async ({ page }) => {
+  // A dark device, so only the saved choice can make the first paint light.
+  await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await pickTheme(page, 'Light')
   await expect(page.locator('html')).toHaveClass(/\blight\b/)
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('light')
 
@@ -34,12 +36,14 @@ test('the saved light theme applies before any app JavaScript runs', async ({ pa
   await expect(html).not.toHaveClass(/\bdark\b/)
 })
 
-test('theme toggles back to dark and persists', async ({ page }) => {
+test('the theme menu switches back to dark and the choice persists', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
   await page.evaluate(() => localStorage.setItem('theme', 'light'))
   await page.reload()
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await pickTheme(page, 'Dark')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible()
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  await expect(page.getByRole('button', { name: 'Theme' })).toHaveAttribute('title', 'Theme: Dark')
 })

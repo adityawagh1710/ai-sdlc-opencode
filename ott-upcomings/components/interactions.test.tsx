@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/catalog/params'
 import { FilterBar } from './browse/FilterBar'
 import { SearchBox } from './layout/SearchBox'
-import { ThemeToggle } from './layout/ThemeToggle'
+import { ThemeMenu } from './layout/ThemeMenu'
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -141,10 +141,49 @@ describe('SearchBox', () => {
   })
 })
 
-test('ThemeToggle switches the theme and its label', () => {
-  render(<ThemeToggle />)
-  fireEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }))
-  expect(document.documentElement.classList.contains('light')).toBe(true)
-  expect(localStorage.getItem('theme')).toBe('light')
-  expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy()
+describe('ThemeMenu', () => {
+  beforeEach(() => {
+    // jsdom lacks the layout APIs Radix's floating content measures with.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    localStorage.clear()
+  })
+
+  function openMenu() {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Theme' }), { key: 'Enter' })
+    return screen.getAllByRole('menuitemradio')
+  }
+
+  test('offers Light, Dark and System, with System checked by default', () => {
+    render(<ThemeMenu />)
+    const items = openMenu()
+    expect(items.map((i) => i.textContent)).toEqual(['Light', 'Dark', 'System'])
+    expect(screen.getByRole('menuitemradio', { name: 'System' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  test('picking Light saves it, paints light and checks it', () => {
+    render(<ThemeMenu />)
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Light' }))
+    expect(document.documentElement.classList.contains('light')).toBe(true)
+    expect(localStorage.getItem('theme')).toBe('light')
+    expect(screen.getByRole('button', { name: 'Theme' }).getAttribute('title')).toBe('Theme: Light')
+    openMenu()
+    expect(screen.getByRole('menuitemradio', { name: 'Light' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  test('picking System clears the saved choice', () => {
+    localStorage.setItem('theme', 'dark')
+    render(<ThemeMenu />)
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'System' }))
+    expect(localStorage.getItem('theme')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Theme' }).getAttribute('title')).toBe('Theme: System')
+  })
 })
