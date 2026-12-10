@@ -21,4 +21,4 @@
 ## 4. Land
 
 - [x] 4.1 Run lint, format, typecheck, the full Vitest suite with coverage, Go vet and golangci-lint, and confirm TS and Go coverage are at or above 80%. Commit no secrets, `.env` files or `data/releases.db`.
-- [ ] 4.2 Open the PR and confirm the full CI pipeline is green, including the docker job's runtime check and the e2e shards.
+- [x] 4.2 Open the PR and confirm the full CI pipeline is green, including the docker job's runtime check and the e2e shards.
