@@ -161,8 +161,9 @@ test('account sections manage the watchlist, reminders, platforms and the email 
   expect(screen.queryByText(/Waiting for an exact/)).toBeNull()
 
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove Title 5' })))
-  expect(calls[1]).toMatchObject({ method: 'DELETE', url: '/api/watchlist?title_id=5' })
+  expect(calls[1]).toMatchObject({ method: 'DELETE', url: '/api/watchlist?title_id=5&scope=all' })
   expect(screen.queryByRole('link', { name: 'Title 5' })).toBeNull()
+  expect(screen.getByText('Removed from all your lists.')).toBeTruthy()
 
   fireEvent.click(screen.getByLabelText('Netflix'))
   fireEvent.click(screen.getByLabelText('Prime Video'))
@@ -180,6 +181,17 @@ test('account sections manage the watchlist, reminders, platforms and the email 
   await act(async () => fireEvent.click(screen.getByLabelText('Send me reminder emails')))
   expect((screen.getByLabelText('Send me reminder emails') as HTMLInputElement).checked).toBe(false)
   expect(screen.getAllByRole('link', { name: 'Mirzapur · Season 4' })).toHaveLength(1)
+})
+
+test('account Remove takes the title off every list and drops its reminders', async () => {
+  const calls = mockFetch(204)
+  render(<PersonalSections data={personal} />)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove Mirzapur' })))
+  expect(calls[0]).toMatchObject({ method: 'DELETE', url: '/api/watchlist?title_id=4&scope=all' })
+  expect(screen.queryByRole('link', { name: 'Mirzapur · Season 4' })).toBeNull()
+  expect(screen.queryByText(/Waiting for an exact/)).toBeNull()
+  expect(screen.getByText('Removed from all your lists.')).toBeTruthy()
+  expect(refresh).toHaveBeenCalled()
 })
 
 test('empty account sections explain what to do', () => {

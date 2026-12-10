@@ -139,7 +139,8 @@ func writeWatchlistError(w http.ResponseWriter, r *http.Request, err error) bool
 	return true
 }
 
-// DeleteWatchlist handles DELETE /api/watchlist?title_id=; removing an absent entry is fine.
+// DeleteWatchlist handles DELETE /api/watchlist?title_id=, from the default list
+// or with scope=all from every list; an absent entry is fine, an unknown title is 404.
 func DeleteWatchlist(w http.ResponseWriter, r *http.Request) {
 	store, s, ok := userRequest(w, r)
 	if !ok {
@@ -149,13 +150,18 @@ func DeleteWatchlist(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx, cancel := httpx.DBContext(r)
-	defer cancel()
-	if _, err := watchlist.Remove(ctx, store.Writer, s.UserID, id); err != nil {
-		httpx.Internal(w, r, err)
+	remove := watchlist.Remove
+	if q := r.URL.Query(); q.Get("scope") == "all" {
+		remove = watchlist.RemoveEverywhere
+	} else if q.Has("scope") {
+		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam, "scope must be all or left out.")
 		return
 	}
-	noContent(w)
+	ctx, cancel := httpx.DBContext(r)
+	defer cancel()
+	if _, err := remove(ctx, store.Writer, s.UserID, id); !writeListError(w, r, err, listFullMsg) {
+		noContent(w)
+	}
 }
 
 // GetPlatforms handles GET /api/me/platforms.

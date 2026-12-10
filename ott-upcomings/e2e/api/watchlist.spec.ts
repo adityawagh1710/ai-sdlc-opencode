@@ -64,3 +64,36 @@ test('the 501st watchlist title is refused with 409 limit_reached', async () => 
   expect(res.status).toBe(409)
   expect(((await res.json()) as { error: { code: string } }).error.code).toBe('limit_reached')
 })
+
+test('scope=all removes a title from every list; a bad scope is 400 and unknown titles are 404', async () => {
+  const token = await signIn(uniqueEmail('wl-remove-all'))
+  const title = await firstTitle()
+  const created = await call('POST', '/api/lists', { name: 'Kids' }, { cookie: token })
+  expect(created.status).toBe(201)
+  const kids = ((await created.json()) as { list: { id: number } }).list.id
+  expect((await call('PUT', '/api/watchlist', { title_id: title.id }, { cookie: token })).status).toBe(200)
+  expect((await call('PUT', `/api/lists/${kids}/items/${title.id}`, undefined, { cookie: token })).status).toBe(200)
+
+  const badScope = await call('DELETE', `/api/watchlist?title_id=${title.id}&scope=some`, undefined, { cookie: token })
+  expect(badScope.status).toBe(400)
+  expect(((await badScope.json()) as { error: { code: string; message: string } }).error).toMatchObject({
+    code: 'invalid_param',
+    message: expect.any(String),
+  })
+  for (const path of [
+    '/api/watchlist?title_id=999999999',
+    '/api/watchlist?title_id=999999999&scope=all',
+    `/api/lists/${kids}/items/999999999`,
+  ]) {
+    const res = await call('DELETE', path, undefined, { cookie: token })
+    expect(res.status, path).toBe(404)
+    expect(((await res.json()) as { error: { code: string } }).error.code, path).toBe('not_found')
+  }
+
+  const removed = await call('DELETE', `/api/watchlist?title_id=${title.id}&scope=all`, undefined, { cookie: token })
+  expect(removed.status).toBe(204)
+  const ids = await call('GET', '/api/watchlist?ids_only=1', undefined, { cookie: token })
+  expect(((await ids.json()) as { title_ids: number[] }).title_ids).toEqual([])
+  const notOnList = await call('DELETE', `/api/lists/${kids}/items/${title.id}`, undefined, { cookie: token })
+  expect(notOnList.status).toBe(204)
+})

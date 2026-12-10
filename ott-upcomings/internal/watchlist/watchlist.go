@@ -115,16 +115,39 @@ func PreferredPlatform(ctx context.Context, q querier, userID, titleID int64) (*
 }
 
 // Remove takes the title off the default list; its reminders go only when it
-// is on no other list. It reports whether an entry existed.
+// is on no other list. It reports whether an entry existed; an unknown title is ErrTitleNotFound.
 func Remove(ctx context.Context, w *sql.DB, userID, titleID int64) (bool, error) {
 	var removed bool
 	err := withTx(ctx, w, func(tx *sql.Tx) error {
+		if err := checkTitle(ctx, tx, titleID); err != nil {
+			return err
+		}
 		listID, ok, err := defaultID(ctx, tx, userID)
 		if err != nil || !ok {
 			return err
 		}
 		removed, err = removeItemTx(ctx, tx, userID, listID, titleID)
 		return err
+	})
+	return removed, err
+}
+
+// RemoveEverywhere takes the title off every one of the user's lists, with its
+// reminders and preferred platform, and reports whether any entry existed.
+func RemoveEverywhere(ctx context.Context, w *sql.DB, userID, titleID int64) (bool, error) {
+	var removed bool
+	err := withTx(ctx, w, func(tx *sql.Tx) error {
+		if err := checkTitle(ctx, tx, titleID); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM watchlist_items WHERE title_id = ?
+			AND list_id IN (SELECT id FROM watchlists WHERE user_id = ?)`, titleID, userID)
+		if err != nil {
+			return fmt.Errorf("watchlist: remove everywhere: %w", err)
+		}
+		n, _ := res.RowsAffected()
+		removed = n > 0
+		return releaseOrphans(ctx, tx, userID, []int64{titleID})
 	})
 	return removed, err
 }

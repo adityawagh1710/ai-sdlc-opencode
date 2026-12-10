@@ -199,7 +199,7 @@ func PutListItem(w http.ResponseWriter, r *http.Request, rawID, rawTitle string)
 	}
 }
 
-// DeleteListItem handles DELETE /api/lists/{id}/items/{titleId}; an absent entry is fine.
+// DeleteListItem handles DELETE /api/lists/{id}/items/{titleId}; an absent entry is fine, an unknown title is 404.
 func DeleteListItem(w http.ResponseWriter, r *http.Request, rawID, rawTitle string) {
 	store, s, ok := userRequest(w, r)
 	if !ok {

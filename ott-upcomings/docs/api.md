@@ -149,22 +149,22 @@ curl 'http://localhost:3000/api/health'
 
 Signed-in only: each route needs a session cookie, writes need the same-origin `Origin` header, and writes count toward 60 a minute per user. Every user has one default list ("Watchlist", created on first use) and up to 20 lists in all, each holding up to 500 titles. Names are 1-60 characters and unique per user, ignoring case.
 
-| Method and path                          | Result                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `GET /api/lists[?title_id=]`             | `200 {"lists": [...]}`, default list first; with `title_id`, each list has `contains`       |
-| `POST /api/lists` `{name}`               | `201 {"list": {...}}`; `409 conflict` for a duplicate name, `409 limit_reached` at 20 lists |
-| `GET /api/lists/{id}`                    | `200 {"list": {...}, "entries": [...]}`, soonest release first                              |
-| `PATCH /api/lists/{id}` `{name}`         | `200 {"list": {...}}`                                                                       |
-| `DELETE /api/lists/{id}`                 | `204`; `409 conflict` for the default list                                                  |
-| `PUT /api/lists/{id}/items/{titleId}`    | `200 {"entry": {...}}`, idempotent; `409 limit_reached` at 500                              |
-| `DELETE /api/lists/{id}/items/{titleId}` | `204`                                                                                       |
+| Method and path                          | Result                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /api/lists[?title_id=]`             | `200 {"lists": [...]}`, default list first; with `title_id`, each list has `contains`        |
+| `POST /api/lists` `{name}`               | `201 {"list": {...}}`; `409 conflict` for a duplicate name, `409 limit_reached` at 20 lists  |
+| `GET /api/lists/{id}`                    | `200 {"list": {...}, "entries": [...]}`, soonest release first                               |
+| `PATCH /api/lists/{id}` `{name}`         | `200 {"list": {...}}`                                                                        |
+| `DELETE /api/lists/{id}`                 | `204`; `409 conflict` for the default list                                                   |
+| `PUT /api/lists/{id}/items/{titleId}`    | `200 {"entry": {...}}`, idempotent; `409 limit_reached` at 500                               |
+| `DELETE /api/lists/{id}/items/{titleId}` | `204`, also when the title isn't on the list; `404 not_found` for a title that doesn't exist |
 
 In `GET /api/lists`, each list also has:
 
 - `preview`: up to 3 poster URLs of its soonest titles, soonest first;
 - `next_release`: `{title_id, name, date, date_precision}` for its soonest upcoming dated release, or `null`.
 
-Another user's list, or one that doesn't exist, is `404 not_found`. A title's reminders and preferred platform are released only when it leaves its last list. `/api/watchlist` keeps working on the default list; see [reminders.md](reminders.md) for it and the other user routes.
+Another user's list, or one that doesn't exist, is `404 not_found`. A title's reminders and preferred platform are released only when it leaves its last list. `/api/watchlist` keeps working on the default list, and `DELETE /api/watchlist?title_id=&scope=all` removes a title from every list; see [reminders.md](reminders.md) for it and the other user routes.
 
 ## Caching
 

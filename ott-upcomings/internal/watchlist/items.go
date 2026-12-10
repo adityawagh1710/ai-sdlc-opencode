@@ -72,11 +72,14 @@ func AddItem(ctx context.Context, w *sql.DB, userID, listID, titleID int64, now 
 	return e, err
 }
 
-// RemoveItem takes the title off one of the user's lists and reports whether it was there.
+// RemoveItem takes the title off one of the user's lists and reports whether it was there; an unknown title is ErrTitleNotFound.
 func RemoveItem(ctx context.Context, w *sql.DB, userID, listID, titleID int64) (bool, error) {
 	var removed bool
 	err := withTx(ctx, w, func(tx *sql.Tx) error {
 		if _, err := GetList(ctx, tx, userID, listID); err != nil {
+			return err
+		}
+		if err := checkTitle(ctx, tx, titleID); err != nil {
 			return err
 		}
 		var err error
