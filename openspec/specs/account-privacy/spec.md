@@ -27,11 +27,15 @@ Logs SHALL NOT contain codes, session tokens or full email addresses; emails are
 - **THEN** the logs contain no 6-digit code, no token and no unmasked email
 
 ### Requirement: Data export
-`GET /api/me/export` SHALL return a JSON download of all data held about the signed-in user: profile, consent, sessions (without tokens), watchlist and reminders.
+`GET /api/me/export` SHALL return a JSON download of all data held about the signed-in user: profile, consent, sessions (without tokens), every watchlist with its name, default flag and entries, and reminders.
 
 #### Scenario: Export
 - **WHEN** a signed-in user requests an export
 - **THEN** the response is `200` with `Content-Disposition: attachment` and JSON containing their profile and session list, and no token hashes
+
+#### Scenario: Export includes named lists
+- **WHEN** a user with a default list and a "Kids" list holding title 42 requests an export
+- **THEN** the JSON contains both lists by name, marks the default list, and lists title 42 under "Kids"
 
 ### Requirement: Account deletion
 `DELETE /api/me` SHALL permanently delete the user and everything linked to them: sessions, codes, watchlist, reminders and queued emails. It SHALL clear the session cookie and return `204`. The account page SHALL require typing the account's email to confirm.
