@@ -67,7 +67,7 @@ jobs:
       - name: Go unit and property tests (80% coverage gate)
         run: npm run coverage:go
 
-  perf:
+  perf-signed-out:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,23 +86,76 @@ jobs:
           cache: npm
           cache-dependency-path: ott-upcomings/package-lock.json
       - run: npm ci
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ott-upcomings/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('ott-upcomings/package-lock.json') }}-${{ hashFiles('ott-upcomings/app/**', 'ott-upcomings/components/**', 'ott-upcomings/lib/**', 'ott-upcomings/internal/**', 'ott-upcomings/public/**', 'ott-upcomings/next.config.*', 'ott-upcomings/go.sum') }}
+          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('ott-upcomings/package-lock.json') }}-
       - name: Production build
         run: npm run build
       - name: Home first-load JS budget (200 KB gzipped)
         run: npm run perf:bundle
       - name: Lighthouse budgets (mobile, median of 3)
         run: npm run perf:lighthouse
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-reports-signed-out
+          path: ott-upcomings/.lighthouseci/reports
+          retention-days: 7
+
+  perf-signed-in:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: ott-upcomings/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ott-upcomings/package-lock.json
+      - run: npm ci
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ott-upcomings/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('ott-upcomings/package-lock.json') }}-${{ hashFiles('ott-upcomings/app/**', 'ott-upcomings/components/**', 'ott-upcomings/lib/**', 'ott-upcomings/internal/**', 'ott-upcomings/public/**', 'ott-upcomings/next.config.*', 'ott-upcomings/go.sum') }}
+          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('ott-upcomings/package-lock.json') }}-
+      - name: Production build
+        run: npm run build
       - name: Lighthouse budgets (signed in)
         run: npm run perf:lighthouse:signed-in
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lighthouse-reports
+          name: lighthouse-reports-signed-in
           path: ott-upcomings/.lighthouseci/reports
           retention-days: 7
 
-  e2e:
+  # Keeps the required check name; passes only when every part succeeded.
+  perf:
+    if: always()
+    needs: [perf-signed-out, perf-signed-in]
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: All perf jobs succeeded
+        if: ${{ !(needs.perf-signed-out.result == 'success' && needs.perf-signed-in.result == 'success') }}
+        run: echo "A perf job did not succeed" && exit 1
+      - run: echo "All perf jobs succeeded"
+
+  e2e-shard:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -116,17 +169,49 @@ jobs:
           cache-dependency-path: ott-upcomings/go.sum
       - run: npm ci
       - run: go mod download
-      - run: npx playwright install --with-deps chromium
-      - name: Playwright (production build)
-        run: npx playwright test
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ott-upcomings/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('ott-upcomings/package-lock.json') }}-${{ hashFiles('ott-upcomings/app/**', 'ott-upcomings/components/**', 'ott-upcomings/lib/**', 'ott-upcomings/internal/**', 'ott-upcomings/public/**', 'ott-upcomings/next.config.*', 'ott-upcomings/go.sum') }}
+          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('ott-upcomings/package-lock.json') }}-
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Playwright (production build, shard ${{ matrix.shard }}/3)
+        run: npx playwright test --shard=${{ matrix.shard }}/3
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             ott-upcomings/playwright-report
             ott-upcomings/test-results
           retention-days: 7
+
+  # Keeps the required check name; passes only when every part succeeded.
+  e2e:
+    if: always()
+    needs: [e2e-shard]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: All e2e jobs succeeded
+        if: ${{ !(needs.e2e-shard.result == 'success') }}
+        run: echo "A e2e job did not succeed" && exit 1
+      - run: echo "All e2e jobs succeeded"
 
   docker:
     runs-on: ubuntu-latest
