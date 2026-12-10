@@ -5,8 +5,10 @@ import { ensureReleasedTitle } from '../db'
 import { expectNoSeriousAxeViolations } from './helpers'
 import { signInAs } from './session'
 
-test.beforeEach(async ({ page }) => {
-  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
+// On the context, not the page, so page.request calls get their own client IP
+// too and the tests don't share one rate-limit bucket.
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
 })
 
 const firstPicker = (page: Page) => page.locator('[data-save-to-list]:visible').first()
