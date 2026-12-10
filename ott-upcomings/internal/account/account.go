@@ -37,8 +37,27 @@ type Export struct {
 	Consent    Consent          `json:"consent"`
 	Sessions   []ExportSession  `json:"sessions"`
 	Emails     []ExportEmail    `json:"queued_emails"`
-	Watchlist  []map[string]any `json:"watchlist"`
-	Reminders  []map[string]any `json:"reminders"`
+	Watchlist  []ExportWatch    `json:"watchlist"`
+	Reminders  []ExportReminder `json:"reminders"`
+	Platforms  []string         `json:"platforms"`
+	// ReminderEmails is whether reminder emails are on.
+	ReminderEmails bool `json:"reminder_emails_enabled"`
+}
+
+// ExportWatch is one watchlist entry.
+type ExportWatch struct {
+	TitleID           int64   `json:"title_id"`
+	Title             string  `json:"title"`
+	PreferredPlatform *string `json:"preferred_platform"`
+	AddedAt           string  `json:"added_at"`
+}
+
+// ExportReminder is one reminder (offset is release_day, 1d or 1w).
+type ExportReminder struct {
+	TitleID int64   `json:"title_id"`
+	Offset  string  `json:"offset"`
+	State   string  `json:"state"`
+	DueAt   *string `json:"due_at"`
 }
 
 // Consent is when and to which privacy notice version the user agreed.
@@ -70,10 +89,10 @@ func BuildExport(ctx context.Context, r *sql.DB, userID int64, now time.Time) (E
 		return Export{}, err
 	}
 	e := Export{ExportedAt: now.UTC().Truncate(time.Second), Profile: p, Sessions: []ExportSession{}, Emails: []ExportEmail{},
-		Watchlist: []map[string]any{}, Reminders: []map[string]any{}}
+		Watchlist: []ExportWatch{}, Reminders: []ExportReminder{}, Platforms: []string{}}
 	var consentAt string
-	if err := r.QueryRowContext(ctx, `SELECT consent_at, notice_version FROM users WHERE id = ?`, userID).
-		Scan(&consentAt, &e.Consent.NoticeVersion); err != nil {
+	if err := r.QueryRowContext(ctx, `SELECT consent_at, notice_version, reminder_emails_enabled FROM users WHERE id = ?`, userID).
+		Scan(&consentAt, &e.Consent.NoticeVersion, &e.ReminderEmails); err != nil {
 		return Export{}, fmt.Errorf("account: export consent: %w", err)
 	}
 	e.Consent.At, _ = time.Parse(timeLayout, consentAt)
@@ -87,6 +106,23 @@ func BuildExport(ctx context.Context, r *sql.DB, userID int64, now time.Time) (E
 		WHERE user_id = ? OR to_email = ? ORDER BY id`, func(rows *sql.Rows, m *ExportEmail) error {
 		return rows.Scan(&m.Kind, &m.Subject, &m.Status, &m.CreatedAt)
 	}, userID, p.Email); err != nil {
+		return Export{}, err
+	}
+	if e.Watchlist, err = collect(ctx, r, `SELECT w.title_id, t.name, w.preferred_platform, w.added_at
+		FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ? ORDER BY w.added_at, w.title_id`,
+		func(rows *sql.Rows, x *ExportWatch) error {
+			return rows.Scan(&x.TitleID, &x.Title, &x.PreferredPlatform, &x.AddedAt)
+		}, userID); err != nil {
+		return Export{}, err
+	}
+	if e.Reminders, err = collect(ctx, r, `SELECT title_id, lead, state, due_at FROM reminders WHERE user_id = ? ORDER BY title_id, lead`,
+		func(rows *sql.Rows, x *ExportReminder) error {
+			return rows.Scan(&x.TitleID, &x.Offset, &x.State, &x.DueAt)
+		}, userID); err != nil {
+		return Export{}, err
+	}
+	if e.Platforms, err = collect(ctx, r, `SELECT platform FROM user_platforms WHERE user_id = ? ORDER BY platform`,
+		func(rows *sql.Rows, x *string) error { return rows.Scan(x) }, userID); err != nil {
 		return Export{}, err
 	}
 	return e, nil

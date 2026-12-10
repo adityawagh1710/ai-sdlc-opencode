@@ -32,9 +32,16 @@ func NewAPISender(key, from string) APISender {
 
 // Send posts m; errors carry the HTTP status only, never the key or the recipient.
 func (s APISender) Send(ctx context.Context, m Message) error {
-	payload, err := json.Marshal(map[string]any{
+	body := map[string]any{
 		"from": s.From, "to": []string{m.To}, "subject": m.Subject, "text": m.Text, "html": m.HTML,
-	})
+	}
+	if len(m.Headers) > 0 {
+		if err := checkHeaders(m.Headers); err != nil {
+			return err
+		}
+		body["headers"] = m.Headers
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}

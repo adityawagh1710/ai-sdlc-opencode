@@ -1,7 +1,9 @@
 import { Play } from 'lucide-react'
 import Image from 'next/image'
+import type { ReactNode } from 'react'
 import type { Release, TitleDetail } from '@/app/_preview/types'
 import { genreLabel, languageLabel } from '@/lib/catalog/labels'
+import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
 import { ExternalLink } from './ExternalLink'
 import { SourceLabel } from './SourceLabel'
@@ -17,7 +19,14 @@ export function showsCountdown(r: Release, now: number): boolean {
   return r.date_precision === 'day' && r.status === 'upcoming' && !!r.release_date && Date.parse(r.release_date) > now
 }
 
-export function TitleDetailView({ title, now }: { title: TitleDetail; now: number }) {
+interface TitleDetailViewProps {
+  title: TitleDetail
+  now: number
+  /** Per-user controls (the reminder picker), streamed in after the catalog content. */
+  reminders?: ReactNode
+}
+
+export function TitleDetailView({ title, now, reminders }: TitleDetailViewProps) {
   const facts = [
     title.type === 'movie' ? 'Movie' : 'Series',
     ...title.languages.map(languageLabel),
@@ -59,6 +68,13 @@ export function TitleDetailView({ title, now }: { title: TitleDetail; now: numbe
               Watch trailer
               <span className="sr-only">(opens in a new tab)</span>
             </ExternalLink>
+            <WatchlistToggle
+              titleId={title.id}
+              titleName={seasonLabel(title)}
+              preferredPlatform={title.releases.length === 1 ? title.releases[0]?.platform : undefined}
+              variant="full"
+              className="w-fit"
+            />
           </div>
         </div>
       </header>
@@ -87,6 +103,7 @@ export function TitleDetailView({ title, now }: { title: TitleDetail; now: numbe
               </li>
             ))}
           </ul>
+          {reminders}
         </section>
         <aside className="grid content-start gap-6">
           {title.synopsis && (

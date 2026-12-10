@@ -29,6 +29,7 @@
     "sync:if-stale": "node scripts/sync.mjs --if-stale",
     "perf:bundle": "node scripts/check-bundle.mjs",
     "perf:lighthouse": "lhci autorun",
+    "perf:lighthouse:signed-in": "lhci autorun --config=lighthouserc.signed-in.json",
     "mailpit": "node scripts/mailpit.mjs"
   },
   "dependencies": {

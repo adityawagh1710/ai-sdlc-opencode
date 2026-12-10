@@ -128,6 +128,19 @@ app(
   ],
 )
 app(fakes.noKeysPort, { SYNC_TOKEN: fakes.syncToken })
+// Reminders app: the job honours the test clock (NODE_ENV=test), and its
+// curated overrides live at a known path so a test can postpone a release.
+const remindDir = join(tmpdir(), `ott-e2e-remind-${fakes.remindPort}`)
+rmSync(remindDir, { recursive: true, force: true })
+mkdirSync(remindDir)
+writeFileSync(join(remindDir, 'overrides.json'), '[]')
+app(fakes.remindPort, {
+  NODE_ENV: 'test',
+  SYNC_TOKEN: fakes.syncToken,
+  JOBS_TOKEN: fakes.jobsToken,
+  DATABASE_PATH: join(remindDir, 'releases.db'),
+  OVERRIDES_PATH: join(remindDir, 'overrides.json'),
+})
 // Catalog-down app for error states: its database directory does not exist, so
 // every catalog read fails and health answers 503 (the process stays up).
 app(fakes.brokenPort, { DATABASE_PATH: join(tmpdir(), 'ott-e2e-missing-dir', 'nested', 'releases.db') })
@@ -141,7 +154,7 @@ rmSync(staleDir, { recursive: true, force: true })
 mkdirSync(staleDir)
 app(fakes.stalePort, { SEED_DEV_DATA: '1', DATABASE_PATH: join(staleDir, 'releases.db') })
 await Promise.all([
-  ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort, fakes.stalePort].map((p) =>
+  ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort, fakes.stalePort, fakes.remindPort].map((p) =>
     waitFor(`http://127.0.0.1:${p}/api/health`),
   ),
   waitFor(`http://127.0.0.1:${fakes.brokenPort}/api/health`, (status) => status === 503),

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { formatRelease, platformInfo, PLATFORMS, type Release, type TitleSummary } from '../../app/_preview/types'
 import { earliestUpcoming } from '../../lib/catalog/group'
 import { Skeleton } from '../ui/skeleton'
+import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
 
 const neutralBlur =
@@ -68,7 +69,7 @@ interface TitleCardProps {
 export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority = false }: TitleCardProps) {
   const next = now === undefined ? null : earliestUpcoming(title.releases, now)
   return (
-    <article className="grid content-start gap-2">
+    <article className="relative grid content-start gap-2">
       <Link
         href={`/title/${title.id}`}
         className="group grid gap-3 rounded-poster focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
@@ -78,6 +79,7 @@ export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority =
           {seasonLabel(title)}
         </Heading>
       </Link>
+      <WatchlistToggle titleId={title.id} titleName={seasonLabel(title)} className="absolute top-2 right-2" />
       <ul className="grid gap-2">
         {title.releases.map((release) => (
           <li className="flex flex-wrap items-center gap-2 text-sm" key={release.platform}>

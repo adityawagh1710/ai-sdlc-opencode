@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   invalid_code: "That code didn't work. Check it or request a new one.",
   rate_limited: 'Too many attempts. Please wait a moment and try again.',
   unauthenticated: 'Please sign in again.',
+  limit_reached: "You've reached the limit. Remove one to add another.",
+  not_found: 'That title is no longer in the catalog.',
 }
 const FALLBACK = 'Something went wrong. Please try again.'
 

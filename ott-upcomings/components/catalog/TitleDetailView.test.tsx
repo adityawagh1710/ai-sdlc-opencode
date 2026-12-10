@@ -1,8 +1,14 @@
+import { vi } from 'vitest'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import type { Release, TitleDetail } from '@/app/_preview/types'
 import { alsoReportedBy, SourceLabel } from './SourceLabel'
 import { showsCountdown, TitleDetailView } from './TitleDetailView'
+
+// WatchlistToggle is an async server component; these client renders use the interactive button it wraps.
+vi.mock('@/components/watchlist/WatchlistToggle', async () => ({
+  WatchlistToggle: (await import('@/components/watchlist/WatchlistButton')).WatchlistButton,
+}))
 
 const NOW = Date.parse('2026-12-09T06:30:00Z')
 const rel = (over: Partial<Release>): Release => ({

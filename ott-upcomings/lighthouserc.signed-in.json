@@ -1,0 +1,47 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "node scripts/lighthouse-signed-in.mjs",
+      "startServerReadyPattern": "LIGHTHOUSE SIGNED-IN READY",
+      "startServerReadyTimeout": 60000,
+      "url": ["http://127.0.0.1:3401/", "http://127.0.0.1:3401/browse"],
+      "numberOfRuns": 3,
+      "settings": {
+        "formFactor": "mobile",
+        "throttlingMethod": "simulate",
+        "onlyCategories": ["performance"],
+        "chromeFlags": "--no-sandbox --headless=new",
+        "extraHeaders": {
+          "Cookie": "__Host-ott_session=lighthouse-lighthouse-lighthouse-lighthouse-"
+        }
+      }
+    },
+    "assert": {
+      "aggregationMethod": "median-run",
+      "assertions": {
+        "largest-contentful-paint": [
+          "error",
+          {
+            "maxNumericValue": 2500
+          }
+        ],
+        "cumulative-layout-shift": [
+          "error",
+          {
+            "maxNumericValue": 0.1
+          }
+        ],
+        "total-blocking-time": [
+          "error",
+          {
+            "maxNumericValue": 200
+          }
+        ]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": ".lighthouseci/reports-signed-in"
+    }
+  }
+}

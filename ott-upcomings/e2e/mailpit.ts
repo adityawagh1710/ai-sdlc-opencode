@@ -45,6 +45,11 @@ export async function waitForMessage(to: string, since = new Date(0), timeoutMs 
   throw new Error(`no email to ${to} within ${timeoutMs} ms`)
 }
 
+/** A message's headers, each with all its values. */
+export async function headers(id: string): Promise<Record<string, string[]>> {
+  return api<Record<string, string[]>>(`/message/${encodeURIComponent(id)}/headers`)
+}
+
 /** The 6-digit code in a sign-in email. */
 export function codeIn(mail: Mail): string {
   const match = /\b(\d{6})\b/.exec(mail.Text)

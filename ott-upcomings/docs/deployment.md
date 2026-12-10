@@ -28,7 +28,7 @@ Secrets are read from `.env` at runtime and are never copied into the image (`.d
 ## What runs
 
 - `app`: the Next.js standalone server. Go route handlers are compiled into one executable at `.next/standalone/.next/server/go-routes-<hash>` during `npm run build`; the runtime image has no Go toolchain.
-- `scheduler` (`scripts/scheduler.mjs`): a full sync at 02:00 IST, an `if_stale` sync every hour and at start-up, catalog revalidation after a sync that changed data, then the hourly jobs (maintenance, which also writes the daily backup).
+- `scheduler` (`scripts/scheduler.mjs`): a full sync at 02:00 IST, an `if_stale` sync every hour and at start-up, catalog revalidation after a sync that changed data, then the hourly jobs: reminders, which queues due reminder digests, and then maintenance, which delivers queued email and writes the daily backup. `SCHEDULER_TICK_MS` (at least 1000) is a test clock that ticks every N milliseconds instead of hourly; leave it unset in production.
 - `mailpit`: catches all email. Its SMTP port is reachable only inside the Compose network.
 
 Containers run as uid 10001 with a read-only root filesystem, no capabilities and `no-new-privileges`. Check this on a running stack with `scripts/check-runtime.sh`.
@@ -89,6 +89,8 @@ docker compose -p ott-ci -f compose.yaml -f compose.ci.yaml build
 scripts/check-image.sh ott-upcomings:local
 APP_PORT=3900 MAILPIT_PORT=3901 docker compose -p ott-ci -f compose.yaml -f compose.ci.yaml up -d --wait
 scripts/check-runtime.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
+scripts/check-scheduler.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
+ENV_FILE=.env.ci APP_PORT=3900 MAILPIT_PORT=3901 node scripts/check-persistence.mjs -p ott-ci -f compose.yaml -f compose.ci.yaml
 APP_PORT=3900 MAILPIT_PORT=3901 scripts/restore-drill.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
 docker compose -p ott-ci -f compose.yaml -f compose.ci.yaml down -v
 ```

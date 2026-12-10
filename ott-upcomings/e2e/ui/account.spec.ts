@@ -91,7 +91,7 @@ test('account page: rename, revoke another device, export, sign out everywhere',
   await expect(page).toHaveURL(/\/account$/)
 
   await page.getByLabel('Display name').fill('Meera')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved.')).toBeVisible()
   await expect(page.getByRole('banner').getByRole('link', { name: /Meera/ })).toBeVisible()
 

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
@@ -17,6 +18,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -130,6 +132,9 @@ func isLoopback(host string) bool {
 
 // buildMIME renders a multipart/alternative message with text and HTML parts.
 func buildMIME(from *mail.Address, m Message, now time.Time) ([]byte, error) {
+	if err := checkHeaders(m.Headers); err != nil {
+		return nil, err
+	}
 	var b bytes.Buffer
 	mw := multipart.NewWriter(&b)
 	id := make([]byte, 12)
@@ -143,6 +148,9 @@ func buildMIME(from *mail.Address, m Message, now time.Time) ([]byte, error) {
 		{"Message-ID", "<" + hex.EncodeToString(id) + "@" + domain + ">"},
 		{"MIME-Version", "1.0"},
 		{"Content-Type", "multipart/alternative; boundary=" + mw.Boundary()},
+	}
+	for _, k := range slices.Sorted(maps.Keys(m.Headers)) {
+		headers = append(headers, [2]string{k, m.Headers[k]})
 	}
 	var head bytes.Buffer
 	for _, h := range headers {

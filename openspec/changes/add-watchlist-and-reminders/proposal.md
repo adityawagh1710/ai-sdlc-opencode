@@ -26,11 +26,13 @@ The main reason to sign in is to follow titles and never miss a release. Users n
 ## Capabilities
 
 ### New Capabilities
+
 - `watchlist`: A server-side list of titles a signed-in user follows, with an optional preferred platform, and its UI states.
 - `release-reminders`: Scheduling, recalculation and idempotent delivery of email reminders for followed titles, including digests, caps, approximate dates and unsubscribe.
 - `platform-preferences`: The user's chosen platforms and the personalised "New on your platforms" home row.
 
 ### Modified Capabilities
+
 - None. `account-privacy` is still in flight; its export and deletion already cover the watchlist and reminders by design.
 
 ## Impact
@@ -44,6 +46,6 @@ The main reason to sign in is to follow titles and never miss a release. Users n
   - routes `app/api/watchlist`, `app/api/reminders`, `app/api/reminders/unsubscribe`, `app/api/me/platforms`, `app/api/admin/reminders`;
   - page `app/unsubscribe/page.tsx`;
   - UI components;
-  - migration 004.
+  - migration 005.
 - No new env vars: it reuses `JOBS_TOKEN`, `APP_URL` and `AUTH_SECRET` (for signing unsubscribe tokens).
 - Needs from the user: nothing locally; emails go to Mailpit.

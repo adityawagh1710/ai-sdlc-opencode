@@ -10,5 +10,6 @@
   "emptyPort": 3305,
   "uiSyncPort": 3306,
   "stalePort": 3307,
-  "jobsToken": "e2e-jobs-token-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj"
+  "jobsToken": "e2e-jobs-token-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+  "remindPort": 3308
 }

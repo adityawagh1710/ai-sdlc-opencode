@@ -3,6 +3,7 @@
 ## Context
 
 Earlier changes provide these pieces:
+
 - **Accounts:** users, sessions, `RequireUser`, the CSRF guard, the `email_outbox` and its worker, `JOBS_TOKEN`, and the maintenance job.
 - **Daily sync:** a `release_changes` row is written by a trigger on every date or precision change.
 - **Catalog:** titles hold one or more releases with `date_precision`.
@@ -15,11 +16,13 @@ Requirements are in `specs/watchlist`, `specs/release-reminders` and `specs/plat
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Reminders that are correct under postponements, imprecise dates, retries and crashes.
 - An hourly job that costs a few indexed queries when nothing is due.
 - Signed-in catalog pages that are as fast as signed-out ones.
 
 **Non-Goals:**
+
 - Push notifications (later).
 - Per-user time zones: everything is shown in IST, per the source spec.
 - Reminders per platform. A title-level reminder targets the preferred or earliest platform.
@@ -30,9 +33,9 @@ Requirements are in `specs/watchlist`, `specs/release-reminders` and `specs/plat
    - `internal/watchlist`, `internal/prefs` and `internal/reminders` (schedule, recompute, run, digest, tokens).
    - `app/api/watchlist/route.go` (GET/PUT/DELETE), `app/api/reminders/route.go` (GET/PUT/DELETE), `app/api/reminders/unsubscribe/route.go` (POST), `app/api/me/platforms/route.go` (GET/PUT) and `app/api/admin/reminders/route.go` (POST).
 
-2. **Schema (migration 004).**
+2. **Schema (migration 005).**
    - `watchlist(user_id, title_id, preferred_platform NULL, added_at, PRIMARY KEY(user_id, title_id))`, with cascades to users and titles.
-   - `reminders(id, user_id, title_id, offset CHECK(release_day|1d|1w), target_release_id NULL, target_at NULL, due_at NULL, state CHECK(waiting|scheduled|paused|sent|skipped|suppressed), sent_for_target_at NULL, note NULL CHECK(date_changed|date_announced), note_old_at NULL, UNIQUE(user_id, title_id, offset))`, indexed on `(state, due_at)`.
+   - `reminders(id, user_id, title_id, lead CHECK(release_day|1d|1w), target_release_id NULL, target_at NULL, due_at NULL, state CHECK(waiting|scheduled|paused|sent|skipped|suppressed), sent_for_target_at NULL, note NULL CHECK(date_changed|date_announced), note_old_at NULL, UNIQUE(user_id, title_id, lead))`, indexed on `(state, due_at)`. The column is `lead` because `OFFSET` is an SQL keyword; the API still calls it `offsets`.
    - `reminder_sends(reminder_id, target_at, sent_at, PRIMARY KEY(reminder_id, target_at))`, which is the idempotency ledger.
    - `user_platforms(user_id, platform, PRIMARY KEY(user_id, platform))`.
    - `users.reminder_emails_enabled INTEGER DEFAULT 1`.
@@ -113,13 +116,13 @@ Requirements are in `specs/watchlist`, `specs/release-reminders` and `specs/plat
 
 - [Everything is in IST, which is wrong for users abroad] → This follows the source spec. Times are stored in UTC, so per-user time zones can be added later without migrating data.
 - [A test clock override could be abused] → It is honoured only when `NODE_ENV=test`, and is ignored and logged otherwise. A unit test asserts it is ignored in production mode.
-- [Re-arming sent reminders after a postponement could feel noisy] → Only when the date moves *later*, with a clear "date changed" note, and the daily cap still applies.
+- [Re-arming sent reminders after a postponement could feel noisy] → Only when the date moves _later_, with a clear "date changed" note, and the daily cap still applies.
 - [Unsubscribe tokens never expire] → They only allow opting out (a harmless action), carry no email, and are HMAC-protected.
 - [Digest grouping delays a reminder by up to one hour] → Accepted, given 09:00 IST targets and hourly runs.
 
 ## Migration Plan
 
-Migration 004 is additive. Rollback means disabling the reminders job; the watchlist data stays. Existing users default to `reminder_emails_enabled = 1`, since they consented at sign-up.
+Migration 005 is additive. Rollback means disabling the reminders job; the watchlist data stays. Existing users default to `reminder_emails_enabled = 1`, since they consented at sign-up.
 
 ## Open Questions
 

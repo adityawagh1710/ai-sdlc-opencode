@@ -3,7 +3,10 @@ package mail
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -36,9 +39,16 @@ func Enqueue(ctx context.Context, ex Execer, m Message, kind string, userID int6
 		uid = userID
 	}
 	ts := now.UTC().Format(timeLayout)
+	headers := []byte("{}")
+	if len(m.Headers) > 0 {
+		if err := checkHeaders(m.Headers); err != nil {
+			return err
+		}
+		headers, _ = json.Marshal(m.Headers)
+	}
 	_, err := ex.ExecContext(ctx, `INSERT INTO email_outbox
-		(to_email, kind, subject, body_text, body_html, next_attempt_at, created_at, user_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.To, kind, m.Subject, m.Text, m.HTML, ts, ts, uid)
+		(to_email, kind, subject, body_text, body_html, next_attempt_at, created_at, user_id, headers_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.To, kind, m.Subject, m.Text, m.HTML, ts, ts, uid, string(headers))
 	if err != nil {
 		return fmt.Errorf("mail: enqueue: %w", err)
 	}
@@ -96,7 +106,7 @@ func claim(ctx context.Context, w *sql.DB, now time.Time, limit int) ([]claimed,
 	rows, err := w.QueryContext(ctx, `UPDATE email_outbox SET status = 'sending', next_attempt_at = ?
 		WHERE id IN (SELECT id FROM email_outbox
 			WHERE status IN ('pending', 'sending') AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT ?)
-		RETURNING id, to_email, subject, body_text, body_html, attempts`,
+		RETURNING id, to_email, subject, body_text, body_html, attempts, headers_json`,
 		now.Add(sendLease).UTC().Format(timeLayout), ts, limit)
 	if err != nil {
 		return nil, fmt.Errorf("mail: claim: %w", err)
@@ -105,8 +115,14 @@ func claim(ctx context.Context, w *sql.DB, now time.Time, limit int) ([]claimed,
 	var out []claimed
 	for rows.Next() {
 		var c claimed
-		if err := rows.Scan(&c.id, &c.m.To, &c.m.Subject, &c.m.Text, &c.m.HTML, &c.attempts); err != nil {
+		var headers string
+		if err := rows.Scan(&c.id, &c.m.To, &c.m.Subject, &c.m.Text, &c.m.HTML, &c.attempts, &headers); err != nil {
 			return nil, fmt.Errorf("mail: claim: %w", err)
+		}
+		if headers != "{}" && headers != "" {
+			if err := json.Unmarshal([]byte(headers), &c.m.Headers); err != nil {
+				return nil, fmt.Errorf("mail: claim headers: %w", err)
+			}
 		}
 		out = append(out, c)
 	}
@@ -114,4 +130,17 @@ func claim(ctx context.Context, w *sql.DB, now time.Time, limit int) ([]claimed,
 		return nil, fmt.Errorf("mail: claim: %w", err)
 	}
 	return out, nil
+}
+
+// ErrBadHeader is returned for an extra header that could inject other headers.
+var ErrBadHeader = errors.New("mail: bad header")
+
+// checkHeaders rejects header names or values that could break the message.
+func checkHeaders(h map[string]string) error {
+	for k, v := range h {
+		if k == "" || strings.ContainsAny(k, "\r\n: ") || strings.ContainsAny(v, "\r\n") {
+			return ErrBadHeader
+		}
+	}
+	return nil
 }

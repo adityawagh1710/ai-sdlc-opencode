@@ -31,6 +31,9 @@ type Query struct {
 	Sort      string
 	Page      int
 	PageSize  int
+	// TitleIDs limits results to these titles. It is never parsed from a URL;
+	// per-user rows (My watchlist) set it. A non-nil empty list matches nothing.
+	TitleIDs []int64
 }
 
 // ParamError names the offending parameter without echoing its value.
