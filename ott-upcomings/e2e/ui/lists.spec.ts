@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': uniqueIP() })
 })
 
-const firstPicker = (page: Page) => page.locator('[data-save-to-list]').first()
+const firstPicker = (page: Page) => page.locator('[data-save-to-list]:visible').first()
 
 /** Opens the "Save to list" menu on the first card, retrying until hydration lets the click open it. */
 async function openPicker(page: Page) {
@@ -225,3 +225,29 @@ for (const { leg, saved, device, theme } of [
     })
   })
 }
+
+test('signed-in browse loads no picker code and no lists until a picker is opened', async ({ page }) => {
+  await signInAs(page, 'lists-lazy')
+  const listCalls: string[] = []
+  const pickerChunks: string[] = []
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/lists') listCalls.push(req.url())
+  })
+  page.on('response', async (res) => {
+    if (!res.url().endsWith('.js')) return
+    const body = await res.text().catch(() => '')
+    if (body.includes('Manage lists')) pickerChunks.push(res.url())
+  })
+  await page.goto('/browse')
+  await expect(firstPicker(page)).toHaveAttribute('aria-haspopup', 'menu')
+  await page.waitForLoadState('networkidle')
+  expect(listCalls).toEqual([])
+  expect(pickerChunks).toEqual([])
+
+  await openPicker(page)
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Watchlist' })).toBeVisible()
+  expect(pickerChunks.length).toBeGreaterThan(0)
+  expect(listCalls.length).toBe(1)
+  await page.keyboard.press('Escape')
+  await expect(firstPicker(page)).toBeFocused()
+})

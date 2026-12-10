@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getWatchlistState, hydrateWatchlist, resetWatchlist } from '@/lib/watchlist/store'
-import { SaveToList } from './SaveToList'
+import { SaveToListActivator } from './SaveToListActivator'
+import { SaveToListTrigger } from './SaveToListTrigger'
 
 const loaded = vi.hoisted(() => ({ count: 0 }))
 vi.mock('./SaveToListMenu', async (load) => {
@@ -57,6 +58,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The server-rendered trigger inside its card wrapper, plus the page-wide activator. */
+function renderPicker() {
+  render(
+    <>
+      <div>
+        <SaveToListTrigger titleId={7} titleName="Panchayat" />
+      </div>
+      <SaveToListActivator />
+    </>,
+  )
+}
+
 const trigger = () => screen.getByRole('button', { name: 'Save Panchayat to a list' })
 
 /** Opens the picker by click or ArrowDown, waiting for the menu module inside act. */
@@ -72,7 +85,7 @@ const kids = () => screen.findByRole('menuitemcheckbox', { name: 'Kids' }, { tim
 test('paints a plain trigger and loads the menu code only on first open', async () => {
   mockApi()
   const before = loaded.count
-  render(<SaveToList titleId={7} titleName="Panchayat" />)
+  renderPicker()
   expect(trigger().getAttribute('aria-haspopup')).toBe('menu')
   expect(loaded.count).toBe(before)
   expect(screen.queryByRole('menu')).toBeNull()
@@ -84,9 +97,22 @@ test('paints a plain trigger and loads the menu code only on first open', async 
   expect(screen.getByRole('menuitem', { name: 'Manage lists' }).getAttribute('href')).toBe('/lists')
 })
 
+test('the menu replaces the plain trigger in place; Escape returns focus to it', async () => {
+  mockApi()
+  renderPicker()
+  const plain = trigger()
+  await openPicker()
+  await kids()
+  expect(plain.hidden).toBe(true)
+  expect(screen.getAllByRole('button', { name: 'Save Panchayat to a list', hidden: false })).toHaveLength(1)
+  await act(async () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }))
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(trigger()))
+})
+
 test('ticking saves with PUT and marks the title; unticking removes with DELETE', async () => {
   const calls = mockApi(200, 200)
-  render(<SaveToList titleId={7} titleName="Panchayat" />)
+  renderPicker()
   await openPicker('ArrowDown')
   await act(async () => fireEvent.click(await kids()))
   expect(calls.at(-1)).toEqual({ method: 'PUT', url: '/api/lists/2/items/7' })
@@ -100,7 +126,7 @@ test('ticking saves with PUT and marks the title; unticking removes with DELETE'
 
 test('a refused save rolls the box back and shows the API message', async () => {
   mockApi(500)
-  render(<SaveToList titleId={7} titleName="Panchayat" />)
+  renderPicker()
   await openPicker()
   await act(async () => fireEvent.click(await kids()))
   await waitFor(() =>
@@ -112,7 +138,7 @@ test('a refused save rolls the box back and shows the API message', async () => 
 
 test('keyboard: Space on a focused item toggles it; other keys on the trigger do nothing', async () => {
   const calls = mockApi(200)
-  render(<SaveToList titleId={7} titleName="Panchayat" />)
+  renderPicker()
   fireEvent.keyDown(trigger(), { key: 'a' })
   expect(screen.queryByRole('menu')).toBeNull()
   await openPicker('ArrowDown')
@@ -127,7 +153,7 @@ test('a failed list load says so instead of showing an empty menu', async () => 
     'fetch',
     vi.fn(async () => Response.json({ error: { code: 'internal' } }, { status: 500 })),
   )
-  render(<SaveToList titleId={7} titleName="Panchayat" />)
+  renderPicker()
   await openPicker()
   expect(await screen.findByText("Couldn't load your lists.")).toBeTruthy()
 })
