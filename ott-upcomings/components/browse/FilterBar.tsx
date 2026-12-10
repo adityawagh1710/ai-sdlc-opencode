@@ -7,14 +7,15 @@ import { useOptimistic, useTransition, type ReactNode } from 'react'
 import { genreLabel, languageLabel, platformLabel, SORT_LABELS, TYPE_LABELS } from '@/lib/catalog/labels'
 import {
   browseHref,
+  canonicalState,
   DEFAULT_STATE,
   FACETS,
-  parseBrowseParams,
+  isValidWindow,
   serializeBrowseState,
   SORTS,
   type BrowseState,
   type View,
-} from '@/lib/catalog/params'
+} from '@/lib/catalog/state'
 
 const control =
   'h-10 rounded-full border border-border bg-background px-3 text-sm text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring'
@@ -48,7 +49,7 @@ export function FilterBar({ state, hrefFor = browseHref, facetsOnly = false }: F
   const [shown, setShown] = useOptimistic(state)
 
   function commit(change: Partial<BrowseState>) {
-    const next = parseBrowseParams(serializeBrowseState(withChange(shown, change)))
+    const next = canonicalState(withChange(shown, change))
     startTransition(() => {
       setShown(next)
       router.push(hrefFor(next), { scroll: false })
@@ -189,9 +190,9 @@ function DateRange({ from, to, onApply }: DateRangeProps) {
     const hint = form.querySelector<HTMLOutputElement>('output')
     if (!f && !t) return onApply(null, null)
     if (!f || !t) return
-    const parsed = parseBrowseParams(new URLSearchParams({ from: f, to: t }))
-    if (hint) hint.value = parsed.from ? '' : 'Choose an end date on or after the start, within 62 days.'
-    if (parsed.from) onApply(parsed.from, parsed.to)
+    const valid = isValidWindow(f, t)
+    if (hint) hint.value = valid ? '' : 'Choose an end date on or after the start, within 62 days.'
+    if (valid) onApply(f, t)
   }
   return (
     <form
