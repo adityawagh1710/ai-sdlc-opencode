@@ -16,7 +16,7 @@ const longDay = (day: string) => LONG_DAY.format(Date.parse(`${day}T00:00:00Z`))
 const monthTitle = (month: string) => MONTH.format(Date.parse(`${month}-01T00:00:00Z`))
 
 const grid = (page: Page) => page.getByRole('grid')
-const cell = (page: Page, day: string) => page.locator(`[role="grid"] [data-date="${day}"]`)
+const cell = (page: Page, day: string) => page.getByRole('grid').locator(`[data-date="${day}"]`)
 const dayHeading = (page: Page, day: string) => page.getByRole('heading', { level: 2, name: longDay(day) })
 
 test('a shared link restores the month, filter and selected day, and lists its titles', async ({ page }) => {

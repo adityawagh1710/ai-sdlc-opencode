@@ -18,7 +18,7 @@ test('signed in: a watchlisted title highlights its day and its card, with text 
   addToWatchlist(email, titleId ?? 0)
 
   await page.goto(`/calendar?month=${busy.month}`)
-  const day = page.locator(`[role="grid"] [data-date="${busy.day}"]`)
+  const day = page.getByRole('grid').locator(`[data-date="${busy.day}"]`)
   await expect(day).toHaveAttribute('aria-label', /includes your watchlist/)
   await expect(page.getByText(LEGEND)).toBeVisible()
 
@@ -33,7 +33,7 @@ test('signed in: a watchlisted title highlights its day and its card, with text 
 test('signed out: no highlights and no legend', async ({ page }) => {
   const busy = await busyDay(page.request)
   await page.goto(`/calendar?month=${busy.month}&day=${busy.day}`)
-  await expect(page.locator(`[role="grid"] [data-date="${busy.day}"]`)).not.toHaveAttribute(
+  await expect(page.getByRole('grid').locator(`[data-date="${busy.day}"]`)).not.toHaveAttribute(
     'aria-label',
     /includes your watchlist/,
   )
