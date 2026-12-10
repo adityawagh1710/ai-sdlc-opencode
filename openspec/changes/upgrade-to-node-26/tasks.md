@@ -2,14 +2,14 @@
 
 ## 1. Move the runtime to Node 26
 
-- [ ] 1.1 Set `NODE_VERSION: '26'` in `/.github/workflows/ci.yml` and `/.github/workflows/security.yml`. Verify that `grep -rn "NODE_VERSION: '22'" /.github` returns nothing and that both workflow files still parse with `actionlint` (or `npx yaml-lint` if actionlint is unavailable)
-- [ ] 1.2 Pin `ARG NODE_IMAGE=node:26-bookworm-slim@sha256:<digest>` in `Dockerfile`, resolving the digest with `docker buildx imagetools inspect node:26-bookworm-slim`. Verify that `hadolint Dockerfile` is clean and that `docker run --rm <image> node -v` prints `v26.`
-- [ ] 1.3 Set `engines.node` to `>=26` in `package.json`, add `.nvmrc` containing `26`, and update `/README.md`, `docs/deployment.md` (if it names a Node version) and the toolchain line in `/openspec/config.yaml`. Verify with `grep -rn "Node 22" README.md docs openspec/config.yaml` returning nothing
-- [ ] 1.4 Bump `@types/node` to the latest 26.x and refresh `package-lock.json` under Node 26. Verify that `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:coverage` (TS ≥ 80%) and `npm run build` all pass on Node 26
+- [x] 1.1 Set `NODE_VERSION: '26'` in `/.github/workflows/ci.yml` and `/.github/workflows/security.yml`. Verify that `grep -rn "NODE_VERSION: '22'" /.github` returns nothing and that both workflow files still parse with `actionlint` (or `npx yaml-lint` if actionlint is unavailable)
+- [x] 1.2 Pin `ARG NODE_IMAGE=node:26-bookworm-slim@sha256:<digest>` in `Dockerfile`, resolving the digest with `docker buildx imagetools inspect node:26-bookworm-slim`. Verify that `hadolint Dockerfile` is clean and that `docker run --rm <image> node -v` prints `v26.`
+- [x] 1.3 Set `engines.node` to `>=26` in `package.json`, add `.nvmrc` containing `26`, and update `/README.md`, `docs/deployment.md` (if it names a Node version) and the toolchain line in `/openspec/config.yaml`. Verify with `grep -rn "Node 22" README.md docs openspec/config.yaml` returning nothing
+- [x] 1.4 Bump `@types/node` to the latest 26.x and refresh `package-lock.json` under Node 26. Verify that `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:coverage` (TS ≥ 80%) and `npm run build` all pass on Node 26
 
 ## 2. Dependabot configuration
 
-- [ ] 2.1 In `/.github/dependabot.yml`, add npm `ignore` entries for `version-update:semver-major` on `eslint` (and `@eslint/js` if it is a direct dependency) and on `@types/node`, keeping the existing minor and patch grouping. Verify that the file validates against the Dependabot schema (`npx @bugron/validate-dependabot-yaml` or GitHub's config check on the PR) and that `npm run lint` still uses eslint 9
+- [x] 2.1 In `/.github/dependabot.yml`, add npm `ignore` entries for `version-update:semver-major` on `eslint` (and `@eslint/js` if it is a direct dependency) and on `@types/node`, keeping the existing minor and patch grouping. Verify that the file validates against the Dependabot schema (`npx @bugron/validate-dependabot-yaml` or GitHub's config check on the PR) and that `npm run lint` still uses eslint 9
 
 ## 3. Verification and CI
 
