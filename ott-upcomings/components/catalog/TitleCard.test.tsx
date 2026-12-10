@@ -1,7 +1,13 @@
+import { vi } from 'vitest'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import { CardSkeleton, PlatformChip, PosterImage, ReleaseDate, TitleCard } from './TitleCard'
 import type { Release, TitleSummary } from '../../app/_preview/types'
+
+// WatchlistToggle is an async server component; these client renders use the interactive button it wraps.
+vi.mock('@/components/watchlist/WatchlistToggle', async () => ({
+  WatchlistToggle: (await import('@/components/watchlist/WatchlistButton')).WatchlistButton,
+}))
 
 const release: Release = {
   platform: 'netflix',

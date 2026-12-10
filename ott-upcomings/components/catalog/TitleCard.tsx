@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { formatRelease, platformInfo, PLATFORMS, type Release, type TitleSummary } from '../../app/_preview/types'
 import { earliestUpcoming } from '../../lib/catalog/group'
 import { Skeleton } from '../ui/skeleton'
-import { WatchlistButton } from '../watchlist/WatchlistButton'
+import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
 
 const neutralBlur =
@@ -79,7 +79,7 @@ export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority =
           {seasonLabel(title)}
         </Heading>
       </Link>
-      <WatchlistButton titleId={title.id} titleName={seasonLabel(title)} className="absolute top-2 right-2" />
+      <WatchlistToggle titleId={title.id} titleName={seasonLabel(title)} className="absolute top-2 right-2" />
       <ul className="grid gap-2">
         {title.releases.map((release) => (
           <li className="flex flex-wrap items-center gap-2 text-sm" key={release.platform}>

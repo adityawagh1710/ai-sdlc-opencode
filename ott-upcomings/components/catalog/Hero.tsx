@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { TitleSummary } from '@/app/_preview/types'
 import { earliestUpcoming } from '@/lib/catalog/group'
-import { WatchlistButton } from '../watchlist/WatchlistButton'
+import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
 import { PlatformChip, PosterImage, ReleaseDate, seasonLabel } from './TitleCard'
 
@@ -47,7 +47,7 @@ export function Hero({ title, now }: { title: TitleSummary; now: number }) {
               <Countdown target={new Date(next).toISOString()} serverNow={now} detailed />
             </p>
           )}
-          <WatchlistButton titleId={title.id} titleName={seasonLabel(title)} variant="full" className="w-fit" />
+          <WatchlistToggle titleId={title.id} titleName={seasonLabel(title)} variant="full" className="w-fit" />
         </div>
       </div>
     </section>

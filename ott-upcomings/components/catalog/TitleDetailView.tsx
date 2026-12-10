@@ -3,7 +3,7 @@ import Image from 'next/image'
 import type { ReactNode } from 'react'
 import type { Release, TitleDetail } from '@/app/_preview/types'
 import { genreLabel, languageLabel } from '@/lib/catalog/labels'
-import { WatchlistButton } from '../watchlist/WatchlistButton'
+import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
 import { ExternalLink } from './ExternalLink'
 import { SourceLabel } from './SourceLabel'
@@ -68,7 +68,7 @@ export function TitleDetailView({ title, now, reminders }: TitleDetailViewProps)
               Watch trailer
               <span className="sr-only">(opens in a new tab)</span>
             </ExternalLink>
-            <WatchlistButton
+            <WatchlistToggle
               titleId={title.id}
               titleName={seasonLabel(title)}
               preferredPlatform={title.releases.length === 1 ? title.releases[0]?.platform : undefined}

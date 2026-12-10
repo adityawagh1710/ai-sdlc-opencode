@@ -35,7 +35,7 @@ test('rows group titles by IST week, month and later', async ({ page }) => {
 
 test('a card opens its detail page', async ({ page }) => {
   await page.goto('/')
-  await row(page, 'Releasing this week').getByRole('link', { name: 'Monsoon Protocol' }).click()
+  await row(page, 'Releasing this week').getByRole('link', { name: 'Monsoon Protocol', exact: true }).click()
   await expect(page).toHaveURL(/\/title\/\d+$/)
 })
 

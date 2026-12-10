@@ -1,12 +1,16 @@
+import { cookies } from 'next/headers'
+import { SESSION_COOKIE } from '@/lib/auth/server'
 import { watchlistIds } from '@/lib/watchlist/server'
 import { WatchlistHydrator } from './WatchlistHydrator'
 
 /**
  * Loads the signed-in user's watchlist ids into the client store. The layout
  * renders it in its own Suspense boundary beside the page, never around it,
- * so catalog content is never held back by watchlist data.
+ * so catalog content is never held back by watchlist data. Without a session
+ * cookie it renders nothing: signed-out pages carry no watchlist client code.
  */
 export async function WatchlistProvider() {
+  if (!(await cookies()).has(SESSION_COOKIE)) return null
   let ids: number[] | null = null
   try {
     ids = await watchlistIds()

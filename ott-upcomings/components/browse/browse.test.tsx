@@ -6,6 +6,11 @@ import { DEFAULT_STATE } from '@/lib/catalog/params'
 import { BrowseSkeleton, BrowseView } from './BrowseView'
 import { FilterBar, hasFilters, withChange } from './FilterBar'
 
+// WatchlistToggle is an async server component; these client renders use the interactive button it wraps.
+vi.mock('@/components/watchlist/WatchlistToggle', async () => ({
+  WatchlistToggle: (await import('@/components/watchlist/WatchlistButton')).WatchlistButton,
+}))
+
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const NOW = Date.parse('2026-12-09T06:30:00Z')
