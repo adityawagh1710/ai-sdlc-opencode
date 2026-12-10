@@ -7,7 +7,7 @@ import { Attribution } from '@/components/catalog/Attribution'
 import { AccountLink } from '@/components/layout/AccountLink'
 import { LastUpdated } from '@/components/layout/LastUpdated'
 import { SearchBox } from '@/components/layout/SearchBox'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { ThemeMenu } from '@/components/layout/ThemeMenu'
 import { BookmarkSprite } from '@/components/watchlist/BookmarkSprite'
 import { WatchlistProvider } from '@/components/watchlist/WatchlistProvider'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   <AccountLink />
                 </Suspense>
               </div>
-              <ThemeToggle />
+              <ThemeMenu />
             </div>
           </div>
         </header>

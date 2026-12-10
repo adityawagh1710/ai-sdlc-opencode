@@ -25,14 +25,22 @@ const pages: { name: string; url: (page: Page) => Promise<string> }[] = [
   { name: 'error', url: async () => `${brokenApp}/` },
 ]
 
-for (const theme of ['dark', 'light'] as const) {
+// Each saved choice runs on the opposite device appearance, so the class proves the
+// choice won; System runs with nothing saved on a dark device, so it proves the follow.
+const themes = [
+  { leg: 'dark', saved: 'dark', device: 'light', theme: 'dark' },
+  { leg: 'light', saved: 'light', device: 'dark', theme: 'light' },
+  { leg: 'system', saved: null, device: 'dark', theme: 'dark' },
+] as const
+
+for (const { leg, saved, device, theme } of themes) {
   for (const width of [360, 1280]) {
-    test.describe(`${theme} theme at ${width}px`, () => {
-      test.use({ viewport: { width, height: 900 } })
+    test.describe(`${leg} theme at ${width}px`, () => {
+      test.use({ viewport: { width, height: 900 }, colorScheme: device })
       for (const { name, url } of pages) {
         test(`${name} has no serious or critical axe violations`, async ({ page }) => {
           const target = await url(page)
-          await page.addInitScript((t) => localStorage.setItem('theme', t), theme)
+          if (saved) await page.addInitScript((t) => localStorage.setItem('theme', t), saved)
           await page.goto(target)
           await page.waitForLoadState('networkidle')
           await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`))
