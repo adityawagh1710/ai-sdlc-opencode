@@ -28,6 +28,7 @@ Each user has exactly one watchlist, so someone tracking "weekend binge" titles,
 None. Named lists extend the existing `watchlist` capability rather than forming a separate one.
 
 ### Modified Capabilities
+- `release-browsing-ui`: the signed-out LCP budget rises from 2.5 s to 2.6 s; the signed-in budget stays at 2.5 s.
 
 - `watchlist`:
   - adds named lists and their CRUD, plus the default list;
