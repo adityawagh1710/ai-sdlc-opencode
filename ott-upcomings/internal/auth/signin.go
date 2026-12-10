@@ -25,7 +25,8 @@ type SignIn struct {
 // VerifyAndSignIn checks code for email and, on success, consumes it,
 // activates a pending account and starts a session that replaces oldToken's.
 // ok=false covers every failure reason alike (wrong, expired, used, unknown
-// email, locked); a failure is recorded against the address's daily cap.
+// email, locked); a failure is recorded against the address's daily cap,
+// except while locked, so guessing can't extend the lock.
 func (s *Service) VerifyAndSignIn(ctx context.Context, rawEmail, code, oldToken, userAgent string) (SignIn, bool, error) {
 	email, err := NormalizeEmail(rawEmail)
 	if err != nil {
@@ -41,17 +42,19 @@ func (s *Service) VerifyAndSignIn(ctx context.Context, rawEmail, code, oldToken,
 	if err != nil {
 		return SignIn{}, false, err
 	}
-	ok := false
-	if !locked {
-		if ok, err = VerifyCode(ctx, tx, s.Keys, email, code, now); err != nil {
-			return SignIn{}, false, err
-		}
+	if locked {
+		slog.Info("auth: verification failed", "email", MaskEmail(email), "locked", true)
+		return SignIn{}, false, nil
+	}
+	ok, err := VerifyCode(ctx, tx, s.Keys, email, code, now)
+	if err != nil {
+		return SignIn{}, false, err
 	}
 	if !ok {
 		if err := RecordVerifyFailure(ctx, tx, s.Keys, email, now); err != nil {
 			return SignIn{}, false, err
 		}
-		slog.Info("auth: verification failed", "email", MaskEmail(email), "locked", locked)
+		slog.Info("auth: verification failed", "email", MaskEmail(email), "locked", false)
 		return SignIn{}, false, commit(tx)
 	}
 	userID, err := activate(ctx, tx, email)

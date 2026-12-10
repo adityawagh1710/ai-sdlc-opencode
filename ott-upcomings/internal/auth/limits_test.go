@@ -79,6 +79,52 @@ func TestPerIPLimitAcrossAddresses(t *testing.T) {
 	}
 }
 
+func TestPerIPLimitAcrossUTCMidnight(t *testing.T) {
+	s := openStore(t)
+	night := time.Date(2026, 12, 9, 23, 40, 0, 0, time.UTC)
+	for i := range 5 {
+		at := night.Add(time.Duration(i) * 4 * time.Minute)
+		if d := allow(t, s, fmt.Sprintf("m%d@example.com", i), "203.0.113.9", at); d != 0 {
+			t.Fatalf("request %d limited", i+1)
+		}
+	}
+	after := time.Date(2026, 12, 10, 0, 5, 0, 0, time.UTC)
+	if d := allow(t, s, "m9@example.com", "203.0.113.9", after); d != 35*time.Minute {
+		t.Fatalf("sixth request at 00:05 UTC: retry after %v, want 35m0s", d)
+	}
+	if d := allow(t, s, "m9@example.com", "203.0.113.9", after.Add(time.Hour)); d != 0 {
+		t.Fatalf("request once the window passed: retry after %v", d)
+	}
+	var hashes int
+	if err := s.Writer.QueryRow(`SELECT COUNT(DISTINCT ip_hash) FROM ip_events`).Scan(&hashes); err != nil || hashes != 2 {
+		t.Fatalf("one IP stored under %d hashes across two UTC days, want 2 (%v)", hashes, err)
+	}
+}
+
+// Whatever the request times around 00:00 UTC, one IP never gets more than
+// IPCodeLimit.Max requests accepted in any rolling window.
+func TestPerIPLimitHoldsAcrossUTCMidnight(t *testing.T) {
+	s := openStore(t)
+	var run atomic.Int32
+	rapid.Check(t, func(rt *rapid.T) {
+		n := run.Add(1)
+		ip := fmt.Sprintf("2001:db8::%x", n)
+		midnight := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC).Add(time.Duration(n) * 72 * time.Hour)
+		now := midnight.Add(-time.Duration(rapid.Int64Range(0, 2*3600).Draw(rt, "lead")) * time.Second)
+		gaps := rapid.SliceOfN(rapid.Int64Range(0, 900), 1, 30).Draw(rt, "gaps")
+		var accepted []time.Time
+		for i, g := range gaps {
+			now = now.Add(time.Duration(g) * time.Second)
+			if allow(t, s, fmt.Sprintf("r%d-%d@example.com", n, i), ip, now) == 0 {
+				accepted = append(accepted, now)
+			}
+		}
+		if got := maxInWindow(accepted, IPCodeLimit.Window); got > IPCodeLimit.Max {
+			rt.Fatalf("%d requests from one IP within %v, limit %d", got, IPCodeLimit.Window, IPCodeLimit.Max)
+		}
+	})
+}
+
 func TestIPsAreNeverStoredRaw(t *testing.T) {
 	s := openStore(t)
 	allow(t, s, "asha@example.com", "203.0.113.42", t0)

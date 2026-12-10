@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"ott-tracker/internal/config"
-	"ott-tracker/internal/httpx"
 	"ott-tracker/internal/mail"
 	"ott-tracker/internal/reminders"
 )
@@ -40,9 +39,7 @@ func jobEnv(t *testing.T, nodeEnv string) {
 		"JOBS_TOKEN": jobsTok, "SYNC_TOKEN": syncTok, "AUTH_SECRET": strings.Repeat("s", 32),
 		"APP_URL": testOrigin, "NODE_ENV": nodeEnv,
 	})
-	old := jobsLimiter
-	jobsLimiter = httpx.NewLimiter(6000, 1000)
-	t.Cleanup(func() { jobsLimiter = old })
+	unlimitJobs(t)
 }
 
 // The 1d reminder on title 42 (19 Jan 2027) is due at 03:30 UTC on 18 Jan.

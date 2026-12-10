@@ -50,16 +50,7 @@ func jobClock(r *http.Request) time.Time {
 // AdminReminders handles POST /api/admin/reminders, the hourly reminder job.
 // Like maintenance it authenticates with the bearer JOBS_TOKEN only.
 func AdminReminders(w http.ResponseWriter, r *http.Request) {
-	if !httpx.CheckRequest(w, r) || !httpx.RateLimit(w, r, jobsLimiter, trusted(), now()) {
-		return
-	}
-	token := config.JobsToken(getenv)
-	if token == "" {
-		httpx.Error(w, http.StatusServiceUnavailable, CodeJobsDisabled, "Reminders are disabled: JOBS_TOKEN is not configured.")
-		return
-	}
-	if !authorized(r, token) {
-		httpx.Error(w, http.StatusUnauthorized, CodeUnauthorized, "A valid bearer token is required.")
+	if !jobGate(w, r, reminderLimits, "Reminders are disabled: JOBS_TOKEN is not configured.") {
 		return
 	}
 	if !auth.CheckJSONBody(w, r) {

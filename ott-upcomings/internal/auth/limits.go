@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -50,17 +51,25 @@ func ipHash(k Keys, ip string, now time.Time) []byte {
 // Window counts per event table; fixed strings, so no SQL is built at run time.
 const (
 	countAuthEvents = `SELECT COUNT(*), MIN(at) FROM auth_events WHERE email_hash = ? AND kind = ? AND at > ?`
-	countIPEvents   = `SELECT COUNT(*), MIN(at) FROM ip_events WHERE ip_hash = ? AND kind = ? AND at > ?`
+	countIPEvents   = `SELECT COUNT(*), MIN(at) FROM ip_events WHERE ip_hash IN (?, ?) AND kind = ? AND at > ?`
 )
 
-// retryAfter returns how long until another event fits under l, or 0 if one fits now.
-func retryAfter(ctx context.Context, tx *sql.Tx, countQuery string, key []byte, kind string, l Limit, now time.Time) (time.Duration, error) {
+// ipWindowHashes returns the IP's hashes for the UTC days at both ends of the
+// per-IP window, so a rolling hour still counts across 00:00 UTC. They are
+// equal when the window sits inside one day.
+func ipWindowHashes(k Keys, ip string, now time.Time) []any {
+	return []any{ipHash(k, ip, now), ipHash(k, ip, now.Add(-IPCodeLimit.Window))}
+}
+
+// retryAfter returns how long until another event fits under l, or 0 if one
+// fits now. keys fill the query's key placeholders, in order.
+func retryAfter(ctx context.Context, tx *sql.Tx, countQuery string, keys []any, kind string, l Limit, now time.Time) (time.Duration, error) {
 	since := now.Add(-l.Window).UTC().Format(timeLayout)
 	var (
 		n      int
 		oldest sql.NullString
 	)
-	if err := tx.QueryRowContext(ctx, countQuery, key, kind, since).Scan(&n, &oldest); err != nil {
+	if err := tx.QueryRowContext(ctx, countQuery, append(slices.Clone(keys), kind, since)...).Scan(&n, &oldest); err != nil {
 		return 0, fmt.Errorf("auth: count %s events: %w", kind, err)
 	}
 	if n < l.Max {
@@ -81,13 +90,13 @@ func AllowCodeRequest(ctx context.Context, tx *sql.Tx, k Keys, email, ip string,
 	eh, ih := emailHash(k, email), ipHash(k, ip, now)
 	var wait time.Duration
 	for _, l := range EmailCodeLimits {
-		d, err := retryAfter(ctx, tx, countAuthEvents, eh, eventCodeSent, l, now)
+		d, err := retryAfter(ctx, tx, countAuthEvents, []any{eh}, eventCodeSent, l, now)
 		if err != nil {
 			return 0, err
 		}
 		wait = max(wait, d)
 	}
-	d, err := retryAfter(ctx, tx, countIPEvents, ih, eventCodeRequest, IPCodeLimit, now)
+	d, err := retryAfter(ctx, tx, countIPEvents, ipWindowHashes(k, ip, now), eventCodeRequest, IPCodeLimit, now)
 	if err != nil {
 		return 0, err
 	}
@@ -106,7 +115,7 @@ func AllowCodeRequest(ctx context.Context, tx *sql.Tx, k Keys, email, ip string,
 
 // VerifyLocked reports whether email has used up its failed-verification cap.
 func VerifyLocked(ctx context.Context, tx *sql.Tx, k Keys, email string, now time.Time) (bool, error) {
-	d, err := retryAfter(ctx, tx, countAuthEvents, emailHash(k, email), eventVerifyFailed, VerifyFailCap, now)
+	d, err := retryAfter(ctx, tx, countAuthEvents, []any{emailHash(k, email)}, eventVerifyFailed, VerifyFailCap, now)
 	return d > 0, err
 }
 
