@@ -58,7 +58,7 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run `go test -race -coverprofile ./internal/...`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm audit --audit-level=high` and the full Playwright suite against a production build. Verify that everything passes, coverage stays at or above 80% for Go and TS, and the full CI pipeline is green on the pull request.
+- [x] 6.1 Run `go test -race -coverprofile ./internal/...`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm audit --audit-level=high` and the full Playwright suite against a production build. Verify that everything passes, coverage stays at or above 80% for Go and TS, and the full CI pipeline is green on the pull request.
 - [x] 6.2 Run `openspec validate harden-jobs-and-sync --strict` and verify it passes.
 
 ## Workflow follow-up
