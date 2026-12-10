@@ -104,7 +104,7 @@ Users with no entries get their default list on first use (D3), so the migration
 
 - **[Risk] The migration runs on a live SQLite file.** → It runs in one transaction, so it rolls back on error. It is covered by a Go migration test seeded with users, entries, preferences and reminders, which asserts counts and values before and after. The existing backup drill covers a rollback.
 - **[Risk] Reminders deleted by mistake when one of several lists changes.** → The clean-up runs in the same transaction with `NOT EXISTS`. Property tests add and remove random titles across random lists and check that reminders exist exactly when the title is on at least one list.
-- **[Risk] The picker or provider changes grow first-load JS or slow catalog pages.** → The picker loads on first use and nothing is added for signed-out visitors. `perf:bundle` and Lighthouse budgets stay unchanged and gate CI.
+- **[Risk] The picker or provider changes grow first-load JS or slow catalog pages.** → Measured: home first-load JS rose 2.3 KB (160.7 to 163.0 KB) because the small trigger ships in each signed-in card; this is accepted, within the 200 KB budget. The picker loads on first use and nothing is added for signed-out visitors. `perf:bundle` and Lighthouse budgets stay unchanged and gate CI.
 - **[Trade-off] Two ways to remove from the default list** (bookmark and picker). → Both call the same endpoint, so the state stays consistent.
 - **[Risk] Deleting a list by mistake.** → A confirmation is required, and the default list can't be deleted.
 

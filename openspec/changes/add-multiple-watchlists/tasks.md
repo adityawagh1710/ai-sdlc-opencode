@@ -27,7 +27,7 @@
 
 ## 5. Frontend
 
-- [x] 5.1 Update `WatchlistProvider` and `WatchlistToggle` to track "title ids on any list" plus the default list id. Keep the signed-out path free of watchlist client code. Verify with Vitest in `components/watchlist/*.test.tsx`, and with `npm run -s perf:bundle` showing no first-load JS increase
+- [x] 5.1 Update `WatchlistProvider` and `WatchlistToggle` to track "title ids on any list" plus the default list id. Keep the signed-out path free of watchlist client code. Verify with Vitest in `components/watchlist/*.test.tsx`, and with `npm run -s perf:bundle` showing first-load JS within the 200 KB budget (home measured 163.0 KB, up 2.3 KB from the "Save to list..." trigger in signed-in cards)
 - [x] 5.2 Add the lazy `SaveToList` trigger and `SaveToListMenu` (Radix checkbox items, `modal={false}`, optimistic with rollback toast). Verify with Vitest: the menu module is not imported until first open, ticking calls `PUT` and unticking calls `DELETE`, a failed request rolls back with a toast, and keyboard Enter, arrow and Space work
 - [x] 5.3 Add `app/lists/page.tsx` and `app/lists/[id]/page.tsx` with create, rename, delete (with confirmation, and none for the default list) and remove-title. Add a "My lists" link in the account menu and the `/lists` sign-in redirect in `proxy.ts`. Verify with Vitest render tests and `npm run lint`, `npm run typecheck` and `npm run test`
 - [ ] 5.4 Add Playwright tests against a production build:

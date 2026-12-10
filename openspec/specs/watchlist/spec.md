@@ -148,7 +148,7 @@ The title MUST exist, or the response SHALL be `404` with code `not_found`. Non-
 - **THEN** the response is `404` with code `not_found`
 
 ### Requirement: Reminders end when a title leaves its last list
-Removing a title from a list, by any endpoint, or deleting a list SHALL remove the title's reminders only when the title is then on none of the user's lists. Otherwise its reminders SHALL remain.
+Removing a title from a list, by any endpoint, or deleting a list SHALL remove the title's reminders and preferred platform only when the title is then on none of the user's lists. Otherwise both SHALL remain.
 
 #### Scenario: Remove keeps reminders while on another list
 - **WHEN** a user removes a title with reminders from the default list, and the title is also on their "Kids" list
@@ -157,6 +157,21 @@ Removing a title from a list, by any endpoint, or deleting a list SHALL remove t
 #### Scenario: Delete a list
 - **WHEN** a user deletes "Kids", which holds title 42 with reminders, and title 42 is on no other list
 - **THEN** the list, its entries and title 42's reminders are deleted
+
+### Requirement: List lookups
+Reads for the signed-in user's own lists:
+- `GET /api/lists/<id>` SHALL return one list with its entries.
+- `GET /api/lists?title_id=<id>` SHALL add `contains` to each list.
+- `GET /api/watchlist?scope=all` SHALL return entries from every list.
+- `GET /api/watchlist?ids_only=1` SHALL return `title_ids`, `default_ids` and `other_ids`.
+
+#### Scenario: Picker ticks
+- **WHEN** title 42 is on "Kids" only and the user calls `GET /api/lists?title_id=42`
+- **THEN** "Kids" has `contains` true and every other list has `contains` false
+
+#### Scenario: Another user's list by id
+- **WHEN** user A calls `GET /api/lists/<id>` for a list owned by user B
+- **THEN** the response is `404` with code `not_found`
 
 ### Requirement: Lists are private to their owner
 A list SHALL be readable and changeable only by the user who owns it. A request naming another user's list, or a list that does not exist, SHALL return `404` with code `not_found`, so list ids do not reveal whether another user's list exists.
