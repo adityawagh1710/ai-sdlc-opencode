@@ -5,7 +5,7 @@
 # GO_IMAGE falls back to golang:1.26-bookworm if a 1.27 image is unavailable (docs/deployment.md);
 # the default tag is pinned by digest, so an override must drop the digest too.
 ARG GO_IMAGE=golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
-ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+ARG NODE_IMAGE=node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 
 # Modules download here: the Go image has CA certificates, the slim Node image doesn't.
 FROM ${GO_IMAGE} AS go
