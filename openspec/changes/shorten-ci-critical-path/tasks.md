@@ -39,5 +39,5 @@ Each task is test-first: write the test, confirm it fails on the current code, i
 
 ## 4. Verify
 
-- [ ] 4.1 Run lint, format check, typecheck, the Vitest suite with coverage, `npm run coverage:go`, and `actionlint`. Open the pull request. CI must be green, with both Lighthouse legs and every e2e shard passing.
-- [ ] 4.2 Compare that run's job times with #44's: e2e shards, `perf-signed-out` legs and wall clock. Record the numbers and any shard imbalance in the pull request.
+- [x] 4.1 Run lint, format check, typecheck, the Vitest suite with coverage, `npm run coverage:go`, and `actionlint`. Open the pull request. CI must be green, with both Lighthouse legs and every e2e shard passing.
+- [x] 4.2 Compare that run's job times with #44's: e2e shards, `perf-signed-out` legs and wall clock. Record the numbers and any shard imbalance in the pull request.
