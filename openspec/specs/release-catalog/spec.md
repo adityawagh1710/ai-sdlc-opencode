@@ -157,7 +157,7 @@ Each release SHALL have a `status` of `upcoming`, `released` or `stale`. A `day`
 - **THEN** its status is `released`, and its title is excluded from the default listing unless another of its releases is upcoming or the request's window covers it
 
 ### Requirement: Read responses support HTTP caching
-List, suggestion and detail responses SHALL include an `ETag` derived from the catalog data version and the normalised request. They SHALL also include `Cache-Control: public, max-age=60, stale-while-revalidate=600`. A request whose `If-None-Match` matches the current ETag SHALL receive `304` with no body.
+List, suggestion and detail responses SHALL include an `ETag` derived from the catalog data version and the normalised request. They SHALL also include `Cache-Control: public, max-age=60, stale-while-revalidate=600`. A request whose `If-None-Match` matches the current ETag SHALL receive `304` with no body. `If-None-Match: *` SHALL match only an existing title, so an unknown title still gets `404`.
 
 #### Scenario: Unchanged data
 - **WHEN** a client repeats a list request with `If-None-Match` set to the ETag it received, and no sync has run since
@@ -166,6 +166,10 @@ List, suggestion and detail responses SHALL include an `ETag` derived from the c
 #### Scenario: Data changed
 - **WHEN** a sync changes the catalog and the client repeats the request with the old ETag
 - **THEN** the response is `200` with a new ETag
+
+#### Scenario: Wildcard validator for an unknown title
+- **WHEN** a client requests `GET /api/releases/99999999` with `If-None-Match: *`
+- **THEN** the response is `404` with code `not_found`, not `304`
 
 ### Requirement: Read latency budget
 With a catalog of 10,000 titles and 20,000 releases, the p95 latency SHALL be under 50 ms for filtered list and search queries. Suggestion queries SHALL have a p95 under 20 ms. Both SHALL be measured in CI at the data layer. Because shared CI runners are noisy, CI SHALL enforce these budgets with at most 2x headroom; a local run enforces them as written.

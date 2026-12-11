@@ -66,7 +66,7 @@ When a release date changes, unsent reminders SHALL be rescheduled. The next ema
 - **THEN** its pending reminders are not sent while it remains stale
 
 ### Requirement: Hourly sending job
-`POST /api/admin/reminders` SHALL require the jobs bearer token, compared in constant time. It SHALL send every reminder due at or before now. Each reminder SHALL be sent at most once per (reminder, target date). A run that crashes or is retried SHALL NOT send duplicates. Concurrent runs SHALL be prevented, with `409` `job_running`.
+`POST /api/admin/reminders` SHALL require the jobs bearer token, compared in constant time. It SHALL send every reminder due at or before now. Each reminder SHALL be sent at most once per (reminder, target date). A run that crashes or is retried SHALL NOT send duplicates. Concurrent runs SHALL be prevented, with `409` `job_running`. A failure for one user SHALL NOT stop the run for other users or skip delivery; the run SHALL still report the failure.
 
 #### Scenario: Retry after crash
 - **WHEN** a run crashes after queuing emails and the job is called again
@@ -80,6 +80,10 @@ When a release date changes, unsent reminders SHALL be rescheduled. The next ema
 - **WHEN** the job is called with the sync token
 - **THEN** the response is `401`, and nothing is sent
 
+#### Scenario: One user's failure
+- **WHEN** queuing the digest for one user fails during a run, and two other users also have reminders due
+- **THEN** the other two users' digests are queued and delivered in that run, and the job reports the failure
+
 ### Requirement: Digest and daily cap
 All of a user's reminders due in the same run SHALL be sent as one email listing each title. A user SHALL receive at most 5 reminder emails per IST day. Reminders beyond the cap SHALL go into the next day's first digest, and SHALL NOT be dropped.
 
@@ -90,6 +94,10 @@ All of a user's reminders due in the same run SHALL be sent as one email listing
 #### Scenario: Cap reached
 - **WHEN** a user has already received 5 reminder emails today and another reminder is due
 - **THEN** it is sent in the first digest after 00:00 IST
+
+#### Scenario: Deferred reminder after its title changes
+- **WHEN** a reminder deferred by the cap belongs to a title whose release is updated before the next IST day, without its date moving
+- **THEN** it is still sent in the first digest after 00:00 IST, not skipped
 
 ### Requirement: Reminder email content
 Each reminder email SHALL list, for each title: the name (with season), platform, IST date, any date-change or date-announced note, and a link to its detail page. Each email SHALL include a one-click unsubscribe link and `List-Unsubscribe` plus `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. Text from outside sources SHALL be escaped.
@@ -122,6 +130,17 @@ Every queued email, including reminders and sign-in codes, SHALL be sent at most
 #### Scenario: Unknown outcome is not resent
 - **WHEN** an email has been in the sending state for longer than its lease
 - **THEN** the next delivery run marks it failed and does not send it
+### Requirement: Delivery runs that stop early keep unattempted emails queued
+A delivery run that stops early, for example when its deadline passes, SHALL leave every email it has not attempted queued for the next run. An email it did send SHALL be recorded as sent.
+
+#### Scenario: Run stops before reaching an email
+- **WHEN** a delivery run's deadline passes after it has sent the first of three queued emails
+- **THEN** the first is recorded as sent, and the other two are sent by the next run, not marked failed
+
+#### Scenario: Run stops during a send
+- **WHEN** a delivery run's deadline passes while an email is being handed to the mail server
+- **THEN** that email's outcome is unknown: it is not retried, and once its send lease has passed it is marked failed
+
 ### Requirement: Overdue and suppressed reminders
 A reminder still unsent more than 24 hours after it was due SHALL be marked `skipped` and never sent, so a machine that was off for days does not send stale reminders. A reminder marked `suppressed` while the user had reminder emails off SHALL stay suppressed when emails are turned back on. Reminders due after re-enabling SHALL be sent as usual.
 

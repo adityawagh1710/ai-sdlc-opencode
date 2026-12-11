@@ -146,3 +146,14 @@ The server secret SHALL be rotatable without signing anyone out of a pending cod
 #### Scenario: Invalid previous secret
 - **WHEN** `AUTH_SECRET_PREVIOUS` equals `AUTH_SECRET` or is shorter than 32 bytes
 - **THEN** the app refuses to start and names the variable
+
+### Requirement: Sign-in screens recover from errors in place
+After an error on the email step, the fields SHALL keep what the user entered. After a wrong code, the code boxes SHALL be cleared and focus SHALL return to the first box.
+
+#### Scenario: Email step keeps its values after an error
+- **WHEN** a user submits the sign-up form with email, display name and consent, and the request fails
+- **THEN** the error is shown, and the email, display name and consent box still hold what the user entered
+
+#### Scenario: Wrong code returns focus
+- **WHEN** a keyboard user enters a wrong code
+- **THEN** the boxes are cleared, and focus is on the first box
