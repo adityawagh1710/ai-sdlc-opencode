@@ -24,7 +24,7 @@ Each task is test-first: write the test, confirm it fails on the current code, i
 
 - [x] 4.1 Run the axe e2e test (`e2e/ui/a11y.spec.ts`, which covers `/calendar` with a day selected) in both themes, with no serious or critical violations, and check that the calendar keyboard e2e test still passes.
 - [x] 4.2 Run lint, `format:check`, typecheck, and the full Vitest suite with coverage at or above 80%. Run `coverage:go` to confirm Go coverage is still at or above 80%.
-- [ ] 4.3 Open the PR and confirm the full CI pipeline is green, including the Lighthouse budgets for `/calendar` and the e2e shards. Commit no secrets, `.env` files or `data/releases.db`.
+- [x] 4.3 Open the PR and confirm the full CI pipeline is green, including the Lighthouse budgets for `/calendar` and the e2e shards. Commit no secrets, `.env` files or `data/releases.db`.
 
 ## Workflow follow-up
 
