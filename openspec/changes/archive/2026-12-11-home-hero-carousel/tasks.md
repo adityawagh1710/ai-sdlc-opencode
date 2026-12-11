@@ -40,7 +40,7 @@ Each task is test-first: write the test, confirm it fails on the current code, i
 
 ## 4. End-to-end tests (D8)
 
-- [ ] 4.1 Add Playwright tests in `e2e/ui/home-carousel.spec.ts` against the production build. Behaviour tests use the main app's seed data. Image and layout tests use a dedicated seeded app (`carouselPort`) whose titles the test gives TMDB-style image URLs, and they fulfil `/_next/image` requests with a local fixture image. Tests:
+- [x] 4.1 Add Playwright tests in `e2e/ui/home-carousel.spec.ts` against the production build. Behaviour tests use the main app's seed data. Image and layout tests use a dedicated seeded app (`carouselPort`) whose titles the test gives TMDB-style image URLs, and they fulfil `/_next/image` requests with a local fixture image. Tests:
   - slide order and the five-slide cap;
   - keyboard next and slide buttons, with focus and `aria-current`;
   - auto-advance after 7 s, using Playwright's clock;
@@ -54,4 +54,4 @@ Each task is test-first: write the test, confirm it fails on the current code, i
 
 ## 5. Verify
 
-- [ ] 5.1 Run `npm run lint`, `npm run format:check`, `npm run typecheck`, the Vitest suite with coverage, `npm run coverage:go`, `npm audit --audit-level=high` and `npm run vuln:go`. Coverage must be at least 80% for Go and TS. Open the pull request. The full CI pipeline must be green, including both Lighthouse legs, every e2e shard and the bundle budget.
+- [x] 5.1 Run `npm run lint`, `npm run format:check`, `npm run typecheck`, the Vitest suite with coverage, `npm run coverage:go`, `npm audit --audit-level=high` and `npm run vuln:go`. Coverage must be at least 80% for Go and TS. Open the pull request. The full CI pipeline must be green, including both Lighthouse legs, every e2e shard and the bundle budget.
