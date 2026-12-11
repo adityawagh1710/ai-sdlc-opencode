@@ -54,16 +54,15 @@ export function groupTitles<T extends Pick<TitleSummary, 'releases'>>(
   return out
 }
 
-// pickHero returns the most popular title releasing (exact date) in the next
-// 7 IST days, breaking ties by lower id, or null when there is none.
-export function pickHero<T extends Pick<TitleSummary, 'id' | 'popularity' | 'releases'>>(
+// pickHeroes returns up to `limit` titles releasing (exact date) in the next 7 IST
+// days, most popular first, breaking ties by lower id.
+export function pickHeroes<T extends Pick<TitleSummary, 'id' | 'popularity' | 'releases'>>(
   titles: readonly T[],
   now: number,
-): T | null {
-  let hero: T | null = null
-  for (const t of titles) {
-    if (bucketOf(t, now) !== 'week') continue
-    if (!hero || t.popularity > hero.popularity || (t.popularity === hero.popularity && t.id < hero.id)) hero = t
-  }
-  return hero
+  limit: number,
+): T[] {
+  return titles
+    .filter((t) => bucketOf(t, now) === 'week')
+    .sort((a, b) => b.popularity - a.popularity || a.id - b.id)
+    .slice(0, Math.max(0, limit))
 }

@@ -5,14 +5,15 @@ test.use(uiClient)
 
 const row = (page: Page, name: string) => page.getByRole('region', { name })
 
-test('hero shows the most popular title releasing this week', async ({ page }) => {
+test('the hero leads with the most popular title releasing this week', async ({ page }) => {
   await page.goto('/')
   // Seed: Code Saffron S3 (95.3, +3 days) beats Monsoon Protocol (92.5) and Circuit of Stars (88).
-  const hero = page.getByRole('region', { name: 'Code Saffron · Season 3' })
-  await expect(hero).toBeVisible()
-  await expect(hero.getByText('JioHotstar')).toBeVisible()
-  await expect(hero.getByRole('timer')).toHaveText(/^in (\d+d )?\d+h \d+m$/)
-  await expect(hero.locator('img').first()).toHaveAttribute('fetchpriority', 'high')
+  const hero = page.getByRole('region', { name: 'Most anticipated this week' })
+  const first = hero.getByRole('group', { name: '1 of 5' })
+  await expect(first.getByRole('heading', { name: 'Code Saffron · Season 3' })).toBeVisible()
+  await expect(first.getByText('JioHotstar')).toBeVisible()
+  await expect(first.getByRole('timer')).toHaveText(/^in (\d+d )?\d+h \d+m$/)
+  await expect(first.locator('img').first()).toHaveAttribute('fetchpriority', 'high')
 })
 
 test('rows group titles by IST week, month and later', async ({ page }) => {

@@ -22,6 +22,7 @@ const title: TitleSummary = {
   type: 'series',
   season: 2,
   poster_url: null,
+  backdrop_url: null,
   releases: [release],
   genres: [],
   languages: [],
@@ -46,7 +47,6 @@ test('dates preserve precision and platform chips fall back to a neutral colour'
   expect(render(<PlatformChip platform="unknown" />)).toContain('--color-platform-others')
 })
 test('skeletons reserve hero and poster geometry', () => {
-  expect(render(<CardSkeleton hero />)).toContain('aspect-video')
   expect(render(<CardSkeleton />)).toContain('aspect-[2/3]')
 })
 test('actions add one corner slot and leave the rest of the card unchanged', () => {

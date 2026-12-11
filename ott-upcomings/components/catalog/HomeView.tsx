@@ -1,13 +1,13 @@
 import type { TitleSummary } from '@/app/_preview/types'
-import { BUCKET_TITLES, groupTitles, pickHero, type Bucket } from '@/lib/catalog/group'
-import { Hero } from './Hero'
+import { BUCKET_TITLES, groupTitles, pickHeroes, type Bucket } from '@/lib/catalog/group'
+import { Hero, HeroSkeleton } from './Hero'
 import { EmptyState } from './States'
-import { CardSkeleton } from './TitleCard'
 import { RowSkeleton, TitleRow } from './TitleRow'
 
 const BUCKETS: Bucket[] = ['week', 'month', 'later']
+const HERO_LIMIT = 5
 
-// HomeView lays out the hero (when a title releases this week) and the
+// HomeView lays out the hero carousel (when titles release this week) and the
 // non-empty IST rows in order; with no titles it shows the empty state.
 export function HomeView({ titles, now }: { titles: readonly TitleSummary[]; now: number }) {
   if (titles.length === 0) {
@@ -19,11 +19,11 @@ export function HomeView({ titles, now }: { titles: readonly TitleSummary[]; now
       />
     )
   }
-  const hero = pickHero(titles, now)
+  const heroes = pickHeroes(titles, now, HERO_LIMIT)
   const groups = groupTitles(titles, now)
   return (
     <>
-      {hero && <Hero title={hero} now={now} />}
+      <Hero titles={heroes} now={now} />
       {BUCKETS.filter((b) => groups[b].length > 0).map((b) => (
         <TitleRow key={b} id={`row-${b}`} heading={BUCKET_TITLES[b]} titles={groups[b]} now={now} />
       ))}
@@ -34,9 +34,7 @@ export function HomeView({ titles, now }: { titles: readonly TitleSummary[]; now
 export function HomeSkeleton() {
   return (
     <div aria-hidden="true" className="grid gap-12">
-      <div className="w-full max-w-xl">
-        <CardSkeleton hero />
-      </div>
+      <HeroSkeleton />
       <RowSkeleton />
       <RowSkeleton />
     </div>

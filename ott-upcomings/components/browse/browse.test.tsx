@@ -22,6 +22,7 @@ const item = (id: number, name: string): TitleSummary => ({
   languages: ['hi'],
   genres: ['drama'],
   poster_url: null,
+  backdrop_url: null,
   popularity: 1,
   metadata_source: 'seed',
   releases: [

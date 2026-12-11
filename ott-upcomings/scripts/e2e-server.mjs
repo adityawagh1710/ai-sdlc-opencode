@@ -154,10 +154,22 @@ const staleDir = join(tmpdir(), `ott-e2e-stale-${fakes.stalePort}`)
 rmSync(staleDir, { recursive: true, force: true })
 mkdirSync(staleDir)
 app(fakes.stalePort, { SEED_DEV_DATA: '1', DATABASE_PATH: join(staleDir, 'releases.db') })
+// Carousel imagery app: seeded, at a known database path so e2e/ui/home-carousel.spec.ts
+// can give its titles TMDB-style poster and backdrop URLs without touching the main app.
+const carouselDir = join(tmpdir(), `ott-e2e-carousel-${fakes.carouselPort}`)
+rmSync(carouselDir, { recursive: true, force: true })
+mkdirSync(carouselDir)
+app(fakes.carouselPort, { SEED_DEV_DATA: '1', DATABASE_PATH: join(carouselDir, 'releases.db') })
 await Promise.all([
-  ...[fakes.syncPort, fakes.uiSyncPort, fakes.noKeysPort, fakes.emptyPort, fakes.stalePort, fakes.remindPort].map((p) =>
-    waitFor(`http://127.0.0.1:${p}/api/health`),
-  ),
+  ...[
+    fakes.syncPort,
+    fakes.uiSyncPort,
+    fakes.noKeysPort,
+    fakes.emptyPort,
+    fakes.stalePort,
+    fakes.remindPort,
+    fakes.carouselPort,
+  ].map((p) => waitFor(`http://127.0.0.1:${p}/api/health`)),
   waitFor(`http://127.0.0.1:${fakes.brokenPort}/api/health`, (status) => status === 503),
 ])
 // The main app starts last: Playwright waits for its health check.

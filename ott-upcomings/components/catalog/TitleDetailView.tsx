@@ -1,10 +1,10 @@
 import { Play } from 'lucide-react'
-import Image from 'next/image'
 import type { ReactNode } from 'react'
 import type { Release, TitleDetail } from '@/app/_preview/types'
 import { genreLabel, languageLabel } from '@/lib/catalog/labels'
 import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
+import { HeroBackdrop } from './HeroBackdrop'
 import { ExternalLink } from './ExternalLink'
 import { SourceLabel } from './SourceLabel'
 import { PlatformChip, PosterImage, ReleaseDate, seasonLabel } from './TitleCard'
@@ -35,17 +35,7 @@ export function TitleDetailView({ title, now, reminders }: TitleDetailViewProps)
   return (
     <article className="grid gap-10">
       <header className="relative isolate overflow-hidden rounded-[1.5rem] border border-border/60 bg-muted">
-        {title.backdrop_url && (
-          <Image
-            src={title.backdrop_url}
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="-z-10 object-cover opacity-40"
-          />
-        )}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/80 to-background/30" />
+        <HeroBackdrop src={title.backdrop_url} priority />
         <div className="grid items-end gap-6 p-6 sm:grid-cols-[minmax(0,220px)_1fr] sm:p-10">
           <div className="w-36 sm:w-full">
             <PosterImage src={title.poster_url} priority={!title.backdrop_url} sizes="(max-width: 640px) 40vw, 220px" />

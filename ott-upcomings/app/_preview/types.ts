@@ -20,6 +20,7 @@ export interface TitleSummary {
   languages: string[]
   genres: string[]
   poster_url: string | null
+  backdrop_url: string | null
   popularity: number
   metadata_source: string
   releases: Release[]
@@ -36,7 +37,6 @@ export interface ListResponse {
 export interface TitleDetail extends TitleSummary {
   synopsis: string
   cast: string[]
-  backdrop_url: string | null
   trailer_url: string | null
   releases: Release[]
 }

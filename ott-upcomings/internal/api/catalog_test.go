@@ -98,6 +98,7 @@ func TestListErrors(t *testing.T) {
 		"/api/releases?platform=hulu-fake":             400,
 		"/api/releases?orderBy=title":                  400,
 		"/api/releases?page_size=500":                  400,
+		"/api/releases?page_size=0":                    400,
 		"/api/releases?q=%zz":                          400,
 		"/api/releases?q=" + strings.Repeat("a", 3000): 414,
 	} {

@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { Release } from '@/app/_preview/types'
-import { bucketOf, earliestUpcoming, groupTitles, istDay, pickHero } from './group'
+import { bucketOf, earliestUpcoming, groupTitles, istDay, pickHeroes } from './group'
 
 const rel = (release_date: string | null, date_precision: Release['date_precision'] = 'day'): Release => ({
   platform: 'netflix',
@@ -50,25 +50,83 @@ describe('bucketOf', () => {
   })
 })
 
-describe('pickHero', () => {
-  test('picks the most popular title releasing this week', () => {
+describe('pickHeroes', () => {
+  const thisWeek = (day: number) => rel(`2026-12-${String(day).padStart(2, '0')}T00:00:00Z`)
+
+  test('orders titles releasing this week by popularity, highest first', () => {
     const titles = [
-      title(1, 10, rel('2026-12-10T00:00:00Z')),
-      title(2, 50, rel('2026-12-11T00:00:00Z')),
-      title(3, 30, rel('2026-12-12T00:00:00Z')),
+      title(1, 10, thisWeek(10)),
+      title(2, 50, thisWeek(11)),
+      title(3, 30, thisWeek(12)),
       title(4, 99, rel('2026-12-25T00:00:00Z')),
     ]
-    expect(pickHero(titles, NOW)?.id).toBe(2)
+    expect(pickHeroes(titles, NOW, 5).map((t) => t.id)).toEqual([2, 3, 1])
+  })
+
+  test('keeps only the five most popular of eight candidates', () => {
+    const titles = [10, 80, 30, 70, 20, 60, 40, 50].map((pop, i) => title(i + 1, pop, thisWeek(10 + (i % 5))))
+    expect(pickHeroes(titles, NOW, 5).map((t) => t.popularity)).toEqual([80, 70, 60, 50, 40])
   })
 
   test('ties break by lower id', () => {
-    const titles = [title(7, 5, rel('2026-12-10T00:00:00Z')), title(3, 5, rel('2026-12-10T00:00:00Z'))]
-    expect(pickHero(titles, NOW)?.id).toBe(3)
+    const titles = [title(7, 5, thisWeek(10)), title(3, 5, thisWeek(10)), title(5, 5, thisWeek(11))]
+    expect(pickHeroes(titles, NOW, 5).map((t) => t.id)).toEqual([3, 5, 7])
   })
 
-  test('no hero without an exact release this week', () => {
-    expect(pickHero([title(1, 99, rel('2026-12-01T00:00:00Z', 'month'))], NOW)).toBeNull()
+  test('month precision, TBA and later titles are not candidates', () => {
+    const titles = [
+      title(1, 99, rel('2026-12-01T00:00:00Z', 'month')),
+      title(2, 98, rel(null, 'tba')),
+      title(3, 97, rel('2026-12-16T10:00:00Z')),
+    ]
+    expect(pickHeroes(titles, NOW, 5)).toEqual([])
   })
+})
+
+/** The single-hero choice before the carousel: the most popular candidate, lower id on ties. */
+function soleHero<T extends { id: number; popularity: number; releases: Release[] }>(titles: T[], now: number) {
+  let hero: T | null = null
+  for (const t of titles) {
+    if (bucketOf(t, now) !== 'week') continue
+    if (!hero || t.popularity > hero.popularity || (t.popularity === hero.popularity && t.id < hero.id)) hero = t
+  }
+  return hero
+}
+
+test('property: heroes are eligible, sorted, capped, and led by the single-hero choice', () => {
+  const titleArb = fc.record({
+    id: fc.integer({ min: 1, max: 40 }),
+    popularity: fc.integer({ min: 0, max: 5 }),
+    releases: fc.array(
+      fc
+        .record({
+          release_date: fc.option(
+            fc
+              .integer({ min: Date.parse('2026-12-01'), max: Date.parse('2027-01-31') })
+              .map((ms) => new Date(ms).toISOString()),
+          ),
+          date_precision: fc.constantFrom('day', 'month', 'tba') as fc.Arbitrary<Release['date_precision']>,
+        })
+        .map((r) => ({ ...rel(r.release_date, r.date_precision) })),
+      { maxLength: 3 },
+    ),
+  })
+  fc.assert(
+    fc.property(
+      fc.uniqueArray(titleArb, { selector: (t) => t.id, maxLength: 12 }),
+      fc.integer({ min: 0, max: 6 }),
+      (titles, limit) => {
+        const heroes = pickHeroes(titles, NOW, limit)
+        expect(heroes.length).toBeLessThanOrEqual(limit)
+        expect(heroes.every((h) => bucketOf(h, NOW) === 'week')).toBe(true)
+        for (let i = 1; i < heroes.length; i++) {
+          const [a, b] = [heroes[i - 1], heroes[i]]
+          expect(a && b && (a.popularity > b.popularity || (a.popularity === b.popularity && a.id < b.id))).toBe(true)
+        }
+        if (limit > 0) expect(heroes[0] ?? null).toBe(soleHero(titles, NOW))
+      },
+    ),
+  )
 })
 
 test('property: every title lands in exactly one bucket', () => {

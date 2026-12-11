@@ -40,6 +40,7 @@ function titleOn(iso: string, { id = 7, name = 'Pushpa 3', platform = 'zee5' } =
     languages: ['te'],
     genres: ['action'],
     poster_url: null,
+    backdrop_url: null,
     popularity: 1,
     metadata_source: 'tmdb',
     releases: [{ platform, release_date: iso, date_precision: 'day', status: 'upcoming', source: 'tmdb' }],
