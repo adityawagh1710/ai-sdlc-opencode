@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 
-export const ADVANCE_MS = 7000
+export const ADVANCE_MS = 2000
 const VISIBLE_RATIO = 0.6
 const CONTROL =
   'grid size-10 place-items-center rounded-full border border-border bg-background/85 text-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -49,7 +49,7 @@ export function DeferUntilMoved({ defer, fallback = null, children }: DeferUntil
 }
 
 // HeroCarousel turns server-rendered slides into a WAI-ARIA carousel: previous, next and
-// slide buttons, swiping, and a 7 s rotation that pauses on hover, focus and hidden pages
+// slide buttons, swiping, and a 2 s rotation that pauses on hover, focus and hidden pages
 // and stops after any interaction (or from the start under reduced motion) until play.
 export function HeroCarousel({ labels, children }: { labels: readonly string[]; children: ReactNode }) {
   const track = useRef<HTMLDivElement>(null)

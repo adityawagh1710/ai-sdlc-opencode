@@ -60,7 +60,8 @@ const current = () =>
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 const track = () => screen.getAllByTestId('slide')[0]?.parentElement as HTMLElement
 
-test('advances every 7 seconds and wraps to the first slide', () => {
+test('advances every 2 seconds and wraps to the first slide', () => {
+  expect(ADVANCE_MS).toBe(2000)
   mount()
   expect(current()).toBe(1)
   wait(ADVANCE_MS - 1)

@@ -8,7 +8,7 @@ import { expectNoSeriousAxeViolations, pickTheme, uiClient, waitForHydration } f
 test.use(uiClient)
 
 const carouselApp = `http://127.0.0.1:${fakes.carouselPort}`
-const ADVANCE_MS = 7000
+const ADVANCE_MS = 2000
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
@@ -77,7 +77,7 @@ test('keyboard: Enter on next shows slide 2, marks it current and keeps focus', 
   await expect(hero(page).getByRole('group', { name: '4 of 5' })).toBeVisible()
 })
 
-test('auto-advances every 7 seconds, pauses while focused, and stops after a control', async ({ page }) => {
+test('auto-advances every 2 seconds, pauses while focused, and stops after a control', async ({ page }) => {
   await page.clock.install()
   await page.goto('/')
   const play = hero(page).getByRole('button', { name: 'Pause slideshow' })

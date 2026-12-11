@@ -48,10 +48,10 @@ A hero carousel of two or more slides SHALL offer a pause or play button, previo
 - **THEN** the hero's height and the position of the rows below it do not change
 
 ### Requirement: Hero carousel motion
-A hero carousel of two or more slides SHALL advance every 7 seconds, wrapping from the last slide to the first. It SHALL pause while the pointer is over it, while focus is inside it, and while the page is hidden. It SHALL stop once the user activates any carousel control or swipes, until the user presses play. It SHALL never advance on its own when the user prefers reduced motion. While advancing on its own, slide changes SHALL NOT be announced to screen readers.
+A hero carousel of two or more slides SHALL advance every 2 seconds, wrapping from the last slide to the first. It SHALL pause while the pointer is over it, while focus is inside it, and while the page is hidden. It SHALL stop once the user activates any carousel control or swipes, until the user presses play. It SHALL never advance on its own when the user prefers reduced motion. While advancing on its own, slide changes SHALL NOT be announced to screen readers.
 
 #### Scenario: Auto-advance
-- **WHEN** the home page shows a three-slide carousel and the user does nothing for 7 seconds
+- **WHEN** the home page shows a three-slide carousel and the user does nothing for 2 seconds
 - **THEN** the second slide is shown
 
 #### Scenario: Pause on focus
