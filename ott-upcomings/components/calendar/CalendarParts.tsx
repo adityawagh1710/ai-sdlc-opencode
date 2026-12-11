@@ -126,7 +126,6 @@ interface DayListProps {
 }
 
 export function DayList({ state, day, list, highlighted }: DayListProps) {
-  const pages = Math.max(1, Math.ceil(list.total / list.page_size))
   return (
     <section aria-labelledby="calendar-day" className="grid gap-4">
       <h2 id="calendar-day" className="text-xl font-semibold">
@@ -148,23 +147,7 @@ export function DayList({ state, day, list, highlighted }: DayListProps) {
           </ul>
         </>
       )}
-      {pages > 1 && (
-        <nav aria-label="Day pagination" className="flex items-center justify-center gap-4">
-          {list.page > 1 && (
-            <Link href={calendarHref({ ...state, page: list.page - 1 })} className={pill} rel="prev" scroll={false}>
-              Previous
-            </Link>
-          )}
-          <span className="text-sm text-muted-foreground" aria-current="page">
-            Page {list.page} of {pages}
-          </span>
-          {list.page < pages && (
-            <Link href={calendarHref({ ...state, page: list.page + 1 })} className={pill} rel="next" scroll={false}>
-              Next
-            </Link>
-          )}
-        </nav>
-      )}
+      <DayPages state={state} list={list} />
     </section>
   )
 }
@@ -198,18 +181,19 @@ interface WeekStripProps {
   state: CalendarState
   today: string
   anchor: string
+  week: readonly string[]
   counts: Readonly<Record<string, number>>
   highlightedDays?: ReadonlySet<string>
 }
 
 /** Seven day links with their counts; it sticks under the header so the week stays in reach while the list scrolls. */
-function WeekStrip({ state, today, anchor, counts, highlightedDays }: WeekStripProps) {
+function WeekStrip({ state, today, anchor, week, counts, highlightedDays }: WeekStripProps) {
   return (
     <ol
       aria-label="Week"
       className="sticky top-[var(--header-h,4rem)] z-20 -mx-gutter grid grid-cols-7 gap-1 border-b border-border/60 bg-background/90 px-gutter py-2 backdrop-blur"
     >
-      {weekOf(anchor).map((d) => {
+      {week.map((d) => {
         const n = counts[d] ?? 0
         const hl = highlightedDays?.has(d) ?? false
         const label = dayLabel(d, n, { isToday: d === today, isHighlighted: hl, prefix: longDay(d).slice(0, 3) })
@@ -270,7 +254,7 @@ function AgendaDay({
 }
 
 /** Previous and next links for a selected day's titles, when they span more than one page. */
-function AgendaPages({ state, list }: { state: CalendarState; list: ListResponse }) {
+function DayPages({ state, list }: { state: CalendarState; list: ListResponse }) {
   const pages = Math.max(1, Math.ceil(list.total / list.page_size))
   if (pages <= 1) return null
   return (
@@ -295,13 +279,20 @@ function AgendaPages({ state, list }: { state: CalendarState; list: ListResponse
 /** The phone layout: a sticky week strip, then the selected day's titles, or with no day selected the week's by day. */
 export function WeekAgenda({ state, today, counts, list, highlightedDays, highlightedTitles }: WeekAgendaProps) {
   const anchor = anchorDay(state, today)
-  const days = state.day ? [state.day] : weekOf(anchor)
+  const week = weekOf(anchor)
+  const days = state.day ? [state.day] : week
   const byDay = titlesByDay(days, list.items)
   const withTitles = days.filter((d) => (byDay.get(d)?.length ?? 0) > 0)
-  const week = weekOf(anchor)
   return (
     <section aria-label="Week agenda" className="grid gap-4">
-      <WeekStrip state={state} today={today} anchor={anchor} counts={counts} highlightedDays={highlightedDays} />
+      <WeekStrip
+        state={state}
+        today={today}
+        anchor={anchor}
+        week={week}
+        counts={counts}
+        highlightedDays={highlightedDays}
+      />
       {withTitles.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {state.day ? 'No releases on this day' : 'No releases this week'}
@@ -311,7 +302,7 @@ export function WeekAgenda({ state, today, counts, list, highlightedDays, highli
         <AgendaDay key={d} day={d} titles={byDay.get(d) ?? []} highlighted={highlightedTitles} />
       ))}
       {state.day ? (
-        <AgendaPages state={state} list={list} />
+        <DayPages state={state} list={list} />
       ) : (
         list.total > list.items.length && (
           <Link

@@ -153,15 +153,31 @@ test.describe('phone width', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
-  test('a selected day shows only that day, and the week strip stays in view while scrolling', async ({ page }) => {
+  test('tapping a strip day lists only that day, under a strip that stays below the header', async ({ page }) => {
     const busy = await busyDay(page.request)
-    await page.goto(`/calendar?month=${busy.month}&day=${busy.day}`)
+    const monday =
+      Date.parse(`${busy.day}T00:00:00Z`) - ((new Date(`${busy.day}T00:00:00Z`).getUTCDay() + 6) % 7) * 864e5
+    const other = new Date(monday + (busy.day === new Date(monday).toISOString().slice(0, 10) ? 864e5 : 0))
+      .toISOString()
+      .slice(0, 10)
+    await page.goto(`/calendar?month=${other.slice(0, 7)}&day=${other}`)
+    const week = page.getByRole('list', { name: 'Week' })
+    const busyLink = week.getByRole('link', { name: new RegExp(`, ${longDay(busy.day)}`) })
+    await waitForHydration(busyLink)
+    await busyLink.click()
+    await expect(page).toHaveURL(new RegExp(`day=${busy.day}`))
     const agenda = page.getByRole('region', { name: 'Week agenda' })
     await expect(agenda.locator('h3[id^="agenda-"]')).toHaveCount(1)
     await expect(agenda.getByRole('heading', { level: 3, name: longDay(busy.day) })).toBeVisible()
-    const week = page.getByRole('list', { name: 'Week' })
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-    await expect(week).toBeInViewport()
+    await expect(agenda.getByRole('link', { name: busy.title }).first()).toBeVisible()
+
+    await page.setViewportSize({ width: 360, height: 400 })
+    const header = page.locator('#site-header')
+    const headerHeight = (await header.boundingBox())?.height ?? 0
+    const natural = (await week.boundingBox())?.y ?? 0
+    await page.evaluate((y) => window.scrollTo(0, y), natural - headerHeight + 24)
+    const strip = await week.boundingBox()
+    expect(strip && Math.abs(strip.y - headerHeight) <= 1, JSON.stringify({ headerHeight, natural, strip })).toBe(true)
   })
 
   test('month buttons show only their arrows, on one line', async ({ page }) => {

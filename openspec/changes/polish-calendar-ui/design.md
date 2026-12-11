@@ -76,7 +76,7 @@ From 1280 px, the page lays out the grid and the day list in two columns, with t
 
 ### D7. Sticky week strip and month buttons
 
-- **Week strip:** below 640 px it is `sticky` at the top of the viewport. The calendar's filter row is not sticky (D3), so only one bar sticks on a phone.
+- **Week strip:** below 640 px it is `sticky` at the top of the viewport. The calendar's filter row is not sticky (D3), so only one bar sticks on a phone. The site header wraps to several rows on a phone, so a small client component publishes its real height as `--header-h`, and every sticky bar sits just below it.
 - **Month buttons:** below 640 px the visible "Previous month" and "Next month" text is visually hidden. The text stays in the link, so the accessible names are unchanged and the arrows remain.
 
 ## Risks / Trade-offs

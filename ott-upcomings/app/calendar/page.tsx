@@ -96,9 +96,13 @@ async function MonthView({ state, today }: { state: CalendarState; today: string
 }
 
 /** Day counts for every month the week touches, so the strip is right across a month boundary. */
-async function loadWeekCounts(state: CalendarState, days: string[], today: string): Promise<Record<string, number>> {
+async function loadWeekCounts(
+  state: CalendarState,
+  days: readonly string[],
+  today: string,
+): Promise<Record<string, number>> {
   const months = await Promise.all(agendaMonths(days, today).map((month) => loadCounts({ ...state, month })))
-  return Object.assign({}, ...months)
+  return Object.fromEntries(months.flatMap((m) => Object.entries(m)))
 }
 
 async function AgendaView({ state, today }: { state: CalendarState; today: string }) {

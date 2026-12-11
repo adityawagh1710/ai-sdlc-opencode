@@ -122,8 +122,11 @@ describe('CalendarGrid', () => {
       />,
     )
     expect(cell('2026-12-04').dataset.tier).toBe('4')
+    expect(cell('2026-12-04').className).toContain('bg-heat-4')
     expect(cell('2026-12-07').dataset.tier).toBe('1')
+    expect(cell('2026-12-07').className).toContain('bg-heat-1')
     expect(cell('2026-12-19').dataset.tier).toBe('0')
+    expect(cell('2026-12-19').className).not.toMatch(/\bbg-heat-/)
     expect(cell('2026-12-04').textContent).toContain('24')
     expect(cell('2026-12-04').getAttribute('aria-label')).toBe('4, 24 releases, Friday 4 December 2026')
     expect(cell('2026-12-07').getAttribute('aria-label')).toBe('7, 1 release, Monday 7 December 2026')
@@ -133,7 +136,8 @@ describe('CalendarGrid', () => {
     renderGrid('month=2026-12&day=2026-12-20')
     const selected = cell('2026-12-20')
     expect(selected.className).toContain('inset-ring-2')
-    expect(selected.className).not.toContain('bg-primary')
+    expect(selected.className).toContain('bg-heat-1')
+    expect(selected.className).not.toMatch(/\bbg-(primary|foreground|heat-[234])\b/)
     expect(cell('2026-12-21').className).not.toContain('inset-ring-2')
   })
 

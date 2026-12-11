@@ -98,9 +98,12 @@ export function windowParams(s: CalendarState, from: string, to: string, page = 
 /** Lowest title count of each heat tier above 0: 1-2, 3-5, 6-11, 12 and more. */
 const TIER_FLOORS = [1, 3, 6, 12] as const
 
-/** The heat tier of a day with n titles, 0 (none) to 4 (busiest), from fixed thresholds. */
-export function countTier(n: number): number {
-  return TIER_FLOORS.filter((floor) => n >= floor).length
+/** A day's heat tier: 0 for no titles, up to 4 for the busiest. */
+export type HeatTier = 0 | 1 | 2 | 3 | 4
+
+/** The heat tier of a day with n titles, from fixed thresholds. */
+export function countTier(n: number): HeatTier {
+  return TIER_FLOORS.filter((floor) => n >= floor).length as HeatTier
 }
 
 interface DayLabelOptions {

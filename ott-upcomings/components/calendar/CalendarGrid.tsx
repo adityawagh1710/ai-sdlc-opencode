@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from 'react'
-import { calendarHref, countTier, dayLabel, withMonth, type CalendarState } from '@/lib/catalog/calendar'
+import { calendarHref, countTier, dayLabel, withMonth, type CalendarState, type HeatTier } from '@/lib/catalog/calendar'
 import { addDays, addMonths, daysInMonth, monthGrid, monthOf, weekOf } from '@/lib/catalog/ist'
 
 const WEEKDAYS: [string, string][] = [
@@ -18,10 +18,10 @@ const WEEKDAYS: [string, string][] = [
 const NO_HIGHLIGHTS: ReadonlySet<string> = new Set()
 
 /** Background of each heat tier, from none to busiest; the tints are theme variables in globals.css. */
-const TIER_BG = ['', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'] as const
+const TIER_BG: Record<HeatTier, string> = ['', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4']
 
 interface CellLook {
-  tier: number
+  tier: HeatTier
   inMonth: boolean
   isToday: boolean
   isSelected: boolean
@@ -165,7 +165,7 @@ export function CalendarGrid({ state, today, counts, highlighted = NO_HIGHLIGHTS
                   {count > 0 && (
                     <span
                       aria-hidden="true"
-                      className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold tabular-nums text-primary-foreground"
+                      className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold tabular-nums text-primary-foreground ring-1 ring-primary-foreground/30"
                     >
                       {count}
                     </span>
