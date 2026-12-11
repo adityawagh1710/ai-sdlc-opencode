@@ -184,3 +184,29 @@ test.each([
   await waitFor(() => expect(warmed.count).toBe(1))
   expect(screen.queryByRole('menu')).toBeNull()
 })
+
+test('a failed save rolls back only its own list, keeping a later successful one', async () => {
+  let failWatchlist: () => void = () => {}
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return Response.json({ lists: LISTS })
+      if (url === '/api/lists/1/items/7') {
+        await new Promise<void>((resolve) => (failWatchlist = resolve))
+        return Response.json({ error: { code: 'internal', message: 'Server error.' } }, { status: 500 })
+      }
+      return Response.json({ entry: {} })
+    }),
+  )
+  renderPicker()
+  await openPicker()
+  const item = (name: string) => screen.getByRole('menuitemcheckbox', { name })
+  await kids()
+  await act(async () => fireEvent.click(item('Watchlist')))
+  await act(async () => fireEvent.click(item('Kids')))
+  await act(async () => failWatchlist())
+  await waitFor(() => expect(item('Watchlist').getAttribute('aria-checked')).toBe('false'))
+  expect(item('Kids').getAttribute('aria-checked')).toBe('true')
+  expect(getWatchlistState().otherIds.has(7)).toBe(true)
+  expect(getWatchlistState().ids.has(7)).toBe(false)
+})

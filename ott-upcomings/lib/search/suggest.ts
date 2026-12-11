@@ -51,9 +51,10 @@ export function parseSuggestions(body: unknown): Suggestion[] {
     .map(({ id, name, season, type }) => ({ id, name, season, type }))
 }
 
+/** Fetches suggestions for q; a non-OK response rejects, so the suggester shows none and caches nothing. */
 export async function fetchSuggestions(q: string, signal: AbortSignal): Promise<Suggestion[]> {
   const res = await fetch(`/api/releases/suggest?${new URLSearchParams({ q })}`, { signal })
-  if (!res.ok) return []
+  if (!res.ok) throw new Error(`suggest: HTTP ${res.status}`)
   return parseSuggestions(await res.json())
 }
 

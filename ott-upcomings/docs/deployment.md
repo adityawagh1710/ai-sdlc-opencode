@@ -60,7 +60,7 @@ docker compose run --rm --no-deps --entrypoint sh app -c \
 docker compose start app scheduler
 ```
 
-`scripts/restore-drill.sh` runs exactly this against the newest snapshot and checks that the app comes back healthy without data written after the snapshot.
+`scripts/restore-drill.sh` runs exactly this against the newest snapshot and checks that the app comes back healthy without data written after the snapshot. It runs on the `ott-ci` verification stack (see CI below). On any other project it refuses unless `--live` comes first, since the drill discards everything written since the snapshot. If a step fails after `stop`, it starts `app` and `scheduler` again.
 
 ## Apple silicon and other architectures
 

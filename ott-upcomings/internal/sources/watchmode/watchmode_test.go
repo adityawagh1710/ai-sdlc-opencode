@@ -462,3 +462,25 @@ func TestRealIndiaSourceMapping(t *testing.T) {
 		t.Fatalf("mapping:\n got %v\nwant %v", r.sources, want)
 	}
 }
+
+// A source list that is empty, or maps to no catalog platform, leaves the batch incomplete with a note, so nothing is staled.
+func TestUnusableSourceListIsIncomplete(t *testing.T) {
+	for name, body := range map[string]string{
+		"empty":    `[]`,
+		"unmapped": `[{"id":900,"name":"Some Local Service","type":"sub"},{"id":901,"name":"Netflix","type":"buy"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeWM{override: map[string]func(http.ResponseWriter, *http.Request) bool{
+				"/v1/sources/": func(w http.ResponseWriter, _ *http.Request) bool {
+					_, _ = w.Write([]byte(body))
+					return true
+				},
+			}}
+			a, _ := setup(t, Config{}, f)
+			b, err := a.FetchWith(context.Background(), sources.SyncWindow(testNow), input())
+			if err != nil || b.Complete || !strings.Contains(fmt.Sprint(b.Skipped), "watchmode sources: no mapped platforms") {
+				t.Fatalf("complete=%v skipped=%v err=%v", b.Complete, b.Skipped, err)
+			}
+		})
+	}
+}

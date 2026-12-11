@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { CODE_LENGTH, digitsFrom } from '@/lib/otp'
 
 interface OtpInputProps {
@@ -17,11 +17,16 @@ const POSITIONS = Array.from({ length: CODE_LENGTH }, (_, i) => i)
 /**
  * Six single-digit boxes for a sign-in code: paste fills them all, typing
  * advances, Backspace on an empty box goes back. One-time-code autofill and
- * the numeric keyboard are on every box.
+ * the numeric keyboard are on every box. When the boxes are enabled again in
+ * the invalid state, after a wrong code, focus returns to the first box.
  */
 export function OtpInput({ value, onChange, onComplete, disabled, invalid }: OtpInputProps) {
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const focus = (i: number) => boxes.current[Math.max(0, Math.min(CODE_LENGTH - 1, i))]?.focus()
+
+  useEffect(() => {
+    if (invalid && !disabled) boxes.current[0]?.focus()
+  }, [invalid, disabled])
 
   const commit = (next: string, focusAt: number) => {
     onChange(next)

@@ -54,10 +54,11 @@ func Recompute(ctx context.Context, w *sql.DB, now time.Time) (int, error) {
 	return changed, nil
 }
 
-// affectedTitles lists titles with reminders whose releases changed date or status.
+// affectedTitles lists titles with reminders whose releases changed date or
+// status; >= on the one-second watermark rechecks its own second, which is idempotent.
 func affectedTitles(ctx context.Context, tx *sql.Tx, seen string) ([]int64, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT r.title_id FROM releases r
-		WHERE (r.id IN (SELECT release_id FROM release_changes WHERE processed_at IS NULL) OR r.updated_at > ?)
+		WHERE (r.id IN (SELECT release_id FROM release_changes WHERE processed_at IS NULL) OR r.updated_at >= ?)
 		AND r.title_id IN (SELECT title_id FROM reminders)`, seen)
 	if err != nil {
 		return nil, fmt.Errorf("reminders: affected: %w", err)
@@ -113,6 +114,7 @@ func recomputeTitle(ctx context.Context, tx *sql.Tx, titleID int64, now time.Tim
 
 // applyTarget moves one reminder to its new schedule (design 4):
 //   - no target: scheduled ones wait or pause; sent and skipped stay;
+//   - an unmoved scheduled one keeps a later due time set by the daily cap;
 //   - waiting gets the date-announced note when an exact date appears;
 //   - a changed target gets the date-changed note with the old date;
 //   - sent and skipped re-arm only when the date moved later.
@@ -140,7 +142,7 @@ func applyTarget(ctx context.Context, tx *sql.Tx, c current, tg Target, noTarget
 			note = ?, note_old_at = NULL WHERE id = ?`, state, tg.ReleaseID, newAt, fmtTime(due), NoteDateAnnounced, c.id)
 		return 1, wrap(err)
 	case StateScheduled, StatePaused:
-		if !moved && c.state == StateScheduled && c.due.String == fmtTime(due) {
+		if !moved && c.state == StateScheduled && c.due.String >= fmtTime(due) {
 			return 0, nil
 		}
 		if moved {

@@ -89,7 +89,7 @@ export function FilterBar({ state, hrefFor = browseHref, facetsOnly = false }: F
       <div className="flex flex-wrap items-end gap-3">
         <Labelled label="Genre">
           <FacetSelect
-            value={shown.genre[0]}
+            value={onlyValue(shown.genre)}
             options={FACETS.genre}
             label={genreLabel}
             onChange={(v) => commit({ genre: v ? [v] : [] })}
@@ -97,7 +97,7 @@ export function FilterBar({ state, hrefFor = browseHref, facetsOnly = false }: F
         </Labelled>
         <Labelled label="Language">
           <FacetSelect
-            value={shown.language[0]}
+            value={onlyValue(shown.language)}
             options={FACETS.language}
             label={languageLabel}
             onChange={(v) => commit({ language: v ? [v] : [] })}
@@ -105,7 +105,7 @@ export function FilterBar({ state, hrefFor = browseHref, facetsOnly = false }: F
         </Labelled>
         <Labelled label="Type">
           <FacetSelect
-            value={shown.type.length === 1 ? shown.type[0] : undefined}
+            value={onlyValue(shown.type)}
             options={FACETS.type}
             label={(t) => TYPE_LABELS[t] ?? t}
             onChange={(v) => commit({ type: v ? [v] : [] })}
@@ -159,6 +159,11 @@ interface FacetSelectProps {
   options: readonly string[]
   label: (v: string) => string
   onChange: (v: string) => void
+}
+
+/** The single selected facet value, or undefined ("All") when none or several are set. */
+function onlyValue(values: readonly string[]): string | undefined {
+  return values.length === 1 ? values[0] : undefined
 }
 
 function FacetSelect({ value, options, label, onChange }: FacetSelectProps) {

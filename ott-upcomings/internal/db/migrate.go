@@ -58,32 +58,39 @@ func MigrateTo(ctx context.Context, w *sql.DB, maxVersion int) error {
 	if err != nil {
 		return err
 	}
-	var current int
-	if err := w.QueryRowContext(ctx, "PRAGMA user_version").Scan(&current); err != nil {
-		return fmt.Errorf("db: read user_version: %w", err)
-	}
 	for _, m := range ms {
-		if m.version <= current || m.version > maxVersion {
+		if m.version > maxVersion {
 			continue
 		}
-		tx, err := w.BeginTx(ctx, nil)
-		if err != nil {
+		if err := applyOnce(ctx, w, m); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("db: migration %s: %w", m.name, err)
-		}
-		// PRAGMA cannot take bound parameters; the version is an int from our own file names.
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", m.version)); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-		current = m.version
 	}
 	_, err = w.ExecContext(ctx, "PRAGMA optimize")
 	return err
+}
+
+// applyOnce runs m in an immediate transaction unless user_version, read in
+// that transaction, shows it already applied, so concurrent openers apply it
+// once. The version is formatted into the PRAGMA, which takes no parameters.
+func applyOnce(ctx context.Context, w *sql.DB, m migration) error {
+	tx, err := w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var current int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&current); err != nil {
+		return fmt.Errorf("db: read user_version: %w", err)
+	}
+	if m.version <= current {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, m.sql); err != nil {
+		return fmt.Errorf("db: migration %s: %w", m.name, err)
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", m.version)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

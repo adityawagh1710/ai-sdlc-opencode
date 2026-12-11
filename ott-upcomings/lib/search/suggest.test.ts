@@ -123,12 +123,27 @@ test('normalizeQuery trims and enforces 2 to 80 characters', () => {
   expect(normalizeQuery('x'.repeat(81))).toBeNull()
 })
 
-test('fetchSuggestions calls the same-origin endpoint and tolerates errors', async () => {
+test('fetchSuggestions calls the same-origin endpoint and rejects on an error status', async () => {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [s(1)] })))
   vi.stubGlobal('fetch', fetchMock)
   const signal = new AbortController().signal
   expect(await fetchSuggestions('a b&c', signal)).toEqual([s(1)])
   expect(fetchMock).toHaveBeenCalledWith('/api/releases/suggest?q=a+b%26c', { signal })
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 429 }))
-  expect(await fetchSuggestions('ab', signal)).toEqual([])
+  await expect(fetchSuggestions('ab', signal)).rejects.toThrow('HTTP 429')
+})
+
+test('a failed suggestion fetch is not cached: the same query asks again', async () => {
+  const responses = [new Response('{}', { status: 429 }), new Response(JSON.stringify({ items: [s(1)] }))]
+  const fetchMock = vi.fn(async () => responses.shift() ?? new Response('{}', { status: 500 }))
+  vi.stubGlobal('fetch', fetchMock)
+  const onResult = vi.fn()
+  const suggester = createSuggester({ fetcher: fetchSuggestions, onResult })
+  suggester.input('code')
+  await vi.runAllTimersAsync()
+  expect(onResult).toHaveBeenLastCalledWith('code', [])
+  suggester.input('code')
+  await vi.runAllTimersAsync()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(onResult).toHaveBeenLastCalledWith('code', [s(1)])
 })

@@ -9,8 +9,10 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"ott-tracker/internal/outbound"
 )
@@ -195,5 +197,41 @@ func TestIsLoopback(t *testing.T) {
 		if isLoopback(host) != want {
 			t.Errorf("isLoopback(%q) != %v", host, want)
 		}
+	}
+}
+
+// A non-loopback smtp:// server that offers no STARTTLS is refused before MAIL, unless the URL sets starttls=optional.
+func TestSMTPNeedsSTARTTLSOffLoopback(t *testing.T) {
+	for raw, wantSent := range map[string]bool{
+		"smtp://mail.example.com:25":                   false,
+		"smtp://mailpit:1025?starttls=optional":        true,
+		"smtp://mail.example.com:25?starttls=optional": true,
+		"smtp://mail.example.com:25?starttls=required": false,
+	} {
+		t.Run(raw, func(t *testing.T) {
+			addr, got := fakeSMTP(t, false)
+			loop, _ := url.Parse("smtp://" + addr)
+			c, err := dialSMTP(context.Background(), loop)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = c.Close() }()
+			u, _ := url.Parse(raw)
+			err = deliver(c, u, "a@localhost", "asha@example.com", []byte("Subject: x\r\n\r\nbody\r\n"))
+			if !wantSent {
+				if err == nil || !strings.Contains(err.Error(), "STARTTLS") {
+					t.Fatalf("plain-text send to a non-loopback server: err=%v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-got:
+			case <-time.After(2 * time.Second):
+				t.Fatal("message never reached the server")
+			}
+		})
 	}
 }

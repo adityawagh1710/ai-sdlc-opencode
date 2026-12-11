@@ -132,3 +132,26 @@ func TestRecomputeErrorsSurface(t *testing.T) {
 		t.Error("Recompute on closed db")
 	}
 }
+
+// A status flip stamped in the same second as the saved watermark is still picked up.
+func TestStatusFlipInTheWatermarkSecondIsSeen(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+	addUser(t, s, 1, "a@example.com")
+	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-20T00:00:00Z", "day"})
+	if err := Set(ctx, s.Writer, 1, 42, []Lead{LeadOneDay}, now0); err != nil {
+		t.Fatal(err)
+	}
+	const second = "2026-12-10T10:00:00Z"
+	mustExec(t, s, `UPDATE releases SET updated_at = '`+second+`'`)
+	if _, err := Recompute(ctx, s.Writer, now0); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, s, `UPDATE releases SET status = 'stale', updated_at = '`+second+`' WHERE title_id = 42`)
+	if _, err := Recompute(ctx, s.Writer, now0); err != nil {
+		t.Fatal(err)
+	}
+	if r := reminderRows(t, s, 1, 42)["1d"]; r.State != StatePaused {
+		t.Fatalf("flip in the watermark second missed: %+v", r)
+	}
+}

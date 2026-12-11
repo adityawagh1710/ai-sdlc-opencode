@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -266,3 +267,30 @@ func TestLogoutAndLogoutAll(t *testing.T) {
 }
 
 func strconvItoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Logging out everywhere gives up after the request database timeout with 503 while the writer is locked.
+func TestLogoutAllTimesOutOnALockedWriter(t *testing.T) {
+	s, box := setupAccounts(t)
+	a := signUpAndIn(t, box, "asha@example.com", 1)
+	old := httpx.DBTimeout
+	httpx.DBTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { httpx.DBTimeout = old })
+	other, err := sql.Open("sqlite", "file:"+s.Path+"?_pragma=busy_timeout(10000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	conn, err := other.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = conn.ExecContext(context.Background(), "ROLLBACK"); _ = conn.Close() })
+	start := time.Now()
+	w := call(LogoutAll, "POST", "", a)
+	if w.Code != http.StatusServiceUnavailable || errCode(t, w) != httpx.CodeTimeout || time.Since(start) > 3*time.Second {
+		t.Fatalf("locked writer: %d %s after %v", w.Code, w.Body, time.Since(start))
+	}
+}

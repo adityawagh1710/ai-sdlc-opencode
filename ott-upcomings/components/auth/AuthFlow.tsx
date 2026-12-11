@@ -18,29 +18,45 @@ interface AuthFlowProps {
   returnTo?: string
 }
 
+interface EmailValues {
+  email: string
+  displayName: string
+  consent: boolean
+}
+
 interface EmailState {
   error?: string
   sentTo?: string
+  /** What the user submitted, restored after React resets the form. */
+  values?: EmailValues
 }
 
 const field =
   'h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50 focus:outline-none'
 
-/** Email step, then code step, in one tab. Email and code live only in component state, never in the URL. */
+/**
+ * Email step, then code step, in one tab. Email and code live only in component
+ * state, never in the URL. A failed submit keeps what the user typed.
+ */
 export function AuthFlow({ mode, returnTo = '/account' }: AuthFlowProps) {
   const [emailState, submitEmail, sending] = useActionState<EmailState, FormData>(async (_prev, form) => {
-    const email = String(form.get('email') ?? '')
+    const values: EmailValues = {
+      email: String(form.get('email') ?? ''),
+      displayName: String(form.get('display_name') ?? ''),
+      consent: form.get('consent') === 'on',
+    }
     const res =
       mode === 'signup'
         ? await api('POST', '/api/auth/signup', {
-            email,
-            display_name: String(form.get('display_name') ?? ''),
-            consent: form.get('consent') === 'on',
+            email: values.email,
+            display_name: values.displayName,
+            consent: values.consent,
             notice_version: NOTICE_VERSION,
           })
-        : await api('POST', '/api/auth/request-code', { email })
-    return res.ok ? { sentTo: email.trim() } : { error: res.error }
+        : await api('POST', '/api/auth/request-code', { email: values.email })
+    return res.ok ? { sentTo: values.email.trim() } : { error: res.error, values }
   }, {})
+  const typed = emailState.values
 
   if (emailState.sentTo) return <CodeStep email={emailState.sentTo} returnTo={returnTo} />
 
@@ -48,16 +64,23 @@ export function AuthFlow({ mode, returnTo = '/account' }: AuthFlowProps) {
     <form action={submitEmail} className="grid gap-4" noValidate>
       <label className="grid gap-1.5 text-sm font-medium">
         Email
-        <input name="email" type="email" autoComplete="email" required className={field} />
+        <input name="email" type="email" autoComplete="email" required defaultValue={typed?.email} className={field} />
       </label>
       {mode === 'signup' && (
         <>
           <label className="grid gap-1.5 text-sm font-medium">
             Display name <span className="font-normal text-muted-foreground">(optional)</span>
-            <input name="display_name" type="text" autoComplete="nickname" maxLength={40} className={field} />
+            <input
+              name="display_name"
+              type="text"
+              autoComplete="nickname"
+              maxLength={40}
+              defaultValue={typed?.displayName}
+              className={field}
+            />
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <input name="consent" type="checkbox" required className="mt-0.5 size-4" />
+            <input name="consent" type="checkbox" required defaultChecked={typed?.consent} className="mt-0.5 size-4" />
             <span>
               I agree to the{' '}
               <Link href="/privacy" className="text-signal-ink underline underline-offset-4">

@@ -213,17 +213,13 @@ func TestDigestRejectsBadAddress(t *testing.T) {
 	}
 }
 
-// crashAfterSend hands the email to f, then cancels the run, as a crash right
-// after the mail server accepted it would.
-type crashAfterSend struct {
-	f      *fakeSender
-	cancel context.CancelFunc
-}
+// crashAfterSend hands the email to f, then panics before Deliver can record
+// it, as a process dying right after the mail server accepted it would.
+type crashAfterSend struct{ f *fakeSender }
 
 func (c crashAfterSend) Send(ctx context.Context, m mail.Message) error {
-	err := c.f.Send(ctx, m)
-	c.cancel()
-	return err
+	_ = c.f.Send(ctx, m)
+	panic("crash after send")
 }
 
 // A reminder email accepted by the mail server just before a crash is not sent
@@ -234,12 +230,16 @@ func TestCrashAfterSendIsNotResent(t *testing.T) {
 	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-15T00:00:00Z", "day"})
 	setReminders(t, s, 1, 42, LeadOneDay)
 	f := &fakeSender{}
-	ctx, cancel := context.WithCancel(context.Background())
 	o := jobOpts(f)
-	o.Sender = crashAfterSend{f: f, cancel: cancel}
-	if _, err := Run(ctx, s.Writer, o, istAt(14, 0)); err == nil {
-		t.Fatal("crash not reported")
-	}
+	o.Sender = crashAfterSend{f: f}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("crash did not happen")
+			}
+		}()
+		_, _ = Run(context.Background(), s.Writer, o, istAt(14, 0))
+	}()
 	if len(f.sent) != 1 {
 		t.Fatalf("%d emails before the crash", len(f.sent))
 	}
@@ -279,5 +279,50 @@ func TestSuppressedReminderStaysUnsentAfterReEnabling(t *testing.T) {
 	rows := reminderRows(t, s, 1, 42)
 	if rows["1d"].State != StateSuppressed || rows["release_day"].State != StateSent {
 		t.Fatalf("states: 1d=%s release_day=%s", rows["1d"].State, rows["release_day"].State)
+	}
+}
+
+// One user's failure is reported, but the run still queues and delivers every other user's digest.
+func TestOneUsersFailureDoesNotStopTheRun(t *testing.T) {
+	s := openStore(t)
+	addUser(t, s, 1, "bad@example.com\r\nBcc: x@example.com")
+	addUser(t, s, 2, "asha@example.com")
+	addUser(t, s, 3, "ravi@example.com")
+	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-15T00:00:00Z", "day"})
+	for _, uid := range []int64{1, 2, 3} {
+		setReminders(t, s, uid, 42, LeadOneDay)
+	}
+	f := &fakeSender{}
+	res, err := Run(context.Background(), s.Writer, jobOpts(f), istAt(14, time.Minute))
+	if !errors.Is(err, mail.ErrBadAddress) {
+		t.Fatalf("run error %v", err)
+	}
+	if res.Digests != 2 || len(f.sent) != 2 || res.Mail.Sent != 2 {
+		t.Fatalf("res %+v, %d emails", res, len(f.sent))
+	}
+}
+
+// A reminder deferred by the daily cap keeps its later due time when its title is recomputed, and is sent the next IST day.
+func TestCapDeferralSurvivesARecompute(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+	addUser(t, s, 1, "asha@example.com")
+	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-15T00:00:00Z", "day"})
+	setReminders(t, s, 1, 42, LeadOneDay)
+	day := istAt(14, 0)
+	for range DailyCap {
+		if err := mail.Enqueue(ctx, s.Writer, mail.Message{To: "asha@example.com", Subject: "s", Text: "t", HTML: "h"}, KindReminder, 1, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := &fakeSender{}
+	if res, err := Run(ctx, s.Writer, jobOpts(f), day.Add(time.Minute)); err != nil || res.Deferred != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	mustExec(t, s, `UPDATE releases SET updated_at = '9999-01-01T00:00:00Z' WHERE title_id = 42`)
+	f.sent = nil
+	res, err := Run(ctx, s.Writer, jobOpts(f), time.Date(2026, 12, 14, 19, 0, 0, 0, time.UTC))
+	if err != nil || res.Digests != 1 || len(f.sent) != 1 {
+		t.Fatalf("after a recompute: %+v %v %d", res, err, len(f.sent))
 	}
 }

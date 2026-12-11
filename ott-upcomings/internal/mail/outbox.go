@@ -67,7 +67,8 @@ type claimed struct {
 	attempts int
 }
 
-// Deliver sends up to limit due rows, at most once each. Failed sends are
+// Deliver sends up to limit due rows, at most once each, claiming one row at a
+// time so a run that stops early leaves the rest pending. Failed sends are
 // retried with backoff and marked failed after MaxAttempts; a send abandoned
 // past its lease has an unknown outcome, so it is marked failed, never resent.
 // Send errors are counted, not returned, since they may name the recipient.
@@ -76,34 +77,53 @@ func Deliver(ctx context.Context, w *sql.DB, s Sender, now time.Time, limit int)
 	if err != nil {
 		return Result{}, err
 	}
-	rows, err := claim(ctx, w, now, limit)
-	if err != nil {
-		return Result{Failed: abandoned}, err
-	}
 	res := Result{Failed: abandoned}
-	for _, c := range rows {
-		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
-		sendErr := s.Send(sendCtx, c.m)
-		cancel()
-		attempts := c.attempts + 1
-		switch {
-		case sendErr == nil:
-			_, err = w.ExecContext(ctx, `UPDATE email_outbox SET status = 'sent', attempts = ? WHERE id = ?`, attempts, c.id)
-			res.Sent++
-		case attempts >= MaxAttempts:
-			_, err = w.ExecContext(ctx, `UPDATE email_outbox SET status = 'failed', attempts = ? WHERE id = ?`, attempts, c.id)
-			res.Failed++
-		default:
-			next := now.Add(backoff[attempts-1]).UTC().Format(timeLayout)
-			_, err = w.ExecContext(ctx, `UPDATE email_outbox SET status = 'pending', attempts = ?, next_attempt_at = ? WHERE id = ?`,
-				attempts, next, c.id)
-			res.Retried++
+	start := time.Now()
+	for range limit {
+		if err := ctx.Err(); err != nil {
+			return res, fmt.Errorf("mail: deliver stopped: %w", err)
 		}
+		at := now.Add(time.Since(start))
+		rows, err := claim(ctx, w, at, 1)
 		if err != nil {
-			return res, fmt.Errorf("mail: record send result: %w", err)
+			return res, err
+		}
+		if len(rows) == 0 {
+			break
+		}
+		if err := sendOne(ctx, w, s, rows[0], at, &res); err != nil {
+			return res, err
 		}
 	}
 	return res, nil
+}
+
+// sendOne sends a claimed row and records the outcome, even if ctx has ended,
+// on the row only while it is still sending.
+func sendOne(ctx context.Context, w *sql.DB, s Sender, c claimed, at time.Time, res *Result) error {
+	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+	sendErr := s.Send(sendCtx, c.m)
+	cancel()
+	record := context.WithoutCancel(ctx)
+	attempts := c.attempts + 1
+	var err error
+	switch {
+	case sendErr == nil:
+		_, err = w.ExecContext(record, `UPDATE email_outbox SET status = 'sent', attempts = ? WHERE id = ? AND status = 'sending'`, attempts, c.id)
+		res.Sent++
+	case attempts >= MaxAttempts:
+		_, err = w.ExecContext(record, `UPDATE email_outbox SET status = 'failed', attempts = ? WHERE id = ? AND status = 'sending'`, attempts, c.id)
+		res.Failed++
+	default:
+		next := at.Add(backoff[attempts-1]).UTC().Format(timeLayout)
+		_, err = w.ExecContext(record, `UPDATE email_outbox SET status = 'pending', attempts = ?, next_attempt_at = ?
+			WHERE id = ? AND status = 'sending'`, attempts, next, c.id)
+		res.Retried++
+	}
+	if err != nil {
+		return fmt.Errorf("mail: record send result: %w", err)
+	}
+	return nil
 }
 
 // expireAbandoned marks sending rows past their lease as failed and logs each

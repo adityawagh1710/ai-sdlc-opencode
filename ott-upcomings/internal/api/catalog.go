@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -206,7 +207,8 @@ func parseID(s string) (int64, bool) {
 	return n, err == nil && n > 0
 }
 
-// GetRelease handles GET /api/releases/{id}.
+// GetRelease handles GET /api/releases/{id}. A "*" validator is checked after
+// the title is found, so an unknown title is 404 rather than 304.
 func GetRelease(w http.ResponseWriter, r *http.Request, rawID string) {
 	if !guard(w, r, readLimiter) {
 		return
@@ -221,30 +223,42 @@ func GetRelease(w http.ResponseWriter, r *http.Request, rawID string) {
 		unavailable(w)
 		return
 	}
+	var d releases.TitleDetail
+	wildcard := httpx.WildcardMatch(r)
+	if wildcard && !getDetail(w, r, store, id, &d) {
+		return
+	}
 	etag, done, err := conditional(w, r, store, "detail/"+strconv.FormatInt(id, 10))
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
-	if done {
-		return
-	}
-	ctx, cancel := httpx.DBContext(r)
-	defer cancel()
-	d, err := releases.Get(ctx, store.Reader, id, now())
-	if errors.Is(err, releases.ErrNotFound) {
-		httpx.Error(w, http.StatusNotFound, httpx.CodeNotFound, "Title not found.")
-		return
-	}
-	if err != nil {
-		httpx.Internal(w, r, err)
+	if done || (!wildcard && !getDetail(w, r, store, id, &d)) {
 		return
 	}
 	cacheable(w, etag)
 	httpx.JSON(w, http.StatusOK, d)
 }
 
-// Health handles GET /api/health.
+// getDetail loads title id into d, writing 404 or 500 and returning false when it can't.
+func getDetail(w http.ResponseWriter, r *http.Request, store *db.Store, id int64, d *releases.TitleDetail) bool {
+	ctx, cancel := httpx.DBContext(r)
+	defer cancel()
+	got, err := releases.Get(ctx, store.Reader, id, now())
+	if errors.Is(err, releases.ErrNotFound) {
+		httpx.Error(w, http.StatusNotFound, httpx.CodeNotFound, "Title not found.")
+		return false
+	}
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return false
+	}
+	*d = got
+	return true
+}
+
+// Health handles GET /api/health; a failure is logged with its cause and
+// answered with no detail.
 func Health(w http.ResponseWriter, r *http.Request) {
 	if !guard(w, r, healthLimiter) {
 		return
@@ -262,6 +276,7 @@ func Health(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
+		slog.Warn("api: health check failed", "err", err)
 		httpx.JSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
 	}

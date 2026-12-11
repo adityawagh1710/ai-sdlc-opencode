@@ -45,6 +45,7 @@ function syncStore(titleId: number, lists: readonly ListInfo[], message: string 
 export function SaveToListMenu({ titleId, label, className, open, onOpenChange }: Props) {
   const content = useRef<HTMLDivElement>(null)
   const [lists, setLists] = useState<ListInfo[] | null>(null)
+  const latest = useRef<ListInfo[] | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -54,6 +55,7 @@ export function SaveToListMenu({ titleId, label, className, open, onOpenChange }
       if (!live) return
       setFailed(!res.ok)
       if (!res.ok) return
+      latest.current = res.data.lists
       setLists(res.data.lists)
       syncStore(titleId, res.data.lists)
     })
@@ -70,15 +72,19 @@ export function SaveToListMenu({ titleId, label, className, open, onOpenChange }
     return () => cancelAnimationFrame(frame)
   }, [open, lists])
 
+  /** Sets one list's box from the latest lists, so overlapping toggles never undo each other. */
+  const mark = (list: ListInfo, on: boolean, message: string | null = null) => {
+    const next = (latest.current ?? []).map((l) => (l.id === list.id ? { ...l, contains: on } : l))
+    latest.current = next
+    setLists(next)
+    syncStore(titleId, next, message)
+  }
+
   const toggle = async (list: ListInfo, checked: boolean) => {
-    const apply = (on: boolean) => (lists ?? []).map((l) => (l.id === list.id ? { ...l, contains: on } : l))
-    setLists(apply(checked))
-    syncStore(titleId, apply(checked))
+    mark(list, checked)
     const path = `/api/lists/${list.id}/items/${titleId}`
     const res = checked ? await api('PUT', path) : await api('DELETE', path)
-    if (res.ok) return
-    setLists(apply(!checked))
-    syncStore(titleId, apply(!checked), `Couldn't update "${list.name}". ${res.error}`)
+    if (!res.ok) mark(list, !checked, `Couldn't update "${list.name}". ${res.error}`)
   }
 
   return (

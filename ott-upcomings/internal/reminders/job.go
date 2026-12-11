@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"ott-tracker/internal/ist"
@@ -51,7 +52,8 @@ type Result struct {
 }
 
 // Run is the hourly job: lock, recompute, suppress and skip, queue one digest
-// per user in its own transaction, then deliver the outbox.
+// per user in its own transaction, then deliver the outbox. A failing user is
+// logged by id and skipped; the joined per-user errors are returned at the end.
 func Run(ctx context.Context, w *sql.DB, o Options, now time.Time) (Result, error) {
 	var res Result
 	release, err := lock(ctx, w, now)
@@ -74,17 +76,19 @@ func Run(ctx context.Context, w *sql.DB, o Options, now time.Time) (Result, erro
 	if err != nil {
 		return res, err
 	}
+	var userErrs []error
 	for _, uid := range users {
 		if err := sendUser(ctx, w, o, uid, now, &res); err != nil {
-			return res, err
+			slog.Error("reminders: digest for user failed", "user_id", uid, "err", err)
+			userErrs = append(userErrs, fmt.Errorf("reminders: user %d: %w", uid, err))
 		}
 	}
 	if o.Sender != nil {
 		if res.Mail, err = mail.Deliver(ctx, w, o.Sender, now, deliverLimit); err != nil {
-			return res, err
+			return res, errors.Join(append(userErrs, err)...)
 		}
 	}
-	return res, nil
+	return res, errors.Join(userErrs...)
 }
 
 // lock takes job_lock('reminders') unless a live holder has it, and returns its release.

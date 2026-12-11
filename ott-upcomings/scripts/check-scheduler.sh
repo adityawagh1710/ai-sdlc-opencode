@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the scheduler on a verification stack whose .env.ci sets the test
 # clock (SCHEDULER_TICK_MS): within a few ticks the logs must show a sync, the
-# reminders job and maintenance on every tick, and no secret value.
+# reminders job and maintenance on every tick, no job failing for any reason
+# but throttling (409 job running, 429 rate limited), and no secret value.
 #   scripts/check-scheduler.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
 set -euo pipefail
 compose=(docker compose "$@")
@@ -9,6 +10,7 @@ env_file="${ENV_FILE:-.env.ci}"
 want_ticks=2
 
 count() { grep -c "\"job\":\"$1" <<<"$2" || true; }
+failures() { grep '"outcome":"failed"' <<<"$1" | grep -Ev '"status":(409|429)[,}]' || true; }
 
 logs=""
 for _ in $(seq 1 60); do
@@ -25,8 +27,10 @@ if ((maintenance < want_ticks || syncs < maintenance || reminders < maintenance)
   echo "check-scheduler: expected a sync, reminders and maintenance on each of $want_ticks ticks" >&2
   exit 1
 fi
-if grep -q '"job":"reminders".*"outcome":"failed"' <<<"$logs"; then
-  echo "check-scheduler: the reminders job failed" >&2
+failed="$(failures "$logs")"
+if [[ -n "$failed" ]]; then
+  echo "check-scheduler: a scheduled job failed:" >&2
+  echo "$failed" >&2
   exit 1
 fi
 

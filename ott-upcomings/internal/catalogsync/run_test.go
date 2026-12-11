@@ -358,3 +358,39 @@ func TestOnlyErrorFreePartialRunsAreFresh(t *testing.T) {
 		t.Fatalf("a budget-limited run must count as fresh (%v)", err)
 	}
 }
+
+// stealOurs hands the sync lock to another run, then waits until its context
+// ends or a second passes.
+type stealOurs struct {
+	b       sources.Batch
+	store   *db.Store
+	stopped bool
+}
+
+func (s *stealOurs) Name() string { return "ours" }
+func (s *stealOurs) Fetch(ctx context.Context, _ sources.Window) (sources.Batch, error) {
+	if _, err := s.store.Writer.ExecContext(ctx, "UPDATE sync_lock SET run_id = 999 WHERE id = 1"); err != nil {
+		return sources.Batch{}, err
+	}
+	select {
+	case <-ctx.Done():
+		s.stopped = true
+		return sources.Batch{}, ctx.Err()
+	case <-time.After(time.Second):
+		return s.b, nil
+	}
+}
+
+// A run whose heartbeat finds the lock taken by another run stops, writes no releases, and records why.
+func TestRunStopsWhenItLosesTheLock(t *testing.T) {
+	s := openStore(t)
+	steal := &stealOurs{b: oursBatch(), store: s}
+	r := &Runner{Store: s, Ours: steal, Heartbeat: 20 * time.Millisecond, Now: func() time.Time { return testNow }}
+	sum, err := r.Run(context.Background(), ModeFull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !steal.stopped || sum.Inserted != 0 || !strings.Contains(sum.Error, "lock lost") {
+		t.Fatalf("stopped=%v summary=%+v", steal.stopped, sum)
+	}
+}

@@ -14,6 +14,8 @@ export default defineConfig({
         'lib/**/*.{ts,tsx}',
         'components/**/*.{ts,tsx}',
         'scripts/**/*.{ts,mts}',
+        // The unit-tested .mjs modules; the other scripts are CI tools that run against real stacks.
+        'scripts/{scheduler,start}.mjs',
       ],
       exclude: [
         '**/*.test.{ts,tsx}',

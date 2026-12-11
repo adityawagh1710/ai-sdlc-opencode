@@ -255,7 +255,8 @@ type wmSource struct {
 	Type string `json:"type"`
 }
 
-// loadSources fills the source-id -> platform map from the 7-day cache or /v1/sources.
+// loadSources fills the source-id -> platform map from the 7-day cache or
+// /v1/sources; a list with no mapped platform marks the batch incomplete.
 func (r *run) loadSources(ctx context.Context) error {
 	if m, ok := loadSourceMap(ctx, r.a.db, r.a.now()); ok {
 		r.sources = m
@@ -280,10 +281,11 @@ func (r *run) loadSources(ctx context.Context) error {
 		}
 	}
 	r.sources = m
-	if len(m) > 0 {
-		return saveSourceMap(ctx, r.a.db, m, r.a.now())
+	if len(m) == 0 {
+		r.note("sources", "no mapped platforms")
+		return nil
 	}
-	return nil
+	return saveSourceMap(ctx, r.a.db, m, r.a.now())
 }
 
 // platformSourceIDs groups mapped source ids by platform, in slug order.

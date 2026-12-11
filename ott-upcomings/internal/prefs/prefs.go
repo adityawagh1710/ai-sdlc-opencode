@@ -39,7 +39,7 @@ func Get(ctx context.Context, r *sql.DB, userID int64) ([]string, error) {
 // Set replaces the user's platforms. Duplicates collapse; any unknown slug or
 // more than MaxPlatforms distinct slugs is ErrInvalid and changes nothing.
 func Set(ctx context.Context, w *sql.DB, userID int64, platforms []string) ([]string, error) {
-	clean := slices.Clone(platforms)
+	clean := append([]string{}, platforms...)
 	slices.Sort(clean)
 	clean = slices.Compact(clean)
 	if len(clean) > MaxPlatforms {

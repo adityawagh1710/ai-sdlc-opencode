@@ -141,6 +141,10 @@ func takeSyncCall(ctx context.Context, w *sql.DB, at time.Time) (bool, time.Dura
 	return true, 0, tx.Commit()
 }
 
+// syncBadTokens limits calls to the sync route without the sync token, per
+// client, so guessing never uses up the valid token's durable allowance.
+var syncBadTokens = httpx.NewLimiter(10, 5)
+
 // AdminSync handles POST /api/admin/sync.
 func AdminSync(w http.ResponseWriter, r *http.Request) {
 	if !httpx.CheckRequest(w, r) {
@@ -152,7 +156,9 @@ func AdminSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authorized(r, token) {
-		httpx.Error(w, http.StatusUnauthorized, CodeUnauthorized, "A valid bearer token is required.")
+		if httpx.RateLimitKey(w, syncBadTokens, httpx.ClientIP(r, trusted()), now()) {
+			httpx.Error(w, http.StatusUnauthorized, CodeUnauthorized, "A valid bearer token is required.")
+		}
 		return
 	}
 	mode, err := parseMode(r)

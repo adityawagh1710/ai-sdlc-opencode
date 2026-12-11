@@ -42,13 +42,19 @@ function withId(ids: ReadonlySet<number>, id: number, on: boolean): ReadonlySet<
   return next
 }
 
-/** Fills the store from the server: default-list ids and named-list ids, or null when signed out. */
+/**
+ * Fills the store from the server: default-list ids and named-list ids, or null
+ * when signed out. Titles with a toggle still in flight keep their optimistic
+ * state, and a pending rollback message survives the refresh.
+ */
 export function hydrateWatchlist(ids: readonly number[] | null, otherIds: readonly number[] = []): void {
-  setState(
-    ids === null
-      ? { ...INITIAL, status: 'signed-out' }
-      : { status: 'ready', ids: new Set(ids), otherIds: new Set(otherIds), message: null },
-  )
+  if (ids === null) {
+    setState({ ...INITIAL, status: 'signed-out' })
+    return
+  }
+  let next: ReadonlySet<number> = new Set(ids)
+  for (const id of pending) next = withId(next, id, state.ids.has(id))
+  setState({ status: 'ready', ids: next, otherIds: new Set(otherIds), message: state.message })
 }
 
 /** Back to the unknown state; for tests. */

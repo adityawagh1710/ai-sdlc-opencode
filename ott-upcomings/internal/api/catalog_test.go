@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -288,5 +289,36 @@ func TestCalendarCounts(t *testing.T) {
 	_ = s.Reader.Close()
 	if rec = do(CalendarCounts, "/api/releases/calendar?month=2026-12"); rec.Code != 500 || errCode(t, rec) != httpx.CodeInternal {
 		t.Fatalf("closed db: %d", rec.Code)
+	}
+}
+
+// If-None-Match: * matches only a title that exists: 404 for an unknown id, 304 for a known one.
+func TestWildcardValidatorOnTheDetailRoute(t *testing.T) {
+	setup(t)
+	get := func(id string) *httptest.ResponseRecorder {
+		return do(func(w http.ResponseWriter, r *http.Request) { GetRelease(w, r, id) }, "/api/releases/"+id, "If-None-Match", "*")
+	}
+	if rec := get("99999999"); rec.Code != http.StatusNotFound || errCode(t, rec) != "not_found" {
+		t.Fatalf("unknown title: %d %s", rec.Code, rec.Body)
+	}
+	if rec := get("1"); rec.Code != http.StatusNotModified {
+		t.Fatalf("known title: %d", rec.Code)
+	}
+}
+
+// A failed health check is logged with its cause; the response still carries no detail.
+func TestFailedHealthCheckIsLogged(t *testing.T) {
+	setup(t)
+	logs := &syncBuffer{}
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	storeFn = func() (*db.Store, error) { return nil, errors.New("open failed: /secret/path") }
+	rec := do(Health, "/api/health")
+	if rec.Code != 503 || strings.Contains(rec.Body.String(), "secret") {
+		t.Fatalf("response %d %s", rec.Code, rec.Body)
+	}
+	if out := logs.String(); !strings.Contains(out, "health check failed") || !strings.Contains(out, "open failed") {
+		t.Fatalf("log %q", out)
 	}
 }
