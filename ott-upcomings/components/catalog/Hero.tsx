@@ -4,13 +4,14 @@ import { earliestUpcoming } from '@/lib/catalog/group'
 import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
 import { HeroBackdrop } from './HeroBackdrop'
-import { HeroCarousel } from './HeroCarousel'
+import { DeferUntilMoved, HeroCarousel } from './HeroCarousel'
 import { PlatformChip, PosterImage, ReleaseDate, seasonLabel } from './TitleCard'
 import { Skeleton } from '../ui/skeleton'
 
 const HERO_SIZES = '(max-width: 640px) 60vw, 320px'
 const LABEL = 'Most anticipated this week'
 const SLIDE_GRID = 'grid h-full items-end gap-6 p-6 sm:grid-cols-[minmax(0,240px)_1fr] sm:p-10'
+const POSTER_PLACEHOLDER = 'aspect-[2/3] rounded-poster bg-background/40 shadow-poster'
 const PANEL = 'relative isolate overflow-hidden rounded-[1.5rem] border border-border/60 bg-muted'
 
 // Hero spotlights this week's most anticipated titles: one banner, or a carousel of slides.
@@ -33,7 +34,8 @@ interface HeroSlideProps {
   count: number
 }
 
-// HeroSlide is one full-width banner; in a carousel it is a labelled "slide N of M" group.
+// HeroSlide is one full-width banner; in a carousel it is a labelled "slide N of M" group whose
+// images, after the first slide's, wait for the carousel to move (a poster-sized panel holds the place).
 function HeroSlide({ title, now, index, count }: HeroSlideProps) {
   const next = earliestUpcoming(title.releases, now)
   const first = index === 0
@@ -41,10 +43,14 @@ function HeroSlide({ title, now, index, count }: HeroSlideProps) {
     count > 1 ? { role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${index + 1} of ${count}` } : {}
   return (
     <div {...slide} className={`${PANEL} w-full shrink-0 basis-full snap-start`}>
-      <HeroBackdrop src={title.backdrop_url} priority={first} />
+      <DeferUntilMoved defer={!first}>
+        <HeroBackdrop src={title.backdrop_url} priority={first} />
+      </DeferUntilMoved>
       <div className={SLIDE_GRID}>
         <div className="w-40 sm:w-full">
-          <PosterImage src={title.poster_url} priority={first && !title.backdrop_url} sizes={HERO_SIZES} />
+          <DeferUntilMoved defer={!first} fallback={<div className={POSTER_PLACEHOLDER} />}>
+            <PosterImage src={title.poster_url} priority={first && !title.backdrop_url} sizes={HERO_SIZES} />
+          </DeferUntilMoved>
         </div>
         <div className="grid gap-4">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-signal-ink">{LABEL}</p>

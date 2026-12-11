@@ -91,6 +91,6 @@
 ## Risks / Trade-offs
 
 - **Smooth scrolling with `scrollTo` and `IntersectionObserver`.** These race when a user swipes during an automatic move. The controller treats any scroll it did not start as user input and stops, which is the safe failure.
-- **Lazy images in a horizontal scroller.** They depend on the browser treating off-screen slides as outside the viewport. The D8 test checks this in Chromium. Other engines may load them early, which costs bandwidth but not correctness.
+- **Lazy images in a horizontal scroller.** `loading="lazy"` alone is not enough: CI's headless Chromium fetched slide 3's backdrop on first load because its look-ahead distance reached that far. So later slides render no images, only a poster-sized placeholder, until the carousel first moves (a control, a swipe, or auto-advance). After that they are ordinary lazy images. The D8 test checks both states.
 - **Five countdowns.** Each slide has its own countdown component. They tick once a second each, a cost only TBT would show.
 - **Unstable order.** Carousel order follows popularity, which changes on every sync. A slide can move between visits, which is acceptable for a "this week" spotlight.

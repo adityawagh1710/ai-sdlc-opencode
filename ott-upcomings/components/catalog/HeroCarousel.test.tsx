@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ADVANCE_MS, HeroCarousel } from './HeroCarousel'
+import { ADVANCE_MS, DeferUntilMoved, HeroCarousel } from './HeroCarousel'
 
 const LABELS = ['Alpha', 'Beta', 'Gamma']
 let observed: IntersectionObserverCallback | null = null
@@ -40,14 +40,20 @@ afterEach(() => {
 function mount() {
   render(
     <HeroCarousel labels={LABELS}>
-      {LABELS.map((l) => (
+      {LABELS.map((l, i) => (
         <div key={l} data-testid="slide">
           <a href={`#${l}`}>{l}</a>
+          <DeferUntilMoved defer={i > 0} fallback={<span data-testid="placeholder" />}>
+            <i data-testid="image" />
+          </DeferUntilMoved>
         </div>
       ))}
     </HeroCarousel>,
   )
 }
+
+const images = () => screen.queryAllByTestId('image').length
+const placeholders = () => screen.queryAllByTestId('placeholder').length
 
 const current = () =>
   screen.getAllByRole('button', { name: /^Show slide/ }).findIndex((b) => b.getAttribute('aria-current') === 'true') + 1
@@ -153,4 +159,32 @@ test('with reduced motion it never advances on its own, but the controls still w
   fireEvent.click(screen.getByRole('button', { name: 'Next slide' }))
   expect(current()).toBe(2)
   expect(Element.prototype.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'auto' }))
+})
+
+test('later slides hold placeholders instead of images until the carousel first moves on its own', () => {
+  mount()
+  expect([images(), placeholders()]).toEqual([1, 2])
+  wait(ADVANCE_MS - 1)
+  expect(images()).toBe(1)
+  wait(1)
+  expect([images(), placeholders()]).toEqual([3, 0])
+})
+
+test("a control or a swipe reveals the later slides' images", () => {
+  mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Next slide' }))
+  expect(images()).toBe(3)
+  cleanup()
+  mount()
+  fireEvent.pointerDown(track())
+  expect(images()).toBe(3)
+})
+
+test('outside a carousel deferred content always renders', () => {
+  render(
+    <DeferUntilMoved defer fallback={<span data-testid="placeholder" />}>
+      <i data-testid="image" />
+    </DeferUntilMoved>,
+  )
+  expect([images(), placeholders()]).toEqual([1, 0])
 })

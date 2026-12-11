@@ -57,15 +57,14 @@ test('without a backdrop the poster is the priority image and the panel stays pl
   expect(html).not.toContain('bg-gradient-to-t')
 })
 
-test('several titles become slides; only slide 1 has a priority image and later slides load lazily', () => {
+test('several titles become slides; only slide 1 has images, later slides keep poster-sized placeholders', () => {
   const html = render(<Hero titles={[title(1), title(2), title(3, false)]} now={NOW} />)
   expect(html).toContain('aria-roledescription="carousel"')
   for (const label of ['1 of 3', '2 of 3', '3 of 3']) expect(html).toContain(`aria-label="${label}"`)
   const [priority, ...others] = highPriority(html)
   expect(others).toHaveLength(0)
   expect(priority).toContain(encodeURIComponent(BACKDROP(1)))
-  const later = imgs(html).filter((img) => /(backdrop|poster)-[23]/.test(img))
-  expect(later).toHaveLength(3)
-  for (const img of later) expect(img).toContain('loading="lazy"')
+  expect(imgs(html).filter((img) => /(backdrop|poster)-[23]/.test(img))).toHaveLength(0)
+  expect(html.match(/aspect-\[2\/3\]/g)).toHaveLength(3)
   expect(html.match(/line-clamp-2/g)).toHaveLength(3)
 })

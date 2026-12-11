@@ -1,7 +1,17 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+  type ReactNode,
+} from 'react'
 
 export const ADVANCE_MS = 7000
 const VISIBLE_RATIO = 0.6
@@ -23,6 +33,21 @@ function subscribeVisibility(onChange: () => void) {
   return () => document.removeEventListener('visibilitychange', onChange)
 }
 
+const MovedContext = createContext(true)
+
+interface DeferUntilMovedProps {
+  defer: boolean
+  fallback?: ReactNode
+  children: ReactNode
+}
+
+// DeferUntilMoved shows its fallback inside a carousel that has not moved yet, so later slides
+// request no images on first load; outside a carousel, or once it moves, it shows its children.
+export function DeferUntilMoved({ defer, fallback = null, children }: DeferUntilMovedProps) {
+  const moved = useContext(MovedContext)
+  return defer && !moved ? fallback : children
+}
+
 // HeroCarousel turns server-rendered slides into a WAI-ARIA carousel: previous, next and
 // slide buttons, swiping, and a 7 s rotation that pauses on hover, focus and hidden pages
 // and stops after any interaction (or from the start under reduced motion) until play.
@@ -32,6 +57,7 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
   const [userStopped, setStopped] = useState<boolean | null>(null)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const [moved, setMoved] = useState(false)
   const reduced = useSyncExternalStore(
     subscribeReducedMotion,
     () => window.matchMedia(REDUCED_MOTION).matches,
@@ -49,12 +75,17 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
   const show = useCallback(
     (index: number) => {
       const next = (index + count) % count
+      setMoved(true)
       setActive(next)
       const el = track.current
       el?.scrollTo({ left: next * el.clientWidth, behavior: reduced ? 'auto' : 'smooth' })
     },
     [count, reduced],
   )
+  const interrupt = () => {
+    setStopped(true)
+    setMoved(true)
+  }
   const stopAndShow = (index: number) => {
     setStopped(true)
     show(index)
@@ -65,7 +96,10 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          if (e.isIntersecting && e.intersectionRatio >= VISIBLE_RATIO) setActive(slides.indexOf(e.target))
+          if (!e.isIntersecting || e.intersectionRatio < VISIBLE_RATIO) continue
+          const index = slides.indexOf(e.target)
+          if (index > 0) setMoved(true)
+          setActive(index)
         }
       },
       { root: track.current, threshold: VISIBLE_RATIO },
@@ -100,11 +134,11 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
         ref={track}
         aria-live={rotating ? 'off' : 'polite'}
         className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        onPointerDown={() => setStopped(true)}
-        onWheel={() => setStopped(true)}
-        onTouchStart={() => setStopped(true)}
+        onPointerDown={interrupt}
+        onWheel={interrupt}
+        onTouchStart={interrupt}
       >
-        {children}
+        <MovedContext.Provider value={moved}>{children}</MovedContext.Provider>
       </div>
       <div className="flex items-center justify-end gap-2">
         <button

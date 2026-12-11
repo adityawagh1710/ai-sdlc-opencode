@@ -121,7 +121,9 @@ test('with reduced motion it never advances on its own, and the controls still w
   await expect(current(page)).toHaveAccessibleName(/^Show slide 2:/)
 })
 
-test('only the first slide loads its backdrop, with the one high-priority image on the page', async ({ page }) => {
+test('only the first slide requests images until the carousel moves; one image on the page is high priority', async ({
+  page,
+}) => {
   const ids = giveTitlesImages()
   const requested = await serveFixtureImages(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -135,6 +137,16 @@ test('only the first slide loads its backdrop, with the one high-priority image 
     'fetchpriority',
     'high',
   )
+  await expect(
+    hero(page)
+      .getByRole('group', { name: /^[2-5] of 5$/ })
+      .locator('img'),
+  ).toHaveCount(0)
+
+  await hero(page).getByRole('button', { name: 'Next slide' }).click()
+  const second = hero(page).getByRole('group', { name: '2 of 5' })
+  await expect(second.locator('img')).toHaveCount(1)
+  await expect(second.locator('img')).toHaveAttribute('loading', 'lazy')
 })
 
 test('changing slides never moves the hero or the rows below it', async ({ page }) => {
