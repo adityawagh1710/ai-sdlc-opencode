@@ -12,6 +12,7 @@ import {
   monthOf,
   monthsBetween,
   monthTitle,
+  releaseTime,
   weekday,
   weekOf,
 } from './ist'
@@ -86,6 +87,28 @@ test('every month grid has 4 to 6 full Monday-first weeks and covers the month e
       expect(inMonth[0]).toBe(`${month}-01`)
       expect(inMonth.at(-1)).toBe(lastDay(month))
       expect(all.every((d) => d.inMonth === (monthOf(d.date) === month))).toBe(true)
+    }),
+  )
+})
+
+test('a release at 00:00 IST has no known time; any other time is shown', () => {
+  expect(releaseTime('2026-12-18T18:30:00Z')).toBeNull()
+  expect(releaseTime('2026-12-19T06:30:00Z')).toBe('12:00 IST')
+  expect(releaseTime(null)).toBeNull()
+  expect(releaseTime('not a date')).toBeNull()
+})
+
+test('releaseTime is null exactly when the IST clock reads 00:00', () => {
+  const base = Date.parse('2000-01-01T18:30:00Z')
+  const nearMidnight = fc
+    .tuple(fc.integer({ min: 0, max: 36_500 }), fc.integer({ min: -120_000, max: 120_000 }))
+    .map(([day, offset]) => base + day * 86_400_000 + offset)
+  const anyTime = fc.integer({ min: Date.parse('2000-01-01T00:00:00Z'), max: Date.parse('2100-01-01T00:00:00Z') })
+  const instants = fc.oneof(nearMidnight, anyTime)
+  fc.assert(
+    fc.property(instants, (ms) => {
+      const atIstMidnight = istTime(ms) === '00:00 IST'
+      return (releaseTime(new Date(ms).toISOString()) === null) === atIstMidnight
     }),
   )
 })

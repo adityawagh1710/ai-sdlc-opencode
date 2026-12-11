@@ -82,11 +82,25 @@ export function countsParams(s: CalendarState): URLSearchParams {
   return p
 }
 
+/** The months a phone week strip needs counts for: each month its days touch, within the calendar's range. */
+export function agendaMonths(days: readonly string[], today: string): string[] {
+  const current = monthOf(today)
+  return [...new Set(days.map(monthOf))].filter((m) => Math.abs(monthsBetween(current, m)) <= MAX_CALENDAR_MONTHS)
+}
+
 /** Parameters for GET /api/releases listing the titles of an IST day window. */
 export function windowParams(s: CalendarState, from: string, to: string, page = 1): URLSearchParams {
   const p = serializeBrowseState({ ...DEFAULT_STATE, ...facetsOf(s), from, to, page })
   p.set('page_size', String(DAY_PAGE_SIZE))
   return p
+}
+
+/** Lowest title count of each heat tier above 0: 1-2, 3-5, 6-11, 12 and more. */
+const TIER_FLOORS = [1, 3, 6, 12] as const
+
+/** The heat tier of a day with n titles, 0 (none) to 4 (busiest), from fixed thresholds. */
+export function countTier(n: number): number {
+  return TIER_FLOORS.filter((floor) => n >= floor).length
 }
 
 interface DayLabelOptions {

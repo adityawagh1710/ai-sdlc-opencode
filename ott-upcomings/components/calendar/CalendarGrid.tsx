@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from 'react'
-import { calendarHref, dayLabel, withMonth, type CalendarState } from '@/lib/catalog/calendar'
+import { calendarHref, countTier, dayLabel, withMonth, type CalendarState } from '@/lib/catalog/calendar'
 import { addDays, addMonths, daysInMonth, monthGrid, monthOf, weekOf } from '@/lib/catalog/ist'
 
 const WEEKDAYS: [string, string][] = [
@@ -16,6 +16,27 @@ const WEEKDAYS: [string, string][] = [
 ]
 
 const NO_HIGHLIGHTS: ReadonlySet<string> = new Set()
+
+/** Background of each heat tier, from none to busiest; the tints are theme variables in globals.css. */
+const TIER_BG = ['', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'] as const
+
+interface CellLook {
+  tier: number
+  inMonth: boolean
+  isToday: boolean
+  isSelected: boolean
+}
+
+/** A day cell's classes: tinted by tier, outlined when selected, ringed when today, dashed outside the month. */
+function cellClasses({ tier, inMonth, isToday, isSelected }: CellLook): string {
+  return [
+    'relative grid h-20 w-full content-between justify-items-start rounded-lg border p-2 text-left transition-colors hover:border-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-24',
+    tier > 0 ? `border-border ${TIER_BG[tier]}` : 'border-border/50',
+    isSelected ? `inset-ring-2 inset-ring-foreground ${tier === 0 ? TIER_BG[1] : ''}` : '',
+    inMonth || isSelected ? '' : 'border-dashed text-muted-foreground',
+    isToday ? 'ring-2 ring-signal-ink' : '',
+  ].join(' ')
+}
 
 // The day to focus after a keyboard move changes month: the grid remounts for
 // the new month and takes it once on mount. Kept in memory, not in storage.
@@ -116,6 +137,7 @@ export function CalendarGrid({ state, today, counts, highlighted = NO_HIGHLIGHTS
             const isToday = date === today
             const isSelected = date === state.day
             const isHighlighted = highlighted.has(date)
+            const tier = countTier(count)
             return (
               <div role="gridcell" key={date} aria-selected={isSelected}>
                 <button
@@ -131,13 +153,8 @@ export function CalendarGrid({ state, today, counts, highlighted = NO_HIGHLIGHTS
                   onClick={() => go(withMonth(state, monthOf(date), date))}
                   onKeyDown={(e) => onKeyDown(e, date)}
                   onFocus={() => setFocusDate(date)}
-                  className={`relative grid h-20 w-full content-between justify-items-start rounded-lg border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-24 ${
-                    isSelected
-                      ? 'border-transparent bg-primary text-primary-foreground'
-                      : count > 0
-                        ? 'border-border bg-muted/40 hover:bg-muted'
-                        : 'border-border/50 hover:bg-muted/60'
-                  } ${inMonth || isSelected ? '' : 'border-dashed text-muted-foreground'} ${isToday && !isSelected ? 'ring-2 ring-signal-ink' : ''}`}
+                  data-tier={tier}
+                  className={cellClasses({ tier, inMonth, isToday, isSelected })}
                 >
                   <span
                     aria-hidden="true"
@@ -148,9 +165,7 @@ export function CalendarGrid({ state, today, counts, highlighted = NO_HIGHLIGHTS
                   {count > 0 && (
                     <span
                       aria-hidden="true"
-                      className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
-                        isSelected ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
-                      }`}
+                      className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold tabular-nums text-primary-foreground"
                     >
                       {count}
                     </span>

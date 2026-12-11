@@ -29,7 +29,34 @@ test('a shared link restores the month, filter and selected day, and lists its t
   await expect(dayHeading(page, busy.day)).toBeVisible()
   const dayList = page.getByRole('region', { name: longDay(busy.day) })
   await expect(dayList.getByRole('link', { name: busy.title }).first()).toBeVisible()
-  await expect(dayList.getByText(/\d\d:\d\d IST/).first()).toBeVisible()
+  await expect(dayList.getByText('00:00 IST')).toHaveCount(0)
+})
+
+// Whether el, or an element around it, keeps its place on screen as the page scrolls.
+const isSticky = (page: Page) =>
+  grid(page).evaluate((el) => {
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      if (getComputedStyle(n).position === 'sticky') return true
+    }
+    return false
+  })
+
+test('on a wide screen the day list sits beside the grid, which stays in view while the list scrolls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const busy = await busyDay(page.request)
+  await page.goto(`/calendar?month=${busy.month}&day=${busy.day}`)
+  const dayList = page.getByRole('region', { name: longDay(busy.day) })
+  await expect(dayList.getByRole('link', { name: busy.title }).first()).toBeVisible()
+  const [g, l] = [await grid(page).boundingBox(), await dayList.boundingBox()]
+  expect(l && g && l.x >= g.x + g.width).toBe(true)
+  expect(await isSticky(page)).toBe(true)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(grid(page)).toBeInViewport()
+
+  await page.setViewportSize({ width: 1440, height: 700 })
+  expect(await isSticky(page)).toBe(false)
 })
 
 test('invalid params are ignored, and a day outside the month selects nothing', async ({ page }) => {
@@ -70,7 +97,7 @@ test('an empty day says so', async ({ page }) => {
   await waitForHydration(cell(page, day))
   await cell(page, day).click()
   await expect(page).toHaveURL(new RegExp(`day=${day}`))
-  await expect(page.getByText('No releases on this day')).toBeVisible()
+  await expect(page.getByText('No releases on this day').filter({ visible: true })).toBeVisible()
 })
 
 test('next month keeps the filters', async ({ page }) => {
@@ -124,5 +151,36 @@ test.describe('phone width', () => {
     await expect(agenda.getByRole('link', { name: busy.title }).first()).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
+  })
+
+  test('a selected day shows only that day, and the week strip stays in view while scrolling', async ({ page }) => {
+    const busy = await busyDay(page.request)
+    await page.goto(`/calendar?month=${busy.month}&day=${busy.day}`)
+    const agenda = page.getByRole('region', { name: 'Week agenda' })
+    await expect(agenda.locator('h3[id^="agenda-"]')).toHaveCount(1)
+    await expect(agenda.getByRole('heading', { level: 3, name: longDay(busy.day) })).toBeVisible()
+    const week = page.getByRole('list', { name: 'Week' })
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(week).toBeInViewport()
+  })
+
+  test('month buttons show only their arrows, on one line', async ({ page }) => {
+    await page.goto('/calendar')
+    for (const name of ['Previous month', 'Next month']) {
+      const box = await page.getByRole('link', { name }).boundingBox()
+      expect(box && box.height <= 40 && box.width <= 48, `${name}: ${JSON.stringify(box)}`).toBe(true)
+    }
+  })
+
+  test('filters are folded behind a button that counts them', async ({ page }) => {
+    await page.goto(`/calendar?platform=netflix&genre=drama`)
+    const platforms = page.getByRole('group', { name: 'Platforms' })
+    await expect(platforms).toBeHidden()
+    const toggle = page.getByRole('button', { name: 'Filters (2)' })
+    await waitForHydration(toggle)
+    await toggle.click()
+    await expect(platforms).toBeVisible()
+    await expect(platforms.getByRole('button', { name: 'Netflix' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByLabel('Genre')).toHaveValue('drama')
   })
 })

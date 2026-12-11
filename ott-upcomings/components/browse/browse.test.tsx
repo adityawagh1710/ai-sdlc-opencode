@@ -94,6 +94,10 @@ test('filter bar reflects the URL state', () => {
   expect(render(<FilterBar state={DEFAULT_STATE} />)).not.toContain('Clear filters')
 })
 
+test('the browse filter bar stays under the header as the page scrolls', () => {
+  expect(render(<FilterBar state={DEFAULT_STATE} />)).toMatch(/aria-label="Filters"[^>]*class="sticky top-/)
+})
+
 test('filter helpers reset paging and detect active filters', () => {
   expect(withChange({ ...DEFAULT_STATE, page: 4 }, { sort: 'popularity' }).page).toBe(1)
   expect(withChange({ ...DEFAULT_STATE, page: 4 }, { page: 5 }).page).toBe(5)
