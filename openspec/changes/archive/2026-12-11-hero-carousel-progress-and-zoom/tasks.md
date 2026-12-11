@@ -30,7 +30,7 @@ Each task is test-first: write the test, confirm it fails on the current code, i
 
 ## 3. Verification
 
-- [ ] 3.1 Run `npm run build` and `npm run perf:bundle` (home first-load JS at most 200 KB gzipped; record the size in the PR), plus `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm run test:coverage` (80% holds). Confirm the full CI pipeline is green, including the Lighthouse budgets on `/` and the carousel axe checks in both themes.
+- [x] 3.1 Run `npm run build` and `npm run perf:bundle` (home first-load JS at most 200 KB gzipped; record the size in the PR), plus `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm run test:coverage` (80% holds). Confirm the full CI pipeline is green, including the Lighthouse budgets on `/` and the carousel axe checks in both themes.
 
 ## Workflow follow-up
 
