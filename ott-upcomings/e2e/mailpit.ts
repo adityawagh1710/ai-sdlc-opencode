@@ -34,15 +34,25 @@ export async function message(id: string): Promise<Mail> {
   return api<Mail>(`/message/${encodeURIComponent(id)}`)
 }
 
-/** Waits for the newest message to `to` created after `since`, and returns it in full. */
-export async function waitForMessage(to: string, since = new Date(0), timeoutMs = 10_000): Promise<Mail> {
+/** Waits for the newest message to `to` that `matches`, and returns it in full. */
+async function waitForMatch(to: string, matches: (m: MailSummary) => boolean, timeoutMs: number): Promise<Mail> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    const [latest] = (await messagesTo(to)).filter((m) => new Date(m.Created) > since)
+    const [latest] = (await messagesTo(to)).filter(matches)
     if (latest) return message(latest.ID)
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
   throw new Error(`no email to ${to} within ${timeoutMs} ms`)
+}
+
+/** Waits for the newest message to `to` created after `since`, and returns it in full. */
+export async function waitForMessage(to: string, since = new Date(0), timeoutMs = 10_000): Promise<Mail> {
+  return waitForMatch(to, (m) => new Date(m.Created) > since, timeoutMs)
+}
+
+/** Waits for a message to `to` whose ID is not in `known`, and returns it in full. */
+export async function waitForNewMessage(to: string, known: ReadonlySet<string>, timeoutMs = 10_000): Promise<Mail> {
+  return waitForMatch(to, (m) => !known.has(m.ID), timeoutMs)
 }
 
 /** A message's headers, each with all its values. */

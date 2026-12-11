@@ -128,8 +128,9 @@ app(
   ],
 )
 app(fakes.noKeysPort, { SYNC_TOKEN: fakes.syncToken })
-// Reminders app: the job honours the test clock (NODE_ENV=test), and its
-// curated overrides live at a known path so a test can postpone a release.
+// Test-mode app for reminders and auth (NODE_ENV=test): the reminders job and
+// the code requests honour the test clock, and its curated overrides live at a
+// known path so a test can postpone a release.
 const remindDir = join(tmpdir(), `ott-e2e-remind-${fakes.remindPort}`)
 rmSync(remindDir, { recursive: true, force: true })
 mkdirSync(remindDir)

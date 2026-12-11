@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import fakes from '../fakes/config.json' with { type: 'json' }
-import { call, COOLDOWN_MS, getCode, sessionFrom, uniqueEmail, uniqueIP, waitOutCooldown } from '../auth-client'
+import { call, codeAt, getCode, sessionFrom, TEST_APP, uniqueEmail, uniqueIP } from '../auth-client'
 import { message, messagesTo, waitForMessage } from '../mailpit'
 
 // Endpoint scenarios of specs/passwordless-auth. Rules that need a clock
@@ -40,12 +40,9 @@ test('a new user signs up: 202, and a code email arrives', async () => {
 
 test('signing up again with an existing email answers identically and sends a sign-in code', async () => {
   const email = uniqueEmail('again')
-  const first = await call('POST', '/api/auth/signup', { email, consent: true })
+  const first = await call('POST', '/api/auth/signup', { email, consent: true }, codeAt(0))
   await expect.poll(async () => (await messagesTo(email)).length).toBe(1)
-  test.setTimeout(30_000 + COOLDOWN_MS)
-  // The 30 s per-address cooldown applies to existing and new addresses alike.
-  await waitOutCooldown()
-  const second = await call('POST', '/api/auth/signup', { email, display_name: 'Changed', consent: true })
+  const second = await call('POST', '/api/auth/signup', { email, display_name: 'Changed', consent: true }, codeAt(1))
   expect(second.status).toBe(first.status)
   expect(await second.json()).toEqual(codeSent)
   await expect.poll(async () => (await messagesTo(email)).length).toBe(2)
@@ -91,14 +88,12 @@ test('the correct code signs in once; the code cannot be reused', async () => {
 
 test('a new code replaces the old one', async () => {
   const email = uniqueEmail('replace')
-  test.setTimeout(30_000 + COOLDOWN_MS)
-  const first = await getCode(email, true)
-  await waitOutCooldown()
-  const second = await getCode(email)
+  const first = await getCode(email, true, uniqueIP(), codeAt(0))
+  const second = await getCode(email, false, uniqueIP(), codeAt(1))
   test.skip(first === second, 'the two random codes coincided (1 in a million)')
-  const old = await call('POST', '/api/auth/verify-code', { email, code: first })
+  const old = await call('POST', '/api/auth/verify-code', { email, code: first }, { base: TEST_APP })
   expect(old.status).toBe(400)
-  expect((await call('POST', '/api/auth/verify-code', { email, code: second })).status).toBe(200)
+  expect((await call('POST', '/api/auth/verify-code', { email, code: second }, { base: TEST_APP })).status).toBe(200)
 })
 
 test('the fifth wrong attempt invalidates the code', async () => {
@@ -115,20 +110,19 @@ test('the fifth wrong attempt invalidates the code', async () => {
 })
 
 test('after 20 failures, more guesses and a correct code all get the generic 400 invalid_code', async () => {
-  test.setTimeout(30_000 + 4 * COOLDOWN_MS)
   const email = uniqueEmail('locked')
   for (let i = 0; i < 4; i++) {
-    if (i > 0) await waitOutCooldown()
-    const code = await getCode(email, i === 0)
+    const code = await getCode(email, i === 0, uniqueIP(), codeAt(i))
     const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(6, '0')
     for (let j = 0; j < 5; j++) {
-      expect((await call('POST', '/api/auth/verify-code', { email, code: wrongCode })).status).toBe(400)
+      expect((await call('POST', '/api/auth/verify-code', { email, code: wrongCode }, { base: TEST_APP })).status).toBe(
+        400,
+      )
     }
   }
-  await waitOutCooldown()
-  const fresh = await getCode(email)
+  const fresh = await getCode(email, false, uniqueIP(), codeAt(4))
   for (const code of ['000000', fresh]) {
-    const res = await call('POST', '/api/auth/verify-code', { email, code })
+    const res = await call('POST', '/api/auth/verify-code', { email, code }, { base: TEST_APP })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: { code: 'invalid_code', message: expect.any(String) } })
   }
@@ -162,6 +156,18 @@ test('resending too soon gets 429 with Retry-After of about 20 s and no email', 
   const retry = Number(res.headers.get('Retry-After'))
   expect(retry).toBeGreaterThanOrEqual(18)
   expect(retry).toBeLessThanOrEqual(21)
+  expect(await messagesTo(email)).toHaveLength(1)
+})
+
+test('the production-mode app ignores the test clock: a shifted resend is 429 and sends nothing', async () => {
+  const email = uniqueEmail('prodclock')
+  const ip = uniqueIP()
+  await getCode(email, true, ip)
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  const res = await call('POST', '/api/auth/request-code', { email }, { ip, clockOffset: 31 })
+  expect(res.status).toBe(429)
+  expect((await res.json()).error.code).toBe('rate_limited')
+  expect(res.headers.get('Retry-After')).toBeTruthy()
   expect(await messagesTo(email)).toHaveLength(1)
 })
 

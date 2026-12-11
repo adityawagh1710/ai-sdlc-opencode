@@ -177,3 +177,50 @@ describe('required aggregators', () => {
     },
   )
 })
+
+const LIGHTHOUSE = JSON.parse(readFileSync(new URL('../lighthouserc.json', import.meta.url), 'utf8')) as {
+  ci: { collect: { url: string[] } }
+}
+
+/** One step of a job block, from its `- name:` line to the next step. */
+function step(block: string, name: string): string {
+  const start = block.indexOf(`- name: ${name}`)
+  if (start < 0) throw new Error(`no step named ${name}`)
+  const rest = block.slice(start + 1)
+  const end = rest.search(/^ {6}- /m)
+  return block.slice(start, end < 0 ? undefined : start + 1 + end)
+}
+
+/** The perf-signed-out matrix legs: each leg number with the URLs its --collect.url flags name. */
+function legs(): { leg: string; urls: string[] }[] {
+  const block = job('perf-signed-out')
+  const entries = [...block.matchAll(/^ {10}- leg: (\d+)\n {12}urls: (.+)$/gm)]
+  return entries.map((m) => ({
+    leg: m[1] ?? '',
+    urls: [...(m[2] ?? '').matchAll(/--collect\.url=(\S+)/g)].map((u) => u[1] ?? ''),
+  }))
+}
+
+describe('signed-out Lighthouse legs', () => {
+  test('perf-signed-out runs two legs and lets both finish when one fails', () => {
+    const block = job('perf-signed-out')
+    expect(block).toMatch(/^ {6}fail-fast: false$/m)
+    expect(legs().map((l) => l.leg)).toEqual(['1', '2'])
+    expect(legs().every((l) => l.urls.length > 0)).toBe(true)
+  })
+
+  test('the legs cover every lighthouserc.json URL exactly once', () => {
+    const covered = legs().flatMap((l) => l.urls)
+    expect([...covered].sort()).toEqual([...LIGHTHOUSE.ci.collect.url].sort())
+  })
+
+  test('each leg passes its own URLs to lhci and uploads its own reports', () => {
+    const block = job('perf-signed-out')
+    expect(step(block, 'Lighthouse budgets')).toMatch(/run: npm run perf:lighthouse -- \$\{\{ matrix\.urls \}\}$/m)
+    expect(block).toMatch(/name: lighthouse-reports-signed-out-\$\{\{ matrix\.leg \}\}$/m)
+  })
+
+  test.each(['Go read-latency budget', 'Home first-load JS budget'])('%s runs only in leg 1', (name) => {
+    expect(ifAt(step(job('perf-signed-out'), name), 8)).toBe('matrix.leg == 1')
+  })
+})
