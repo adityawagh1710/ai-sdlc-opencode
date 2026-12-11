@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type FocusEvent,
   type ReactNode,
 } from 'react'
@@ -35,6 +36,15 @@ function subscribeVisibility(onChange: () => void) {
 
 const MovedContext = createContext(true)
 
+export type Segment = 'done' | 'current' | 'next'
+type Rotation = 'running' | 'paused' | 'stopped'
+
+// segmentState places a slide's progress segment relative to the current slide.
+export function segmentState(index: number, active: number): Segment {
+  if (index < active) return 'done'
+  return index === active ? 'current' : 'next'
+}
+
 interface DeferUntilMovedProps {
   defer: boolean
   fallback?: ReactNode
@@ -51,6 +61,7 @@ export function DeferUntilMoved({ defer, fallback = null, children }: DeferUntil
 // HeroCarousel turns server-rendered slides into a WAI-ARIA carousel: previous, next and
 // slide buttons, swiping, and a 2 s rotation that pauses on hover, focus and hidden pages
 // and stops after any interaction (or from the start under reduced motion) until play.
+// data-rotation and data-cycle drive the CSS fill and zoom; the cycle flips on resume (D3).
 export function HeroCarousel({ labels, children }: { labels: readonly string[]; children: ReactNode }) {
   const track = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
@@ -71,6 +82,13 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
   const stopped = userStopped ?? reduced
   const count = labels.length
   const rotating = !stopped && !hovered && !focused && !hidden
+  const rotation: Rotation = stopped ? 'stopped' : rotating ? 'running' : 'paused'
+  const [lastRotation, setLastRotation] = useState(rotation)
+  const [cycle, setCycle] = useState<'a' | 'b'>('a')
+  if (rotation !== lastRotation) {
+    setLastRotation(rotation)
+    if (rotation === 'running') setCycle(cycle === 'a' ? 'b' : 'a')
+  }
 
   const show = useCallback(
     (index: number) => {
@@ -125,6 +143,9 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
   return (
     <div
       className="grid gap-3"
+      data-rotation={rotation}
+      data-cycle={cycle}
+      style={{ '--hero-advance': `${ADVANCE_MS}ms` } as CSSProperties}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(true)}
       onPointerLeave={(e) => e.pointerType === 'mouse' && setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -160,11 +181,14 @@ export function HeroCarousel({ labels, children }: { labels: readonly string[]; 
                 aria-label={`Show slide ${i + 1}: ${label}`}
                 aria-current={i === active ? 'true' : undefined}
                 onClick={() => stopAndShow(i)}
-                className="group grid h-10 w-7 place-items-center focus-visible:outline-2 focus-visible:outline-ring"
+                className="group grid h-10 w-7 place-items-center px-0.5 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span
-                  className={`block h-2 rounded-full transition-[width,background-color] ${i === active ? 'w-5 bg-primary' : 'w-2 bg-muted-foreground/50 group-hover:bg-foreground'}`}
-                />
+                  data-segment={segmentState(i, active)}
+                  className="block h-1.5 w-full overflow-hidden rounded-full ring-1 ring-muted-foreground/70 ring-inset group-hover:ring-foreground"
+                >
+                  <span className="hero-segment-fill block h-full w-full bg-signal-ink" />
+                </span>
               </button>
             </li>
           ))}

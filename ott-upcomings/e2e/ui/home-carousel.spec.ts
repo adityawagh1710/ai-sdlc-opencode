@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import fakes from '../fakes/config.json' with { type: 'json' }
 import { expectNoSeriousAxeViolations, pickTheme, uiClient, waitForHydration } from './helpers'
 
@@ -18,6 +18,32 @@ const backdropOf = (id: number) => `https://image.tmdb.org/t/p/w1280/e2e-carouse
 const hero = (page: Page) => page.getByRole('region', { name: 'Most anticipated this week' })
 const slideButtons = (page: Page) => hero(page).getByRole('button', { name: /^Show slide/ })
 const current = (page: Page) => hero(page).locator('button[aria-current="true"]')
+const IDENTITY = 'matrix(1, 0, 0, 1, 0, 0)'
+
+/** Waits until slide n is current and the track has scrolled to it; smooth scrolls run on real time, not the test clock. */
+async function settledOn(page: Page, n: number): Promise<void> {
+  await expect(current(page)).toHaveAccessibleName(new RegExp(`^Show slide ${n}:`))
+  const firstSlide = hero(page).locator('[aria-roledescription="slide"]').first()
+  await expect
+    .poll(() =>
+      firstSlide.evaluate((s) => (s.parentElement ? s.parentElement.scrollLeft / s.parentElement.clientWidth : -1)),
+    )
+    .toBeCloseTo(n - 1, 1)
+}
+
+/** The CSS animations running on an element, as "name:playState". */
+async function animationsOf(locator: Locator): Promise<string[]> {
+  return locator.evaluate((el) => el.getAnimations().map((a) => `${(a as CSSAnimation).animationName}:${a.playState}`))
+}
+
+/** Labels ("N of M") of the slides whose backdrop has a zoom animation. */
+async function zoomingSlides(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('img[data-hero-zoom]'))
+      .filter((img) => img.getAnimations().some((a) => (a as CSSAnimation).animationName.startsWith('hero-zoom-')))
+      .map((img) => img.closest('[aria-roledescription="slide"]')?.getAttribute('aria-label') ?? ''),
+  )
+}
 
 /** Gives every carousel-app title a poster, and every one but Monsoon Protocol a backdrop; returns ids by "name S<season>". */
 function giveTitlesImages(): Map<string, number> {
@@ -83,29 +109,29 @@ test('auto-advances every 2 seconds, pauses while focused, and stops after a con
   const play = hero(page).getByRole('button', { name: 'Pause slideshow' })
   await waitForHydration(play)
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000))
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 1:/)
+  await settledOn(page, 1)
   await page.clock.runFor(ADVANCE_MS)
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 2:/)
+  await settledOn(page, 2)
 
   await play.focus()
   await page.clock.runFor(ADVANCE_MS * 3)
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 2:/)
+  await settledOn(page, 2)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.clock.runFor(ADVANCE_MS)
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 3:/)
+  await settledOn(page, 3)
 
   await hero(page).getByRole('button', { name: 'Previous slide' }).click()
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 2:/)
+  await settledOn(page, 2)
   const resume = hero(page).getByRole('button', { name: 'Play slideshow' })
   await expect(resume).toBeVisible()
   await page.clock.runFor(ADVANCE_MS * 3)
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 2:/)
+  await settledOn(page, 2)
 
   await resume.click()
   await page.mouse.move(0, 0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.clock.runFor(ADVANCE_MS)
-  await expect(current(page)).toHaveAccessibleName(/^Show slide 3:/)
+  await settledOn(page, 3)
 })
 
 test('with reduced motion it never advances on its own, and the controls still work', async ({ page }) => {
@@ -175,3 +201,63 @@ for (const theme of ['Light', 'Dark'] as const) {
     await expectNoSeriousAxeViolations(page)
   })
 }
+
+test('the current segment fills while rotating, freezes on hover, and is solid once stopped', async ({ page }) => {
+  await page.goto('/')
+  await waitForHydration(hero(page).getByRole('button', { name: 'Pause slideshow' }))
+  const fill = () => current(page).locator('.hero-segment-fill')
+  await expect.poll(async () => (await animationsOf(fill())).join()).toMatch(/^hero-fill-[ab]:running$/)
+  await hero(page).hover()
+  await expect.poll(async () => (await animationsOf(fill())).join()).toMatch(/^hero-fill-[ab]:paused$/)
+  await hero(page).getByRole('button', { name: 'Next slide' }).click()
+  await expect(hero(page).getByRole('button', { name: 'Play slideshow' })).toBeVisible()
+  await expect(fill()).toHaveCSS('transform', IDENTITY)
+  for (const segment of await hero(page).locator('.hero-segment-fill').all()) {
+    expect(await animationsOf(segment)).toEqual([])
+  }
+})
+
+test('with reduced motion no segment animates and the current one is solid', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await waitForHydration(hero(page).getByRole('button', { name: 'Play slideshow' }))
+  await expect(current(page).locator('.hero-segment-fill')).toHaveCSS('transform', IDENTITY)
+  for (const segment of await hero(page).locator('.hero-segment-fill').all()) {
+    expect(await animationsOf(segment)).toEqual([])
+  }
+})
+
+test("only the current slide's backdrop zooms while the carousel rotates", async ({ page }) => {
+  giveTitlesImages()
+  await serveFixtureImages(page)
+  await page.clock.install()
+  await page.goto(`${carouselApp}/`)
+  await waitForHydration(hero(page).getByRole('button', { name: 'Pause slideshow' }))
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000))
+  await expect.poll(() => zoomingSlides(page)).toEqual(['1 of 5'])
+  await page.clock.runFor(ADVANCE_MS)
+  await settledOn(page, 2)
+  await page.clock.runFor(ADVANCE_MS)
+  await settledOn(page, 3)
+  await expect.poll(() => zoomingSlides(page)).toEqual(['3 of 5'])
+})
+
+test('backdrops never zoom under reduced motion or on the title page', async ({ page }) => {
+  const ids = giveTitlesImages()
+  await serveFixtureImages(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(`${carouselApp}/`)
+  const next = hero(page).getByRole('button', { name: 'Next slide' })
+  await waitForHydration(next)
+  await next.click()
+  await next.click()
+  await expect(hero(page).locator('img[data-hero-zoom]').first()).toBeVisible()
+  expect(await zoomingSlides(page)).toEqual([])
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto(`${carouselApp}/title/${ids.get('Code Saffron S3')}`)
+  const backdrop = page.locator('img[src*="e2e-carousel-backdrop"]')
+  await expect(backdrop).toBeVisible()
+  await expect(page.locator('img[data-hero-zoom]')).toHaveCount(0)
+  expect(await animationsOf(backdrop)).toEqual([])
+})

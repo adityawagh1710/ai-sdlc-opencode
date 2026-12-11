@@ -44,7 +44,7 @@ function HeroSlide({ title, now, index, count }: HeroSlideProps) {
   return (
     <div {...slide} className={`${PANEL} w-full shrink-0 basis-full snap-start`}>
       <DeferUntilMoved defer={!first}>
-        <HeroBackdrop src={title.backdrop_url} priority={first} />
+        <HeroBackdrop src={title.backdrop_url} priority={first} zoom={count > 1} />
       </DeferUntilMoved>
       <div className={SLIDE_GRID}>
         <div className="w-40 sm:w-full">

@@ -111,6 +111,71 @@ body {
   }
 }
 
+/* Hero carousel progress fill and backdrop zoom (components/catalog/HeroCarousel.tsx): transform only.
+   The a/b keyframe pairs are identical; data-cycle swaps them so both restart when rotation resumes. */
+@keyframes hero-fill-a {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes hero-fill-b {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes hero-zoom-a {
+  to {
+    transform: scale(1.05);
+  }
+}
+@keyframes hero-zoom-b {
+  to {
+    transform: scale(1.05);
+  }
+}
+
+.hero-segment-fill {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+[data-segment='done'] > .hero-segment-fill,
+[data-rotation='stopped'] [data-segment='current'] > .hero-segment-fill {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-rotation='running'], [data-rotation='paused']) [data-segment='current'] > .hero-segment-fill {
+    transform: scaleX(1);
+    animation: hero-fill-a var(--hero-advance, 2s) linear both;
+  }
+  :is([data-rotation='running'], [data-rotation='paused']) :not([inert]) > [data-hero-zoom] {
+    animation: hero-zoom-a var(--hero-advance, 2s) linear forwards;
+  }
+  [data-cycle='b']:is([data-rotation='running'], [data-rotation='paused'])
+    [data-segment='current']
+    > .hero-segment-fill {
+    animation-name: hero-fill-b;
+  }
+  [data-cycle='b']:is([data-rotation='running'], [data-rotation='paused']) :not([inert]) > [data-hero-zoom] {
+    animation-name: hero-zoom-b;
+  }
+  [data-rotation='paused'] [data-segment='current'] > .hero-segment-fill,
+  [data-rotation='paused'] :not([inert]) > [data-hero-zoom] {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-segment-fill,
+  [data-hero-zoom] {
+    animation: none !important;
+  }
+  [data-segment='current'] > .hero-segment-fill {
+    transform: scaleX(1);
+  }
+}
+
 /* Base look of every watchlist control (see components/watchlist/button-style.ts). */
 @layer components {
   .watchlist-control {
