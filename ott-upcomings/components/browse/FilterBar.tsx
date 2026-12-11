@@ -67,7 +67,7 @@ export function FilterBar({ state, hrefFor = browseHref, facetsOnly = false, sti
     <section
       aria-label="Filters"
       aria-busy={pending}
-      className={`${sticky ? 'sticky top-[var(--header-h,4rem)] z-30' : ''} -mx-gutter grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-border/60 bg-background/90 px-gutter py-3 backdrop-blur`}
+      className={`${sticky ? 'sticky top-[var(--header-h)] z-30' : ''} -mx-gutter grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-border/60 bg-background/90 px-gutter py-3 backdrop-blur`}
     >
       <div role="group" aria-label="Platforms" className="flex gap-2 overflow-x-auto pb-1">
         {FACETS.platform.map((slug) => {

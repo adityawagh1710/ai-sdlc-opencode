@@ -31,8 +31,9 @@ interface CellLook {
 function cellClasses({ tier, inMonth, isToday, isSelected }: CellLook): string {
   return [
     'relative grid h-20 w-full content-between justify-items-start rounded-lg border p-2 text-left transition-colors hover:border-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-24',
-    tier > 0 ? `border-border ${TIER_BG[tier]}` : 'border-border/50',
-    isSelected ? `inset-ring-2 inset-ring-foreground ${tier === 0 ? TIER_BG[1] : ''}` : '',
+    tier > 0 ? 'border-border' : 'border-border/50',
+    TIER_BG[isSelected && tier === 0 ? 1 : tier],
+    isSelected ? 'inset-ring-2 inset-ring-foreground' : '',
     inMonth || isSelected ? '' : 'border-dashed text-muted-foreground',
     isToday ? 'ring-2 ring-signal-ink' : '',
   ].join(' ')

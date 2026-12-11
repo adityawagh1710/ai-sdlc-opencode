@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ListResponse, TitleSummary } from '@/app/_preview/types'
 import { EmptyState } from '@/components/catalog/States'
+import { Pagination } from '@/components/catalog/Pagination'
 import {
   CardSkeleton,
   PlatformChip,
@@ -58,7 +59,13 @@ export function BrowseView({ catalog, state, now }: BrowseViewProps) {
           ))}
         </StaggerList>
       )}
-      <Pagination state={state} page={catalog.page} pages={pages} />
+      <Pagination
+        page={catalog.page}
+        pages={pages}
+        hrefFor={(page) => browseHref({ ...state, page })}
+        label="Pagination"
+        linkClassName={pageLink}
+      />
     </div>
   )
 }
@@ -91,27 +98,6 @@ function TitleListRow({ title, priority }: { title: TitleSummary; priority: bool
 
 const pageLink =
   'rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring'
-
-function Pagination({ state, page, pages }: { state: BrowseState; page: number; pages: number }) {
-  if (pages <= 1) return null
-  return (
-    <nav aria-label="Pagination" className="flex items-center justify-center gap-4">
-      {page > 1 && (
-        <Link href={browseHref({ ...state, page: page - 1 })} className={pageLink} rel="prev">
-          Previous
-        </Link>
-      )}
-      <span className="text-sm text-muted-foreground" aria-current="page">
-        Page {page} of {pages}
-      </span>
-      {page < pages && (
-        <Link href={browseHref({ ...state, page: page + 1 })} className={pageLink} rel="next">
-          Next
-        </Link>
-      )}
-    </nav>
-  )
-}
 
 export function BrowseSkeleton({ view = DEFAULT_STATE.view }: { view?: BrowseState['view'] }) {
   return (

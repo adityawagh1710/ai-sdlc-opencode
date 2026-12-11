@@ -7,6 +7,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   document.documentElement.style.removeProperty('--header-h')
+  Reflect.deleteProperty(HTMLElement.prototype, 'offsetHeight')
 })
 
 /** Renders a header that measures `height` px when HeaderHeight first reads it. */
@@ -21,9 +22,7 @@ function renderHeader(height: number) {
   return { view, header: document.getElementById(SITE_HEADER_ID) as HTMLElement }
 }
 
-afterEach(() => Reflect.deleteProperty(HTMLElement.prototype, 'offsetHeight'))
-
-test('publishes the header height, and republishes it when the header resizes', () => {
+test('publishes the header height, and republishes it only when a resize changes it', () => {
   let onResize: () => void = () => {}
   const disconnect = vi.fn()
   vi.stubGlobal(
@@ -38,6 +37,9 @@ test('publishes the header height, and republishes it when the header resizes', 
   )
   const { view, header } = renderHeader(180)
   expect(document.documentElement.style.getPropertyValue('--header-h')).toBe('180px')
+  const write = vi.spyOn(document.documentElement.style, 'setProperty')
+  onResize()
+  expect(write).not.toHaveBeenCalled()
   Object.defineProperty(header, 'offsetHeight', { configurable: true, value: 64 })
   onResize()
   expect(document.documentElement.style.getPropertyValue('--header-h')).toBe('64px')
@@ -45,12 +47,13 @@ test('publishes the header height, and republishes it when the header resizes', 
   expect(disconnect).toHaveBeenCalled()
 })
 
-test('without ResizeObserver it still publishes the height once, and without a header it does nothing', () => {
+test('without ResizeObserver it still publishes the height once', () => {
   vi.stubGlobal('ResizeObserver', undefined)
   renderHeader(96)
   expect(document.documentElement.style.getPropertyValue('--header-h')).toBe('96px')
-  cleanup()
-  document.documentElement.style.removeProperty('--header-h')
+})
+
+test('without a header it publishes nothing', () => {
   render(<HeaderHeight />)
   expect(document.documentElement.style.getPropertyValue('--header-h')).toBe('')
 })

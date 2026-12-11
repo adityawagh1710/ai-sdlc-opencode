@@ -9,7 +9,13 @@ export function HeaderHeight() {
   useEffect(() => {
     const header = document.getElementById(SITE_HEADER_ID)
     if (!header) return
-    const publish = () => document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`)
+    let published = -1
+    const publish = () => {
+      const height = header.offsetHeight
+      if (height === published) return
+      published = height
+      document.documentElement.style.setProperty('--header-h', `${height}px`)
+    }
     publish()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(publish)

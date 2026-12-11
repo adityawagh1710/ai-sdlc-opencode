@@ -28,10 +28,15 @@ import { NO_WATCHLIST, type WatchlistWindow } from '@/lib/watchlist/window'
 export const metadata: Metadata = { title: 'Release calendar' }
 
 /** From 1280 px, the selected day's list sits beside the grid in a fixed-width column. */
-const WITH_DAY_LIST = 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start'
+const WITH_DAY_LIST = 'xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start'
 
 /** The grid stays under the header while a long day list scrolls, when the window is tall enough to hold it. */
-const STICKY_GRID = 'xl:[@media(min-height:50rem)]:sticky xl:top-[calc(var(--header-h,4rem)+1rem)]'
+const STICKY_GRID = 'xl:[@media(min-height:50rem)]:sticky xl:top-[calc(var(--header-h)+1rem)]'
+
+/** The query for one selected day's titles, at the page in the URL. */
+function dayParams(state: CalendarState, day: string): URLSearchParams {
+  return windowParams(state, day, day, state.page)
+}
 
 async function loadCounts(state: CalendarState): Promise<Record<string, number>> {
   const res = await getCalendar(countsParams(state))
@@ -109,7 +114,7 @@ async function AgendaView({ state, today }: { state: CalendarState; today: strin
   const days = weekOf(anchorDay(state, today))
   const from = days[0] ?? today
   const to = days[6] ?? today
-  const shown = state.day ? windowParams(state, state.day, state.day, state.page) : windowParams(state, from, to)
+  const shown = state.day ? dayParams(state, state.day) : windowParams(state, from, to)
   const [counts, list] = await Promise.all([loadWeekCounts(state, days, today), listReleases(shown)])
   return withHighlights(from, to, (w) => (
     <WeekAgenda
@@ -124,7 +129,7 @@ async function AgendaView({ state, today }: { state: CalendarState; today: strin
 }
 
 async function DayView({ state, day }: { state: CalendarState; day: string }) {
-  const list = await listReleases(windowParams(state, day, day, state.page))
+  const list = await listReleases(dayParams(state, day))
   return withHighlights(day, day, (w) => <DayList state={state} day={day} list={list} highlighted={w.titles} />)
 }
 
@@ -143,7 +148,7 @@ export default async function CalendarPage({ searchParams }: PageProps<'/calenda
       <h1 className="text-3xl font-black tracking-tight">Release calendar</h1>
       <CalendarFilters state={state} />
       <MonthNav state={state} today={today} />
-      <div className={state.day ? WITH_DAY_LIST : 'grid gap-6'}>
+      <div className={`grid gap-6 ${state.day ? WITH_DAY_LIST : ''}`}>
         <div className={state.day ? STICKY_GRID : undefined}>
           <Suspense key={filtersKey} fallback={<GridSkeleton />}>
             <MonthView state={state} today={today} />

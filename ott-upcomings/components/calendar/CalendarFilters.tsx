@@ -3,6 +3,7 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FilterBar } from '@/components/browse/FilterBar'
+import { pill } from './styles'
 import { asBrowseState, calendarHref, withFilters, type CalendarState } from '@/lib/catalog/calendar'
 
 /** How many filters are on: each selected platform, plus genre, language and type when set. */
@@ -26,7 +27,7 @@ export function CalendarFilters({ state }: { state: CalendarState }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-10 w-fit items-center gap-2 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden"
+        className={`${pill} w-fit sm:hidden`}
       >
         <SlidersHorizontal aria-hidden="true" className="size-4" />
         {n > 0 ? `Filters (${n})` : 'Filters'}

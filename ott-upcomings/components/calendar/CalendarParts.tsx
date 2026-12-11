@@ -2,13 +2,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import type { ListResponse, TitleSummary } from '@/app/_preview/types'
 import { PlatformChip, PosterImage, seasonLabel } from '@/components/catalog/TitleCard'
+import { Pagination } from '@/components/catalog/Pagination'
 import { Skeleton } from '@/components/ui/skeleton'
-import { calendarHref, dayLabel, withMonth, type CalendarState } from '@/lib/catalog/calendar'
+import { pill } from './styles'
+import { asBrowseState, calendarHref, dayLabel, withMonth, type CalendarState } from '@/lib/catalog/calendar'
 import { addMonths, istDate, longDay, monthOf, monthTitle, releaseTime, weekOf } from '@/lib/catalog/ist'
-import { browseHref, DEFAULT_STATE } from '@/lib/catalog/params'
-
-const pill =
-  'inline-flex h-10 items-center gap-1 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+import { browseHref } from '@/lib/catalog/params'
 
 export const MONTH_HEADING_ID = 'calendar-month'
 
@@ -49,16 +48,12 @@ export function MonthNav({ state, today }: { state: CalendarState; today: string
 
 export function SometimeThisMonth({ state, count }: { state: CalendarState; count: number }) {
   if (count <= 0) return null
-  const href = browseHref({
-    ...DEFAULT_STATE,
-    platform: state.platform,
-    genre: state.genre,
-    language: state.language,
-    type: state.type,
-  })
   return (
     <p className="text-sm">
-      <Link href={href} className="font-medium text-signal-ink underline underline-offset-4">
+      <Link
+        href={browseHref(asBrowseState(state))}
+        className="font-medium text-signal-ink underline underline-offset-4"
+      >
         Sometime this month: {count} {count === 1 ? 'title' : 'titles'}
       </Link>
     </p>
@@ -77,7 +72,7 @@ interface DayCardProps {
 /** A release's IST time, or nothing when only its date is known. */
 function ReleaseTime({ iso }: { iso: string | null }) {
   const label = releaseTime(iso)
-  return label && iso ? <time dateTime={iso}>{label}</time> : null
+  return label ? <time dateTime={iso ?? undefined}>{label}</time> : null
 }
 
 export function DayCard({ title, day, highlighted = false, priority = false }: DayCardProps) {
@@ -181,22 +176,22 @@ interface WeekStripProps {
   state: CalendarState
   today: string
   anchor: string
-  week: readonly string[]
   counts: Readonly<Record<string, number>>
   highlightedDays?: ReadonlySet<string>
 }
 
 /** Seven day links with their counts; it sticks under the header so the week stays in reach while the list scrolls. */
-function WeekStrip({ state, today, anchor, week, counts, highlightedDays }: WeekStripProps) {
+function WeekStrip({ state, today, anchor, counts, highlightedDays }: WeekStripProps) {
   return (
     <ol
       aria-label="Week"
-      className="sticky top-[var(--header-h,4rem)] z-20 -mx-gutter grid grid-cols-7 gap-1 border-b border-border/60 bg-background/90 px-gutter py-2 backdrop-blur"
+      className="sticky top-[var(--header-h)] z-20 -mx-gutter grid grid-cols-7 gap-1 border-b border-border/60 bg-background/90 px-gutter py-2 backdrop-blur"
     >
-      {week.map((d) => {
+      {weekOf(anchor).map((d) => {
         const n = counts[d] ?? 0
         const hl = highlightedDays?.has(d) ?? false
-        const label = dayLabel(d, n, { isToday: d === today, isHighlighted: hl, prefix: longDay(d).slice(0, 3) })
+        const weekday = longDay(d).slice(0, 3)
+        const label = dayLabel(d, n, { isToday: d === today, isHighlighted: hl, prefix: weekday })
         return (
           <li key={d}>
             <Link
@@ -210,7 +205,7 @@ function WeekStrip({ state, today, anchor, week, counts, highlightedDays }: Week
               } ${d === today && d !== anchor ? 'ring-2 ring-signal-ink' : ''}`}
             >
               <span aria-hidden="true" className="text-[0.65rem] uppercase">
-                {longDay(d).slice(0, 3)}
+                {weekday}
               </span>{' '}
               <span aria-hidden="true" className="font-semibold tabular-nums">
                 {Number(d.slice(8, 10))}
@@ -255,24 +250,15 @@ function AgendaDay({
 
 /** Previous and next links for a selected day's titles, when they span more than one page. */
 function DayPages({ state, list }: { state: CalendarState; list: ListResponse }) {
-  const pages = Math.max(1, Math.ceil(list.total / list.page_size))
-  if (pages <= 1) return null
   return (
-    <nav aria-label="Day pagination" className="flex items-center justify-center gap-4">
-      {list.page > 1 && (
-        <Link href={calendarHref({ ...state, page: list.page - 1 })} className={pill} rel="prev" scroll={false}>
-          Previous
-        </Link>
-      )}
-      <span className="text-sm text-muted-foreground" aria-current="page">
-        Page {list.page} of {pages}
-      </span>
-      {list.page < pages && (
-        <Link href={calendarHref({ ...state, page: list.page + 1 })} className={pill} rel="next" scroll={false}>
-          Next
-        </Link>
-      )}
-    </nav>
+    <Pagination
+      page={list.page}
+      pages={Math.ceil(list.total / list.page_size)}
+      hrefFor={(page) => calendarHref({ ...state, page })}
+      label="Day pagination"
+      linkClassName={pill}
+      scroll={false}
+    />
   )
 }
 
@@ -280,41 +266,25 @@ function DayPages({ state, list }: { state: CalendarState; list: ListResponse })
 export function WeekAgenda({ state, today, counts, list, highlightedDays, highlightedTitles }: WeekAgendaProps) {
   const anchor = anchorDay(state, today)
   const week = weekOf(anchor)
-  const days = state.day ? [state.day] : week
-  const byDay = titlesByDay(days, list.items)
-  const withTitles = days.filter((d) => (byDay.get(d)?.length ?? 0) > 0)
+  const days = titlesByDay(state.day ? [state.day] : week, list.items).entries()
+  const withTitles = [...days].filter(([, titles]) => titles.length > 0)
   return (
     <section aria-label="Week agenda" className="grid gap-4">
-      <WeekStrip
-        state={state}
-        today={today}
-        anchor={anchor}
-        week={week}
-        counts={counts}
-        highlightedDays={highlightedDays}
-      />
+      <WeekStrip state={state} today={today} anchor={anchor} counts={counts} highlightedDays={highlightedDays} />
       {withTitles.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {state.day ? 'No releases on this day' : 'No releases this week'}
         </p>
       )}
-      {withTitles.map((d) => (
-        <AgendaDay key={d} day={d} titles={byDay.get(d) ?? []} highlighted={highlightedTitles} />
+      {withTitles.map(([day, titles]) => (
+        <AgendaDay key={day} day={day} titles={titles} highlighted={highlightedTitles} />
       ))}
       {state.day ? (
         <DayPages state={state} list={list} />
       ) : (
         list.total > list.items.length && (
           <Link
-            href={browseHref({
-              ...DEFAULT_STATE,
-              platform: state.platform,
-              genre: state.genre,
-              language: state.language,
-              type: state.type,
-              from: week[0] ?? null,
-              to: week[6] ?? null,
-            })}
+            href={browseHref({ ...asBrowseState(state), from: week[0] ?? null, to: week[6] ?? null })}
             className="text-sm font-medium text-signal-ink underline underline-offset-4"
           >
             See all {list.total} titles this week

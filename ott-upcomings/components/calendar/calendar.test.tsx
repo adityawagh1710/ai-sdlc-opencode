@@ -30,6 +30,22 @@ const cell = (date: string) => {
   return el
 }
 
+/** A movie with one day-precision release at `iso`. */
+function titleOn(iso: string, { id = 7, name = 'Pushpa 3', platform = 'zee5' } = {}): TitleSummary {
+  return {
+    id,
+    name,
+    type: 'movie',
+    season: null,
+    languages: ['te'],
+    genres: ['action'],
+    poster_url: null,
+    popularity: 1,
+    metadata_source: 'tmdb',
+    releases: [{ platform, release_date: iso, date_precision: 'day', status: 'upcoming', source: 'tmdb' }],
+  }
+}
+
 beforeEach(() => {
   replace.mockReset()
   pendingFocus.date = null
@@ -170,30 +186,15 @@ describe('SometimeThisMonth', () => {
 })
 
 describe('DayCard', () => {
-  const title = (releaseDate: string): TitleSummary => ({
-    id: 7,
-    name: 'Pushpa 3',
-    type: 'movie',
-    season: null,
-    languages: ['te'],
-    genres: ['action'],
-    poster_url: null,
-    popularity: 1,
-    metadata_source: 'tmdb',
-    releases: [
-      { platform: 'netflix', release_date: releaseDate, date_precision: 'day', status: 'upcoming', source: 'tmdb' },
-    ],
-  })
-
   test('a date-only release (00:00 IST) shows its platform and no time', () => {
-    render(<DayCard title={title('2026-12-18T18:30:00Z')} day="2026-12-19" />)
+    render(<DayCard title={titleOn('2026-12-18T18:30:00Z', { platform: 'netflix' })} day="2026-12-19" />)
     expect(screen.getByText('Netflix')).toBeTruthy()
     expect(document.querySelector('time')).toBeNull()
     expect(document.body.textContent).not.toContain('IST')
   })
 
   test('a release with a known time shows it', () => {
-    render(<DayCard title={title('2026-12-19T06:30:00Z')} day="2026-12-19" />)
+    render(<DayCard title={titleOn('2026-12-19T06:30:00Z', { platform: 'netflix' })} day="2026-12-19" />)
     expect(screen.getByText('Netflix')).toBeTruthy()
     expect(document.querySelector('time')?.textContent).toBe('12:00 IST')
   })
@@ -234,18 +235,6 @@ describe('MonthNav', () => {
 })
 
 describe('WeekAgenda', () => {
-  const on = (id: number, name: string, iso: string): TitleSummary => ({
-    id,
-    name,
-    type: 'movie',
-    season: null,
-    languages: ['hi'],
-    genres: ['drama'],
-    poster_url: null,
-    popularity: 1,
-    metadata_source: 'tmdb',
-    releases: [{ platform: 'zee5', release_date: iso, date_precision: 'day', status: 'upcoming', source: 'tmdb' }],
-  })
   const list = (items: TitleSummary[], total = items.length): ListResponse => ({
     items,
     total,
@@ -253,55 +242,40 @@ describe('WeekAgenda', () => {
     page_size: 50,
     last_updated: null,
   })
-  const thu = on(1, 'Thursday Film', '2026-12-02T18:30:00Z')
-  const fri = on(2, 'Friday Film', '2026-12-03T18:30:00Z')
+  const thu = titleOn('2026-12-02T18:30:00Z', { id: 1, name: 'Thursday Film' })
+  const fri = titleOn('2026-12-03T18:30:00Z', { id: 2, name: 'Friday Film' })
   const weekCounts = { '2026-11-30': 2, '2026-12-03': 1, '2026-12-04': 1 }
 
+  /** Renders the agenda for a query in the week of 1 December 2026. */
+  const renderAgenda = (qs: string, shown: ListResponse) =>
+    render(<WeekAgenda state={state(qs)} today="2026-12-01" counts={weekCounts} list={shown} />)
+
   test('with no day selected, it lists the week by day', () => {
-    render(<WeekAgenda state={state('month=2026-12')} today="2026-12-01" counts={weekCounts} list={list([thu, fri])} />)
+    renderAgenda('month=2026-12', list([thu, fri]))
     expect(screen.getByRole('heading', { name: 'Thursday 3 December 2026' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Friday 4 December 2026' })).toBeTruthy()
   })
 
   test('with a day selected, it lists only that day', () => {
-    render(
-      <WeekAgenda
-        state={state('month=2026-12&day=2026-12-04')}
-        today="2026-12-01"
-        counts={weekCounts}
-        list={list([fri])}
-      />,
-    )
+    renderAgenda('month=2026-12&day=2026-12-04', list([fri]))
     expect(screen.getByRole('heading', { name: 'Friday 4 December 2026' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Thursday 3 December 2026' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Friday Film' })).toBeTruthy()
   })
 
-  test('a selected day with no titles says so, and a long day pages', () => {
-    render(
-      <WeekAgenda
-        state={state('month=2026-12&day=2026-12-05')}
-        today="2026-12-01"
-        counts={weekCounts}
-        list={list([])}
-      />,
-    )
+  test('a selected day with no titles says so', () => {
+    renderAgenda('month=2026-12&day=2026-12-05', list([]))
     expect(screen.getByText('No releases on this day')).toBeTruthy()
-    cleanup()
-    render(
-      <WeekAgenda
-        state={state('month=2026-12&day=2026-12-04')}
-        today="2026-12-01"
-        counts={weekCounts}
-        list={list([fri], 120)}
-      />,
-    )
+  })
+
+  test('a selected day with more than one page of titles pages', () => {
+    renderAgenda('month=2026-12&day=2026-12-04', list([fri], 120))
     expect(screen.getByRole('navigation', { name: 'Day pagination' })).toBeTruthy()
     expect(screen.getByText('Page 1 of 3')).toBeTruthy()
   })
 
   test('strip counts come from the counts it is given, including days of the next or previous month', () => {
-    render(<WeekAgenda state={state('month=2026-12')} today="2026-12-01" counts={weekCounts} list={list([])} />)
+    renderAgenda('month=2026-12', list([]))
     const strip = screen.getByRole('list', { name: 'Week' })
     expect(strip.querySelector('a[aria-label^="Mon 30, 2 releases"]')).toBeTruthy()
   })

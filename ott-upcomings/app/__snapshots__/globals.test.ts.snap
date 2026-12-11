@@ -9,6 +9,7 @@ exports[`theme palettes, platform chips and layout tokens stay consistent 1`] = 
   "--line: #545d60;",
   "--signal: #f6c668;",
   "--signal-ink: #f6c668;",
+  "--header-h: 4rem;",
   "--heat-1: color-mix(in srgb, var(--signal) 10%, var(--canvas));",
   "--heat-2: color-mix(in srgb, var(--signal) 20%, var(--canvas));",
   "--heat-3: color-mix(in srgb, var(--signal) 32%, var(--canvas));",

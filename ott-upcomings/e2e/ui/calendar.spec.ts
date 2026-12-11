@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { addMonths, busyDay, istToday, quietDay } from '../calendar-data'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { addDays, addMonths, busyDay, istToday, mondayOf, quietDay } from '../calendar-data'
 import { waitForHydration } from './helpers'
 
 // Calendar tests get their own client address, apart from the other UI specs.
@@ -32,9 +32,9 @@ test('a shared link restores the month, filter and selected day, and lists its t
   await expect(dayList.getByText('00:00 IST')).toHaveCount(0)
 })
 
-// Whether el, or an element around it, keeps its place on screen as the page scrolls.
-const isSticky = (page: Page) =>
-  grid(page).evaluate((el) => {
+// Whether the element, or one around it, keeps its place on screen as the page scrolls.
+const isSticky = (target: Locator) =>
+  target.evaluate((el) => {
     for (let n: Element | null = el; n; n = n.parentElement) {
       if (getComputedStyle(n).position === 'sticky') return true
     }
@@ -49,14 +49,15 @@ test('on a wide screen the day list sits beside the grid, which stays in view wh
   await page.goto(`/calendar?month=${busy.month}&day=${busy.day}`)
   const dayList = page.getByRole('region', { name: longDay(busy.day) })
   await expect(dayList.getByRole('link', { name: busy.title }).first()).toBeVisible()
-  const [g, l] = [await grid(page).boundingBox(), await dayList.boundingBox()]
+  const g = await grid(page).boundingBox()
+  const l = await dayList.boundingBox()
   expect(l && g && l.x >= g.x + g.width).toBe(true)
-  expect(await isSticky(page)).toBe(true)
+  expect(await isSticky(grid(page))).toBe(true)
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await expect(grid(page)).toBeInViewport()
 
   await page.setViewportSize({ width: 1440, height: 700 })
-  expect(await isSticky(page)).toBe(false)
+  expect(await isSticky(grid(page))).toBe(false)
 })
 
 test('invalid params are ignored, and a day outside the month selects nothing', async ({ page }) => {
@@ -155,11 +156,8 @@ test.describe('phone width', () => {
 
   test('tapping a strip day lists only that day, under a strip that stays below the header', async ({ page }) => {
     const busy = await busyDay(page.request)
-    const monday =
-      Date.parse(`${busy.day}T00:00:00Z`) - ((new Date(`${busy.day}T00:00:00Z`).getUTCDay() + 6) % 7) * 864e5
-    const other = new Date(monday + (busy.day === new Date(monday).toISOString().slice(0, 10) ? 864e5 : 0))
-      .toISOString()
-      .slice(0, 10)
+    const monday = mondayOf(busy.day)
+    const other = monday === busy.day ? addDays(monday, 1) : monday
     await page.goto(`/calendar?month=${other.slice(0, 7)}&day=${other}`)
     const week = page.getByRole('list', { name: 'Week' })
     const busyLink = week.getByRole('link', { name: new RegExp(`, ${longDay(busy.day)}`) })
