@@ -40,7 +40,7 @@ func setupSync(t *testing.T, env map[string]string) *db.Store {
 	syncBadTokens = httpx.NewLimiter(10, 5)
 	t.Cleanup(func() { syncBadTokens = oldBad })
 	clock := fixedNow
-	now = func() time.Time { clock = clock.Add(time.Minute); return clock }
+	setNow(t, func() time.Time { clock = clock.Add(time.Minute); return clock })
 	newRunner = func(store *db.Store) *catalogsync.Runner {
 		return &catalogsync.Runner{Store: store, Ours: stubOurs{}, Now: now}
 	}
@@ -145,7 +145,7 @@ func TestSyncSuccessSkippedAndRateLimit(t *testing.T) {
 		t.Fatal("a rate-limited call started a sync")
 	}
 	// An hour later calls are accepted again.
-	now = func() time.Time { return fixedNow.Add(2 * time.Hour) }
+	setNow(t, func() time.Time { return fixedNow.Add(2 * time.Hour) })
 	if rec := post(`{"mode":"if_stale"}`, bearer...); rec.Code != http.StatusOK {
 		t.Fatalf("after an hour: %d", rec.Code)
 	}
@@ -195,7 +195,7 @@ func TestEnvRunner(t *testing.T) {
 // Wrong-token calls to the sync route are limited in their own bucket, and never block the valid token.
 func TestSyncBadTokensAreLimitedSeparately(t *testing.T) {
 	setupSync(t, map[string]string{"SYNC_TOKEN": syncToken})
-	now = func() time.Time { return fixedNow }
+	setNow(t, func() time.Time { return fixedNow })
 	codes := map[int]int{}
 	for range 20 {
 		rec := post("", "Authorization", "Bearer wrong")

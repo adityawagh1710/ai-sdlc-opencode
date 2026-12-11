@@ -3,11 +3,8 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"mime"
 	"net/http"
-	"strconv"
-	"time"
 
 	"ott-tracker/internal/auth"
 	"ott-tracker/internal/config"
@@ -20,32 +17,10 @@ const (
 	CodeJobRunning = "job_running"
 	// CodeInvalidToken is returned for a malformed or tampered unsubscribe token.
 	CodeInvalidToken = "invalid_token"
-	// ClockOffsetHeader shifts the job's clock by whole seconds, only with NODE_ENV=test.
-	ClockOffsetHeader = "X-Test-Clock-Offset"
-	maxClockOffset    = 400 * 24 * time.Hour
 )
 
 // unsubscribeLimiter caps unsubscribe posts per client IP; the token is the credential.
 var unsubscribeLimiter = httpx.NewLimiter(20, 10)
-
-// jobClock is now(), shifted by the test clock offset header when NODE_ENV=test.
-// Outside test mode the header is ignored and logged.
-func jobClock(r *http.Request) time.Time {
-	t := now()
-	raw := r.Header.Get(ClockOffsetHeader)
-	if raw == "" {
-		return t
-	}
-	if getenv("NODE_ENV") != "test" {
-		slog.Warn("api: clock offset header ignored outside test mode", "path", r.URL.Path)
-		return t
-	}
-	secs, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || time.Duration(secs)*time.Second > maxClockOffset || time.Duration(-secs)*time.Second > maxClockOffset {
-		return t
-	}
-	return t.Add(time.Duration(secs) * time.Second)
-}
 
 // AdminReminders handles POST /api/admin/reminders, the hourly reminder job.
 // Like maintenance it authenticates with the bearer JOBS_TOKEN only.
@@ -69,7 +44,7 @@ func AdminReminders(w http.ResponseWriter, r *http.Request) {
 	opts := reminders.Options{
 		Origin: c.AppOrigin, Keys: reminders.Keys{Current: c.Secret, Previous: c.PreviousSecret}, Sender: newSender(c),
 	}
-	res, err := reminders.Run(r.Context(), store.Writer, opts, jobClock(r))
+	res, err := reminders.Run(r.Context(), store.Writer, opts, testClock(r, jobClockRange))
 	if errors.Is(err, reminders.ErrJobRunning) {
 		httpx.Error(w, http.StatusConflict, CodeJobRunning, "The reminder job is already running.")
 		return

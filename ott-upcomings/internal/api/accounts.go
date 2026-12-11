@@ -112,7 +112,7 @@ func writeCodeOutcome(w http.ResponseWriter, r *http.Request, out auth.Outcome, 
 	}
 }
 
-// Signup handles POST /api/auth/signup.
+// Signup handles POST /api/auth/signup; in test mode its rate limits follow the test clock header.
 func Signup(w http.ResponseWriter, r *http.Request) {
 	c, store, ok := accountRequest(w, r)
 	if !ok {
@@ -129,6 +129,7 @@ func Signup(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := httpx.DBContext(r)
 	defer cancel()
+	ctx = auth.WithLimitClock(ctx, testClock(r, authClockRange))
 	out, err := authService(store, c).Signup(ctx, auth.SignupInput{
 		Email: body.Email, DisplayName: body.DisplayName, Consent: body.Consent,
 		NoticeVersion: body.NoticeVersion, IP: httpx.ClientIP(r, trusted()),
@@ -136,7 +137,7 @@ func Signup(w http.ResponseWriter, r *http.Request) {
 	writeCodeOutcome(w, r, out, err)
 }
 
-// RequestCode handles POST /api/auth/request-code.
+// RequestCode handles POST /api/auth/request-code; in test mode its rate limits follow the test clock header.
 func RequestCode(w http.ResponseWriter, r *http.Request) {
 	c, store, ok := accountRequest(w, r)
 	if !ok {
@@ -150,6 +151,7 @@ func RequestCode(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := httpx.DBContext(r)
 	defer cancel()
+	ctx = auth.WithLimitClock(ctx, testClock(r, authClockRange))
 	out, err := authService(store, c).RequestCode(ctx, body.Email, httpx.ClientIP(r, trusted()))
 	writeCodeOutcome(w, r, out, err)
 }

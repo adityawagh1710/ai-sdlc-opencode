@@ -177,14 +177,14 @@ func TestClockOffsetOnlyInTestMode(t *testing.T) {
 	r.Header.Set(ClockOffsetHeader, "3600")
 	for env, want := range map[string]time.Time{"test": fixedNow.Add(time.Hour), "production": fixedNow, "": fixedNow} {
 		withEnv(t, map[string]string{"NODE_ENV": env})
-		if got := jobClock(r); !got.Equal(want) {
+		if got := testClock(r, jobClockRange); !got.Equal(want) {
 			t.Errorf("NODE_ENV=%q: %v, want %v", env, got, want)
 		}
 	}
 	withEnv(t, map[string]string{"NODE_ENV": "test"})
 	for _, raw := range []string{"x", "99999999999"} {
 		r.Header.Set(ClockOffsetHeader, raw)
-		if got := jobClock(r); !got.Equal(fixedNow) {
+		if got := testClock(r, jobClockRange); !got.Equal(fixedNow) {
 			t.Errorf("%q: %v", raw, got)
 		}
 	}

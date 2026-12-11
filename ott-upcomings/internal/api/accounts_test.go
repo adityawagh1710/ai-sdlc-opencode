@@ -113,7 +113,7 @@ func signUpAndIn(t *testing.T, box *inbox, email string, n int) string {
 func TestSignupAndRequestCodeResponsesMatch(t *testing.T) {
 	_, box := setupAccounts(t)
 	signUpAndIn(t, box, "asha@example.com", 1)
-	now = func() time.Time { return fixedNow.Add(time.Minute) }
+	setNow(t, func() time.Time { return fixedNow.Add(time.Minute) })
 	known := call(RequestCode, "POST", `{"email":"asha@example.com"}`, "")
 	unknown := call(RequestCode, "POST", `{"email":"nobody@example.com"}`, "")
 	existing := call(Signup, "POST", `{"email":"asha@example.com","consent":true}`, "", "X-Forwarded-For", "x")
@@ -181,13 +181,13 @@ func TestVerifySetsTheCookieAndReturnsTheProfile(t *testing.T) {
 func TestSessionEndpoints(t *testing.T) {
 	_, box := setupAccounts(t)
 	laptop := signUpAndIn(t, box, "asha@example.com", 1)
-	now = func() time.Time { return fixedNow.Add(time.Minute) }
+	setNow(t, func() time.Time { return fixedNow.Add(time.Minute) })
 	if w := call(RequestCode, "POST", `{"email":"asha@example.com"}`, ""); w.Code != http.StatusAccepted {
 		t.Fatal(w.Code)
 	}
 	phoneW := call(VerifyCode, "POST", `{"email":"asha@example.com","code":"`+box.codeFor(t, "asha@example.com", 2)+`"}`, "")
 	phone := sessionCookie(phoneW)
-	now = func() time.Time { return fixedNow.Add(2 * time.Minute) }
+	setNow(t, func() time.Time { return fixedNow.Add(2 * time.Minute) })
 	other := signUpAndIn(t, box, "ravi@example.com", 1)
 
 	w := call(ListSessions, "GET", "", phone)
@@ -256,7 +256,7 @@ func TestLogoutAndLogoutAll(t *testing.T) {
 	if w := call(Logout, "POST", "", ""); w.Code != http.StatusNoContent {
 		t.Errorf("logout without a session: %d", w.Code)
 	}
-	now = func() time.Time { return fixedNow.Add(time.Minute) }
+	setNow(t, func() time.Time { return fixedNow.Add(time.Minute) })
 	b := signUpAndIn(t, box, "ravi@example.com", 1)
 	if w := call(LogoutAll, "POST", "", b); w.Code != http.StatusNoContent {
 		t.Errorf("logout-all %d", w.Code)

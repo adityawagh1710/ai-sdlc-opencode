@@ -92,6 +92,22 @@ type account struct {
 	name string
 }
 
+type limitClockKey struct{}
+
+// WithLimitClock makes sign-up and request-code check and record their rate limits at t;
+// the code, its expiry and its email keep the service clock.
+func WithLimitClock(ctx context.Context, t time.Time) context.Context {
+	return context.WithValue(ctx, limitClockKey{}, t)
+}
+
+// limitClock is the time set by WithLimitClock, or now when none is set.
+func limitClock(ctx context.Context, now time.Time) time.Time {
+	if t, ok := ctx.Value(limitClockKey{}).(time.Time); ok {
+		return t
+	}
+	return now
+}
+
 // codeFlow is shared by sign-up (newName != nil) and request-code.
 func (s *Service) codeFlow(ctx context.Context, email, ip string, newName *string) (Outcome, error) {
 	now := s.Now()
@@ -100,7 +116,7 @@ func (s *Service) codeFlow(ctx context.Context, email, ip string, newName *strin
 		return Outcome{}, fmt.Errorf("auth: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	wait, err := AllowCodeRequest(ctx, tx, s.Keys, email, ip, now)
+	wait, err := AllowCodeRequest(ctx, tx, s.Keys, email, ip, limitClock(ctx, now))
 	if err != nil || wait > 0 {
 		return Outcome{RetryAfter: wait}, err
 	}

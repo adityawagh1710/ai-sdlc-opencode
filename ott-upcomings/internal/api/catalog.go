@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"ott-tracker/internal/db"
@@ -23,9 +24,19 @@ var (
 	healthLimiter  = httpx.NewLimiter(120, 20)
 )
 
+// clockFn is the package time source; tests replace it with setNow, atomically, because email workers read it.
+var clockFn atomic.Pointer[func() time.Time]
+
+// now is the current time from clockFn, or time.Now when no test has set one.
+func now() time.Time {
+	if f := clockFn.Load(); f != nil {
+		return (*f)()
+	}
+	return time.Now()
+}
+
 // Seams for tests.
 var (
-	now           = time.Now
 	storeFn       = db.Default
 	trusted       = httpx.EnvTrustedProxies
 	internalToken = httpx.EnvInternalToken

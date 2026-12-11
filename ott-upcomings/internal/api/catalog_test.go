@@ -18,20 +18,28 @@ import (
 
 var fixedNow = time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
 
+// setNow makes now() return f until the test ends.
+func setNow(t *testing.T, f func() time.Time) {
+	t.Helper()
+	old := clockFn.Load()
+	clockFn.Store(&f)
+	t.Cleanup(func() { clockFn.Store(old) })
+}
+
 func setup(t *testing.T) *db.Store {
 	t.Helper()
 	s := dbtest.Open(t)
 	if _, err := db.SeedIfEmpty(context.Background(), s.Writer, fixedNow); err != nil {
 		t.Fatal(err)
 	}
-	oldNow, oldStore, oldTrusted := now, storeFn, trusted
+	oldStore, oldTrusted := storeFn, trusted
 	oldRead, oldSuggest, oldHealth := readLimiter, suggestLimiter, healthLimiter
-	now = func() time.Time { return fixedNow }
+	setNow(t, func() time.Time { return fixedNow })
 	storeFn = func() (*db.Store, error) { return s, nil }
 	trusted = func() httpx.TrustedProxies { return nil }
 	readLimiter, suggestLimiter, healthLimiter = httpx.NewLimiter(6000, 1000), httpx.NewLimiter(6000, 1000), httpx.NewLimiter(6000, 1000)
 	t.Cleanup(func() {
-		now, storeFn, trusted = oldNow, oldStore, oldTrusted
+		storeFn, trusted = oldStore, oldTrusted
 		readLimiter, suggestLimiter, healthLimiter = oldRead, oldSuggest, oldHealth
 	})
 	return s

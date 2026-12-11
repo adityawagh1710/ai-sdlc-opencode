@@ -4,12 +4,12 @@ import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { call, sessionFrom, uniqueIP } from '../auth-client'
+import { call, sessionFrom, TEST_APP, uniqueIP } from '../auth-client'
 import fakes from '../fakes/config.json' with { type: 'json' }
 import { defaultListId } from '../db'
 import { codeIn, waitForMessage } from '../mailpit'
 
-export const remindApp = `http://127.0.0.1:${fakes.remindPort}`
+export const remindApp = TEST_APP
 const dir = join(tmpdir(), `ott-e2e-remind-${fakes.remindPort}`)
 
 /** Signs up on another e2e app and returns the session token. */
