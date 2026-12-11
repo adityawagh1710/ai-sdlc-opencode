@@ -3,20 +3,16 @@ package prefs
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 )
 
 func open(t *testing.T) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "p.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	if _, err := s.Writer.Exec(`INSERT INTO users (id, email, status, consent_at, notice_version, created_at) VALUES (1, 'a@example.com', 'active', 't', 'v', 't')`); err != nil {
 		t.Fatal(err)
 	}

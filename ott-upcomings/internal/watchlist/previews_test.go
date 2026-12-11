@@ -3,12 +3,11 @@ package watchlist
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"testing"
 
-	"ott-tracker/internal/db"
-
 	"pgregory.net/rapid"
+
+	"ott-tracker/internal/db/dbtest"
 )
 
 // Previews: soonest first, undated last, posterless titles skipped, at most
@@ -77,11 +76,7 @@ func TestOverviewAllReleased(t *testing.T) {
 // nothing names a title that is only on the other user's lists.
 func TestPropertyOverviewMatchesListOrder(t *testing.T) {
 	ctx := context.Background()
-	s, err := db.Open(ctx, filepath.Join(t.TempDir(), "o.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	exec := func(q string, args ...any) {
 		if _, err := s.Writer.ExecContext(ctx, q, args...); err != nil {
 			t.Fatal(q, err)

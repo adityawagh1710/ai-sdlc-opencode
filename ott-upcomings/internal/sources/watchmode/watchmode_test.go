@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 	"ott-tracker/internal/ist"
 	"ott-tracker/internal/outbound"
 	"ott-tracker/internal/sources"
@@ -112,11 +113,7 @@ func setup(t *testing.T, cfg Config, f *fakeWM) (*Adapter, *db.Store) {
 	if f.hits == nil {
 		f.hits = map[string]int{}
 	}
-	store, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "wm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t)
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	if cfg.APIKey == "" {
@@ -390,11 +387,7 @@ func TestMapGenreNames(t *testing.T) {
 // For any budget and any interleaving of concurrent reservations across days,
 // credits granted per day never exceed the budget, and the stored count matches.
 func TestCreditsNeverExceedBudgetProperty(t *testing.T) {
-	store, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "credits.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = store.Close() }()
+	store := dbtest.Open(t)
 	run := 0
 	rapid.Check(t, func(rt *rapid.T) {
 		run++

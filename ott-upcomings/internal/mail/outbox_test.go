@@ -3,12 +3,12 @@ package mail
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 )
 
 type fakeSender struct {
@@ -29,11 +29,7 @@ func (f *fakeSender) Send(_ context.Context, m Message) error {
 
 func openStore(t *testing.T) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "mail.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	return s
 }
 

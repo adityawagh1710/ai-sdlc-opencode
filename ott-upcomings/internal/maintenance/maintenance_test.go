@@ -2,11 +2,11 @@ package maintenance
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 	"ott-tracker/internal/mail"
 )
 
@@ -16,11 +16,7 @@ func at(d time.Duration) string { return now.Add(-d).Format(timeLayout) }
 
 func openStore(t *testing.T) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "m.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	return s
 }
 

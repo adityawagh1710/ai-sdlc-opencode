@@ -7,12 +7,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 	"ott-tracker/internal/httpx"
 )
 
@@ -20,10 +20,7 @@ var fixedNow = time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
 
 func setup(t *testing.T) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "api.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := dbtest.Open(t)
 	if _, err := db.SeedIfEmpty(context.Background(), s.Writer, fixedNow); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +33,6 @@ func setup(t *testing.T) *db.Store {
 	t.Cleanup(func() {
 		now, storeFn, trusted = oldNow, oldStore, oldTrusted
 		readLimiter, suggestLimiter, healthLimiter = oldRead, oldSuggest, oldHealth
-		_ = s.Close()
 	})
 	return s
 }
