@@ -80,6 +80,7 @@ type current struct {
 	lead                   Lead
 	state                  string
 	targetAt, sentFor, due sql.NullString
+	releaseID              sql.NullInt64
 }
 
 // recomputeTitle applies the new schedule to every live reminder on the title.
@@ -90,8 +91,8 @@ func recomputeTitle(ctx context.Context, tx *sql.Tx, titleID int64, now time.Tim
 	}
 	list, err := scanAll(ctx, tx, func(rows *sql.Rows) (current, error) {
 		var c current
-		return c, rows.Scan(&c.id, &c.userID, &c.lead, &c.state, &c.targetAt, &c.sentFor, &c.due)
-	}, `SELECT id, user_id, lead, state, target_at, sent_for_target_at, due_at FROM reminders
+		return c, rows.Scan(&c.id, &c.userID, &c.lead, &c.state, &c.targetAt, &c.sentFor, &c.due, &c.releaseID)
+	}, `SELECT id, user_id, lead, state, target_at, sent_for_target_at, due_at, target_release_id FROM reminders
 		WHERE title_id = ? AND state <> 'suppressed'`, titleID)
 	if err != nil {
 		return 0, fmt.Errorf("reminders: title reminders: %w", err)
@@ -114,7 +115,8 @@ func recomputeTitle(ctx context.Context, tx *sql.Tx, titleID int64, now time.Tim
 
 // applyTarget moves one reminder to its new schedule (design 4):
 //   - no target: scheduled ones wait or pause; sent and skipped stay;
-//   - an unmoved scheduled one keeps a later due time set by the daily cap;
+//   - an unmoved scheduled one keeps a later due time set by the daily cap,
+//     and follows a same-date switch to another release;
 //   - waiting gets the date-announced note when an exact date appears;
 //   - a changed target gets the date-changed note with the old date;
 //   - sent and skipped re-arm only when the date moved later.
@@ -143,7 +145,7 @@ func applyTarget(ctx context.Context, tx *sql.Tx, c current, tg Target, noTarget
 		return 1, wrap(err)
 	case StateScheduled, StatePaused:
 		if !moved && c.state == StateScheduled && c.due.String >= fmtTime(due) {
-			return 0, nil
+			return retarget(ctx, tx, c, tg.ReleaseID)
 		}
 		if moved {
 			_, err := tx.ExecContext(ctx, `UPDATE reminders SET state = ?, target_release_id = ?, target_at = ?, due_at = ?,
@@ -165,6 +167,15 @@ func applyTarget(ctx context.Context, tx *sql.Tx, c current, tg Target, noTarget
 			note = ?, note_old_at = ? WHERE id = ?`, tg.ReleaseID, newAt, fmtTime(due), NoteDateChanged, c.targetAt.String, c.id)
 		return 1, wrap(err)
 	}
+}
+
+// retarget points an unmoved reminder at releaseID, keeping its schedule; it reports 1 if that changed the row.
+func retarget(ctx context.Context, tx *sql.Tx, c current, releaseID int64) (int, error) {
+	if c.releaseID.Valid && c.releaseID.Int64 == releaseID {
+		return 0, nil
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE reminders SET target_release_id = ? WHERE id = ?`, releaseID, c.id)
+	return 1, wrap(err)
 }
 
 func wrap(err error) error {

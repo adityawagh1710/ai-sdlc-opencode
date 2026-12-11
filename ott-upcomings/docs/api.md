@@ -173,7 +173,7 @@ Successful list, detail, calendar and suggestion responses carry:
 - `Cache-Control: public, max-age=60, stale-while-revalidate=600`;
 - a weak `ETag` built from the catalog data version, the IST date and the normalised request.
 
-Send it back in `If-None-Match` to get `304 Not Modified` with no body. The check runs before the main query. Errors and every other endpoint send `Cache-Control: no-store`.
+Send it back in `If-None-Match` to get `304 Not Modified` with no body. The check runs before the main query, except that `If-None-Match: *` on `/api/releases/{id}` first checks the title exists, so an unknown id is `404`. Errors and every other endpoint send `Cache-Control: no-store`.
 
 ```bash
 etag=$(curl -sI 'http://localhost:3000/api/releases?platform=zee5' | awk -F': ' 'tolower($1)=="etag"{print $2}' | tr -d '\r')
@@ -184,15 +184,16 @@ curl -i -H "If-None-Match: $etag" 'http://localhost:3000/api/releases?platform=z
 
 All errors are JSON, `{"error":{"code":"...","message":"..."}}`, with `Cache-Control: no-store` and no `ETag`. Messages name the parameter but never echo raw input, SQL or paths.
 
-| Status | Code                      | When                                                                                                                          |
-| ------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `invalid_param`           | Unknown parameter, value off an allow-list, bad search length, bad date window, page or size out of range, malformed id       |
-| 404    | `not_found`               | Unknown title id                                                                                                              |
-| 413    | `payload_too_large`       | Request body over 16 KB, declared up front or found while reading a chunked body                                              |
-| 414    | `uri_too_long`            | Query string over 2 KB                                                                                                        |
-| 429    | `rate_limited`            | Per-client limit exceeded (list and detail 60/min with burst 30; suggest and health 120/min with burst 20); see `Retry-After` |
-| 500    | `internal`                | Unexpected failure (details only in server logs)                                                                              |
-| 503    | `timeout` / `unavailable` | Database work over 5 s (the sync, reminders and maintenance jobs are exempt), or the database can't be opened                 |
+| Status | Code                      | When                                                                                                                                                         |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | `invalid_param`           | Unknown parameter, value off an allow-list, bad search length, bad date window, page or size out of range, malformed id, a JSON body field of the wrong type |
+| 400    | `invalid_body`            | A request body that isn't valid JSON or isn't a JSON object                                                                                                  |
+| 404    | `not_found`               | Unknown title id                                                                                                                                             |
+| 413    | `payload_too_large`       | Request body over 16 KB, declared up front or found while reading a chunked body                                                                             |
+| 414    | `uri_too_long`            | Query string over 2 KB                                                                                                                                       |
+| 429    | `rate_limited`            | Per-client limit exceeded (list and detail 60/min with burst 30; suggest and health 120/min with burst 20); see `Retry-After`                                |
+| 500    | `internal`                | Unexpected failure (details only in server logs)                                                                                                             |
+| 503    | `timeout` / `unavailable` | Database work over 5 s (the sync, reminders and maintenance jobs are exempt), or the database can't be opened                                                |
 
 ```bash
 curl 'http://localhost:3000/api/releases?platform=hulu-fake'   # 400 invalid_param

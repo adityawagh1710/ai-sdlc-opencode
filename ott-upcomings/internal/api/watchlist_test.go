@@ -232,6 +232,9 @@ func TestWronglyTypedBodyFieldIsInvalidParam(t *testing.T) {
 		"reminders string id":  {PutReminders, `{"title_id":"abc","offsets":["1d"]}`, httpx.CodeInvalidParam},
 		"reminders bad offset": {PutReminders, `{"title_id":42,"offsets":"1d"}`, httpx.CodeInvalidParam},
 		"not json":             {PutWatchlist, `{"title_id":`, CodeInvalidBody},
+		"top-level string":     {PutWatchlist, `"abc"`, CodeInvalidBody},
+		"top-level array":      {PutWatchlist, `[1]`, CodeInvalidBody},
+		"top-level number":     {PutReminders, `42`, CodeInvalidBody},
 	} {
 		if w := call(c.h, "PUT", c.body, tok); w.Code != http.StatusBadRequest || errCode(t, w) != c.code {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)

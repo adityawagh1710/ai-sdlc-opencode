@@ -16,9 +16,9 @@
 
 Each migration begins an immediate transaction, reads `PRAGMA user_version`, and skips if the version has already reached it. The writer pool's `_txlock=immediate` serialises this across processes.
 
-## D4. Admin sync uses the job gate's bad-token bucket (S1)
+## D4. Admin sync gets a bad-token bucket like the job gate's (S1)
 
-`AdminSync` gets its own `jobLimits` value. Missing or wrong tokens are charged to `bad`, using the same helper as `jobGate`. The valid-token path keeps its existing durable `takeSyncCall` limit, so the `ok` bucket is not used here.
+`AdminSync` gets its own limiter, `syncBadTokens`, with the same rate and burst as the job gate's bad-token bucket (10 a minute, burst 5) and the same `httpx.RateLimitKey` per-IP check. Only missing or wrong tokens are charged to it, so a caller with the right token is never locked out by a guesser. The valid-token path keeps its existing durable `takeSyncCall` limit.
 
 ## D5. `If-None-Match: *` on the detail route (A4)
 

@@ -108,6 +108,7 @@ function CodeStep({ email, returnTo }: { email: string; returnTo: string }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const [wrongCodes, setWrongCodes] = useState(0)
   const [wait, setWait] = useState(RESEND_SECONDS)
   const [notice, setNotice] = useState<string>()
 
@@ -129,6 +130,7 @@ function CodeStep({ email, returnTo }: { email: string; returnTo: string }) {
     setBusy(false)
     setCode('')
     setError(res.error)
+    setWrongCodes((n) => n + 1)
   }
 
   const resend = async () => {
@@ -149,7 +151,14 @@ function CodeStep({ email, returnTo }: { email: string; returnTo: string }) {
         If <strong className="font-semibold break-all">{email}</strong> can sign in, a 6-digit code is on its way. It
         expires in 10 minutes.
       </p>
-      <OtpInput value={code} onChange={setCode} onComplete={verify} disabled={busy} invalid={!!error} />
+      <OtpInput
+        value={code}
+        onChange={setCode}
+        onComplete={verify}
+        disabled={busy}
+        invalid={!!error}
+        wrongCodes={wrongCodes}
+      />
       <div aria-live="polite" className="min-h-5 text-sm">
         {error ? (
           <p role="alert" className="text-destructive">

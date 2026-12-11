@@ -73,14 +73,15 @@ func accountRequest(w http.ResponseWriter, r *http.Request) (config.Auth, *db.St
 }
 
 // decodeBody decodes the JSON body into v: 413 when too large, invalid_param
-// naming the field when a field has the wrong type, invalid_body otherwise.
+// naming the field when a field has the wrong type, invalid_body otherwise
+// (including a body that is not an object at all).
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(r.Body)
 	var typeErr *json.UnmarshalTypeError
 	if err := dec.Decode(v); httpx.TooLarge(err) {
 		httpx.RejectTooLarge(w)
 		return false
-	} else if errors.As(err, &typeErr) {
+	} else if errors.As(err, &typeErr) && typeErr.Field != "" {
 		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam, fmt.Sprintf("%q has the wrong type.", typeErr.Field))
 		return false
 	} else if err != nil {

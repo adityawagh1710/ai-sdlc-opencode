@@ -11,3 +11,6 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# Local review and planning artifacts
+.claude/PRPs/

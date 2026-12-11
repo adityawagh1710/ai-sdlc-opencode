@@ -45,3 +45,7 @@ A delivery run that stops early, for example when its deadline passes, SHALL lea
 #### Scenario: Run stops before reaching an email
 - **WHEN** a delivery run's deadline passes after it has sent the first of three queued emails
 - **THEN** the first is recorded as sent, and the other two are sent by the next run, not marked failed
+
+#### Scenario: Run stops during a send
+- **WHEN** a delivery run's deadline passes while an email is being handed to the mail server
+- **THEN** that email's outcome is unknown: it is not retried, and once its send lease has passed it is marked failed

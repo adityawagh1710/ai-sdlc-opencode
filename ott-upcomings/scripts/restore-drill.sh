@@ -6,8 +6,8 @@
 # which on a running install is yesterday's or today's.
 # It marks the database, restores the snapshot over it, and checks the app
 # comes back healthy without the marker, so everything written since the
-# snapshot is lost: any project but ott-ci needs --live. If a step fails after
-# app and scheduler are stopped, they are started again on exit.
+# snapshot is lost: any project but ott-ci needs --live. If a step fails from
+# stopping app and scheduler on, they are started again on exit.
 set -euo pipefail
 
 live=0
@@ -59,8 +59,8 @@ echo "restore-drill: restoring $snapshot"
 sql "db.prepare(\"INSERT INTO meta (key, value) VALUES ('restore_drill', ?)\").run('$marker')"
 
 # The documented procedure.
-"${compose[@]}" stop app scheduler
 trap '"${compose[@]}" start app scheduler >/dev/null 2>&1 || true' EXIT
+"${compose[@]}" stop app scheduler
 "${compose[@]}" run --rm --no-deps --entrypoint sh app -c \
   "cp /app/data/backups/$snapshot /app/data/releases.db && rm -f /app/data/releases.db-wal /app/data/releases.db-shm"
 "${compose[@]}" start app scheduler

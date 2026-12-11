@@ -99,11 +99,15 @@ func Deliver(ctx context.Context, w *sql.DB, s Sender, now time.Time, limit int)
 }
 
 // sendOne sends a claimed row and records the outcome, even if ctx has ended,
-// on the row only while it is still sending.
+// on the row only while it is still sending. A send that fails because ctx
+// ended has an unknown outcome, so the row is left to its lease.
 func sendOne(ctx context.Context, w *sql.DB, s Sender, c claimed, at time.Time, res *Result) error {
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	sendErr := s.Send(sendCtx, c.m)
 	cancel()
+	if sendErr != nil && ctx.Err() != nil {
+		return nil
+	}
 	record := context.WithoutCancel(ctx)
 	attempts := c.attempts + 1
 	var err error

@@ -42,4 +42,15 @@ Each fix is test-first: write the test, confirm it fails on the current code, fi
 ## 5. Verify and ship
 
 - [x] 5.1 Run lint, format, typecheck, the full Vitest suite with coverage, `go vet`, golangci-lint and Go coverage. Confirm TS and Go coverage are at or above 80%.
-- [ ] 5.2 Open the PR and confirm the full CI pipeline is green, including the docker job's runtime and scheduler checks.
+- [x] 5.2 Open the PR and confirm the full CI pipeline is green, including the docker job's runtime and scheduler checks.
+
+## 6. Follow-ups from the review of PR #41
+
+- [x] 6.1 `decodeBody` answers `invalid_body`, not `invalid_param` with an empty name, when the body itself is the wrong type.
+- [x] 6.2 The reminders job stops before the next user once its context is cancelled.
+- [x] 6.3 A send cut off by the run's own cancellation is left to its lease and marked failed, not retried.
+- [x] 6.4 An unmoved scheduled reminder follows a same-date switch to another release, keeping its due time.
+- [x] 6.5 Focus returns to the first code box only after a wrong code, not after a failed resend.
+- [x] 6.6 `restore-drill.sh` sets its restart trap before stopping `app` and `scheduler`.
+- [x] 6.7 `docs/api.md` and `docs/reminders.md` cover the wildcard 404, `invalid_body` and the platforms list rule.
+- [x] 6.8 Design D4 describes the standalone `syncBadTokens` limiter.

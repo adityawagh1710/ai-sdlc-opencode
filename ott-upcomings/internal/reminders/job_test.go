@@ -3,6 +3,7 @@ package reminders
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -299,6 +300,29 @@ func TestOneUsersFailureDoesNotStopTheRun(t *testing.T) {
 	}
 	if res.Digests != 2 || len(f.sent) != 2 || res.Mail.Sent != 2 {
 		t.Fatalf("res %+v, %d emails", res, len(f.sent))
+	}
+}
+
+// A run whose context is cancelled stops at the next user instead of failing every remaining one.
+func TestCancelledRunStopsAtTheNextUser(t *testing.T) {
+	s := openStore(t)
+	for _, uid := range []int64{1, 2, 3} {
+		addUser(t, s, uid, fmt.Sprintf("user%d@example.com", uid))
+	}
+	addTitle(t, s, 42, "Pushpa 3", [3]string{"netflix", "2026-12-15T00:00:00Z", "day"})
+	for _, uid := range []int64{1, 2, 3} {
+		setReminders(t, s, uid, 42, LeadOneDay)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	o := jobOpts(&fakeSender{})
+	o.beforeCommit = func(int64) error { cancel(); return nil }
+	_, err := Run(ctx, s.Writer, o, istAt(14, time.Minute))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("run error %v", err)
+	}
+	if n := strings.Count(err.Error(), "reminders: user "); n != 1 {
+		t.Fatalf("%d user errors, want 1: %v", n, err)
 	}
 }
 

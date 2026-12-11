@@ -178,6 +178,32 @@ func (c *cancelAfterFirst) Send(ctx context.Context, m Message) error {
 	return err
 }
 
+// cancelMidSend abandons the send: it cancels the run's context and fails with its error.
+type cancelMidSend struct {
+	cancel context.CancelFunc
+}
+
+func (c *cancelMidSend) Send(ctx context.Context, _ Message) error {
+	c.cancel()
+	return ctx.Err()
+}
+
+// A send cut off by the run's own cancellation has an unknown outcome: it is left
+// to its lease and then marked failed, never retried.
+func TestSendCutOffByCancellationIsNotRetried(t *testing.T) {
+	s := openStore(t)
+	enqueueOne(t, s)
+	ctx, cancel := context.WithCancel(context.Background())
+	res, err := Deliver(ctx, s.Writer, &cancelMidSend{cancel: cancel}, t0, 10)
+	if !errors.Is(err, context.Canceled) || res != (Result{}) {
+		t.Fatalf("cut-off run: %+v %v", res, err)
+	}
+	next := &fakeSender{}
+	if res, err := Deliver(context.Background(), s.Writer, next, t0.Add(sendLease), 10); err != nil || res != (Result{Failed: 1}) || len(next.sent) != 0 {
+		t.Fatalf("next run: %+v %v, %d resent", res, err, len(next.sent))
+	}
+}
+
 // A run that stops after one send records it, and leaves the rows it never reached pending for the next run.
 func TestDeliverStoppedEarlyKeepsUnattemptedRowsQueued(t *testing.T) {
 	s := openStore(t)
