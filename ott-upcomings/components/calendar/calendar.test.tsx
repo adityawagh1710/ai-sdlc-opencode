@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { ListResponse, TitleSummary } from '@/app/_preview/types'
 import { dayLabel, parseCalendarParams } from '@/lib/catalog/calendar'
 import { CalendarGrid, pendingFocus } from './CalendarGrid'
-import { SometimeThisMonth } from './CalendarParts'
+import { CalendarFilters } from './CalendarFilters'
+import { DayCard, MonthNav, SometimeThisMonth, WeekAgenda } from './CalendarParts'
 
 const replace = vi.fn()
 const router = { replace }
@@ -26,6 +28,22 @@ const cell = (date: string) => {
   const el = document.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)
   if (!el) throw new Error(`no cell ${date}`)
   return el
+}
+
+/** A movie with one day-precision release at `iso`. */
+function titleOn(iso: string, { id = 7, name = 'Pushpa 3', platform = 'zee5' } = {}): TitleSummary {
+  return {
+    id,
+    name,
+    type: 'movie',
+    season: null,
+    languages: ['te'],
+    genres: ['action'],
+    poster_url: null,
+    popularity: 1,
+    metadata_source: 'tmdb',
+    releases: [{ platform, release_date: iso, date_precision: 'day', status: 'upcoming', source: 'tmdb' }],
+  }
 }
 
 beforeEach(() => {
@@ -110,6 +128,35 @@ describe('CalendarGrid', () => {
     expect(document.querySelectorAll('[role="grid"] button span.rounded-full.size-2\\.5')).toHaveLength(1)
   })
 
+  test('days are tinted by how busy they are, and keep their count and name', () => {
+    render(
+      <CalendarGrid
+        state={state('month=2026-12')}
+        today={TODAY}
+        counts={{ '2026-12-04': 24, '2026-12-07': 1 }}
+        labelledBy="m"
+      />,
+    )
+    expect(cell('2026-12-04').dataset.tier).toBe('4')
+    expect(cell('2026-12-04').className).toContain('bg-heat-4')
+    expect(cell('2026-12-07').dataset.tier).toBe('1')
+    expect(cell('2026-12-07').className).toContain('bg-heat-1')
+    expect(cell('2026-12-19').dataset.tier).toBe('0')
+    expect(cell('2026-12-19').className).not.toMatch(/\bbg-heat-/)
+    expect(cell('2026-12-04').textContent).toContain('24')
+    expect(cell('2026-12-04').getAttribute('aria-label')).toBe('4, 24 releases, Friday 4 December 2026')
+    expect(cell('2026-12-07').getAttribute('aria-label')).toBe('7, 1 release, Monday 7 December 2026')
+  })
+
+  test('a selected day is outlined, not filled, even when it has no releases', () => {
+    renderGrid('month=2026-12&day=2026-12-20')
+    const selected = cell('2026-12-20')
+    expect(selected.className).toContain('inset-ring-2')
+    expect(selected.className).toContain('bg-heat-1')
+    expect(selected.className).not.toMatch(/\bbg-(primary|foreground|heat-[234])\b/)
+    expect(cell('2026-12-21').className).not.toContain('inset-ring-2')
+  })
+
   test('day labels lead with the visible text, then the full date', () => {
     expect(dayLabel('2026-12-20', 0)).toBe('20, no releases, Sunday 20 December 2026')
     expect(dayLabel('2026-12-05', 2, { prefix: 'Sat', isToday: true })).toBe(
@@ -135,5 +182,101 @@ describe('SometimeThisMonth', () => {
   test('renders nothing when no title has a month-only date', () => {
     const { container } = render(<SometimeThisMonth state={state('month=2026-12&platform=netflix')} count={0} />)
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('DayCard', () => {
+  test('a date-only release (00:00 IST) shows its platform and no time', () => {
+    render(<DayCard title={titleOn('2026-12-18T18:30:00Z', { platform: 'netflix' })} day="2026-12-19" />)
+    expect(screen.getByText('Netflix')).toBeTruthy()
+    expect(document.querySelector('time')).toBeNull()
+    expect(document.body.textContent).not.toContain('IST')
+  })
+
+  test('a release with a known time shows it', () => {
+    render(<DayCard title={titleOn('2026-12-19T06:30:00Z', { platform: 'netflix' })} day="2026-12-19" />)
+    expect(screen.getByText('Netflix')).toBeTruthy()
+    expect(document.querySelector('time')?.textContent).toBe('12:00 IST')
+  })
+})
+
+describe('CalendarFilters', () => {
+  test('on a phone the filters fold behind a button that counts the active ones', () => {
+    render(<CalendarFilters state={state('month=2026-12&platform=netflix&genre=drama')} />)
+    const toggle = screen.getByRole('button', { name: 'Filters (2)' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+    expect(panel?.className).toMatch(/(^| )hidden( |$)/)
+    expect(panel?.className).toContain('sm:block')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(panel?.className).not.toMatch(/(^| )hidden( |$)/)
+    expect(panel?.querySelector('section[aria-label="Filters"]')?.className).not.toContain('sticky')
+  })
+
+  test('with no filters the button just says Filters', () => {
+    render(<CalendarFilters state={state('month=2026-12')} />)
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeTruthy()
+  })
+})
+
+describe('MonthNav', () => {
+  test('month links keep their names, with the words visually hidden on phones', () => {
+    render(<MonthNav state={state('month=2026-12&platform=zee5')} today={TODAY} />)
+    for (const name of ['Previous month', 'Next month']) {
+      const link = screen.getByRole('link', { name })
+      expect(link.querySelector('svg')).toBeTruthy()
+      expect(link.querySelector('span')?.className).toContain('max-sm:sr-only')
+    }
+    expect(screen.getByRole('link', { name: 'Next month' }).getAttribute('href')).toBe(
+      '/calendar?month=2027-01&platform=zee5',
+    )
+  })
+})
+
+describe('WeekAgenda', () => {
+  const list = (items: TitleSummary[], total = items.length): ListResponse => ({
+    items,
+    total,
+    page: 1,
+    page_size: 50,
+    last_updated: null,
+  })
+  const thu = titleOn('2026-12-02T18:30:00Z', { id: 1, name: 'Thursday Film' })
+  const fri = titleOn('2026-12-03T18:30:00Z', { id: 2, name: 'Friday Film' })
+  const weekCounts = { '2026-11-30': 2, '2026-12-03': 1, '2026-12-04': 1 }
+
+  /** Renders the agenda for a query in the week of 1 December 2026. */
+  const renderAgenda = (qs: string, shown: ListResponse) =>
+    render(<WeekAgenda state={state(qs)} today="2026-12-01" counts={weekCounts} list={shown} />)
+
+  test('with no day selected, it lists the week by day', () => {
+    renderAgenda('month=2026-12', list([thu, fri]))
+    expect(screen.getByRole('heading', { name: 'Thursday 3 December 2026' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Friday 4 December 2026' })).toBeTruthy()
+  })
+
+  test('with a day selected, it lists only that day', () => {
+    renderAgenda('month=2026-12&day=2026-12-04', list([fri]))
+    expect(screen.getByRole('heading', { name: 'Friday 4 December 2026' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Thursday 3 December 2026' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Friday Film' })).toBeTruthy()
+  })
+
+  test('a selected day with no titles says so', () => {
+    renderAgenda('month=2026-12&day=2026-12-05', list([]))
+    expect(screen.getByText('No releases on this day')).toBeTruthy()
+  })
+
+  test('a selected day with more than one page of titles pages', () => {
+    renderAgenda('month=2026-12&day=2026-12-04', list([fri], 120))
+    expect(screen.getByRole('navigation', { name: 'Day pagination' })).toBeTruthy()
+    expect(screen.getByText('Page 1 of 3')).toBeTruthy()
+  })
+
+  test('strip counts come from the counts it is given, including days of the next or previous month', () => {
+    renderAgenda('month=2026-12', list([]))
+    const strip = screen.getByRole('list', { name: 'Week' })
+    expect(strip.querySelector('a[aria-label^="Mon 30, 2 releases"]')).toBeTruthy()
   })
 })

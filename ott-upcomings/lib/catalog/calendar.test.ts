@@ -1,8 +1,10 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
+  agendaMonths,
   asBrowseState,
   calendarHref,
+  countTier,
   countsParams,
   parseCalendarParams,
   serializeCalendarState,
@@ -80,4 +82,36 @@ test('serialising a parsed state and parsing it again is stable', () => {
       },
     ),
   )
+})
+
+test('count tiers have fixed boundaries: 0, 1-2, 3-5, 6-11, 12+', () => {
+  const cases: [number, number][] = [
+    [0, 0],
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [5, 2],
+    [6, 3],
+    [11, 3],
+    [12, 4],
+    [24, 4],
+  ]
+  for (const [count, tier] of cases) expect(countTier(count), `count ${count}`).toBe(tier)
+})
+
+test('a busier day never gets a lighter tier, and tiers stay within 0 to 4', () => {
+  fc.assert(
+    fc.property(fc.nat(10_000), fc.nat(10_000), (a, b) => {
+      const [lo, hi] = a <= b ? [a, b] : [b, a]
+      const [tLo, tHi] = [countTier(lo), countTier(hi)]
+      return tLo <= tHi && tLo >= 0 && tHi <= 4
+    }),
+  )
+})
+
+test('the phone agenda takes counts for each month its week touches, within the allowed range', () => {
+  const today = '2026-12-09'
+  expect(agendaMonths(['2026-12-07', '2026-12-08', '2026-12-13'], today)).toEqual(['2026-12'])
+  expect(agendaMonths(['2026-12-28', '2026-12-31', '2027-01-03'], today)).toEqual(['2026-12', '2027-01'])
+  expect(agendaMonths(['2028-12-25', '2028-12-31', '2029-01-01'], today)).toEqual(['2028-12'])
 })

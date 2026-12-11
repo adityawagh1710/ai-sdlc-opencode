@@ -12,6 +12,13 @@
   --line: #545d60;
   --signal: #f6c668;
   --signal-ink: #f6c668;
+  /* The site header's height; HeaderHeight replaces it with the measured value. */
+  --header-h: 4rem;
+  /* Calendar heat tiers: signal over canvas, keeping day text at AA contrast. */
+  --heat-1: color-mix(in srgb, var(--signal) 10%, var(--canvas));
+  --heat-2: color-mix(in srgb, var(--signal) 20%, var(--canvas));
+  --heat-3: color-mix(in srgb, var(--signal) 32%, var(--canvas));
+  --heat-4: color-mix(in srgb, var(--signal) 45%, var(--canvas));
 }
 
 .light {
@@ -23,6 +30,10 @@
   --line: #797e79;
   --signal: #f2bd59;
   --signal-ink: #8a5a00;
+  --heat-1: color-mix(in srgb, var(--signal) 15%, var(--canvas));
+  --heat-2: color-mix(in srgb, var(--signal) 35%, var(--canvas));
+  --heat-3: color-mix(in srgb, var(--signal) 58%, var(--canvas));
+  --heat-4: color-mix(in srgb, var(--signal) 85%, var(--canvas));
 }
 
 @theme inline {
@@ -32,6 +43,10 @@
   --color-primary: var(--signal);
   --color-primary-foreground: #191810;
   --color-signal-ink: var(--signal-ink);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
   --color-muted: var(--panel);
   --color-muted-foreground: var(--quiet);
   --color-secondary: var(--panel);

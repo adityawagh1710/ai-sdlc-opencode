@@ -5,6 +5,7 @@ import { connection } from 'next/server'
 import { Suspense, type ReactNode } from 'react'
 import { Attribution } from '@/components/catalog/Attribution'
 import { AccountLink } from '@/components/layout/AccountLink'
+import { HeaderHeight, SITE_HEADER_ID } from '@/components/layout/HeaderHeight'
 import { LastUpdated } from '@/components/layout/LastUpdated'
 import { SearchBox } from '@/components/layout/SearchBox'
 import { ThemeMenu } from '@/components/layout/ThemeMenu'
@@ -37,7 +38,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur">
+        <HeaderHeight />
+        <header
+          id={SITE_HEADER_ID}
+          className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur"
+        >
           <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-x-4 gap-y-2 px-gutter py-3">
             <Link
               href="/"

@@ -36,12 +36,17 @@ function single(raw: RawParams, key: string): string | undefined {
   return vals.length === 1 ? vals[0] : undefined
 }
 
+/** Whether a month is within the calendar's range of today's month. */
+function inCalendarRange(month: string, today: string): boolean {
+  return Math.abs(monthsBetween(monthOf(today), month)) <= MAX_CALENDAR_MONTHS
+}
+
 /** Parses calendar params; `today` is the current IST date ("YYYY-MM-DD"). */
 export function parseCalendarParams(raw: RawParams, today: string): CalendarState {
   const browse = parseBrowseParams(raw)
   const current = monthOf(today)
   const m = single(raw, 'month')
-  const month = m && MONTH_PATTERN.test(m) && Math.abs(monthsBetween(current, m)) <= MAX_CALENDAR_MONTHS ? m : current
+  const month = m && MONTH_PATTERN.test(m) && inCalendarRange(m, today) ? m : current
   const d = single(raw, 'day')
   const day = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && isRealDay(d) && monthOf(d) === month ? d : null
   return { ...facetsOf(browse), month, day, page: day ? browse.page : 1 }
@@ -82,11 +87,27 @@ export function countsParams(s: CalendarState): URLSearchParams {
   return p
 }
 
+/** The months a phone week strip needs counts for: each month its days touch, within the calendar's range. */
+export function agendaMonths(days: readonly string[], today: string): string[] {
+  return [...new Set(days.map(monthOf))].filter((m) => inCalendarRange(m, today))
+}
+
 /** Parameters for GET /api/releases listing the titles of an IST day window. */
 export function windowParams(s: CalendarState, from: string, to: string, page = 1): URLSearchParams {
   const p = serializeBrowseState({ ...DEFAULT_STATE, ...facetsOf(s), from, to, page })
   p.set('page_size', String(DAY_PAGE_SIZE))
   return p
+}
+
+/** Lowest title count of each heat tier above 0: 1-2, 3-5, 6-11, 12 and more. */
+const TIER_FLOORS = [1, 3, 6, 12] as const
+
+/** A day's heat tier: 0 for no titles, up to 4 for the busiest. */
+export type HeatTier = 0 | 1 | 2 | 3 | 4
+
+/** The heat tier of a day with n titles, from fixed thresholds. */
+export function countTier(n: number): HeatTier {
+  return TIER_FLOORS.filter((floor) => n >= floor).length as HeatTier
 }
 
 interface DayLabelOptions {

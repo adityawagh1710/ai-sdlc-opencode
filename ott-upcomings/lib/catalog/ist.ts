@@ -36,6 +36,14 @@ export function istTime(ms: number): string {
   return `${IST_TIME.format(ms)} IST`
 }
 
+/** A release's IST time label, or null when it is unknown: a missing or bad instant, or 00:00 IST (date only). */
+export function releaseTime(iso: string | null): string | null {
+  const ms = iso ? Date.parse(iso) : Number.NaN
+  if (Number.isNaN(ms)) return null
+  const label = istTime(ms)
+  return label === '00:00 IST' ? null : label
+}
+
 function utcMidnight(day: string): number {
   return Date.parse(`${day}T00:00:00Z`)
 }
