@@ -33,7 +33,7 @@ test('an unknown title is 404, and a bad id or a platform the title is not on is
   expect(notFound.status).toBe(404)
   for (const [body, code] of [
     [{ title_id: 0 }, 'invalid_param'],
-    [{ title_id: 'x' }, 'invalid_body'],
+    [{ title_id: 'x' }, 'invalid_param'],
   ] as const) {
     const res = await call('PUT', '/api/watchlist', body, { cookie: token })
     expect(res.status).toBe(400)

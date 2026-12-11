@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
 
-	_ "modernc.org/sqlite" // registers the "sqlite" driver (pure Go, CGO disabled)
+	"modernc.org/sqlite" // registers the "sqlite" driver (pure Go, CGO disabled)
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // DefaultPath is used when DATABASE_PATH is not set.
@@ -63,7 +65,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 	w.SetMaxOpenConns(1)
 	w.SetMaxIdleConns(1)
-	if err := w.PingContext(ctx); err != nil {
+	if err := pingWriter(ctx, w); err != nil {
 		_ = w.Close()
 		return nil, fmt.Errorf("db: cannot open %s (its directory must exist and be writable): %w", filepath.Base(path), err)
 	}
@@ -85,6 +87,35 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, fmt.Errorf("db: ping reader: %w", err)
 	}
 	return &Store{Path: path, Writer: w, Reader: r}, nil
+}
+
+// openBusyRetries bounds pingWriter's retries; each waits openBusyWait.
+const (
+	openBusyRetries = 50
+	openBusyWait    = 20 * time.Millisecond
+)
+
+// pingWriter opens the first writer connection, retrying SQLITE_BUSY: switching
+// a new file to WAL fails at once, without the busy timeout, when another
+// process is switching it too.
+func pingWriter(ctx context.Context, w *sql.DB) error {
+	var err error
+	for range openBusyRetries {
+		if err = w.PingContext(ctx); err == nil || !isBusy(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(openBusyWait):
+		}
+	}
+	return err
+}
+
+func isBusy(err error) bool {
+	var se *sqlite.Error
+	return errors.As(err, &se) && se.Code()&0xff == sqlite3.SQLITE_BUSY
 }
 
 // Close closes both handles.

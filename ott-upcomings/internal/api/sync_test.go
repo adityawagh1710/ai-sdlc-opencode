@@ -12,6 +12,7 @@ import (
 
 	"ott-tracker/internal/catalogsync"
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/httpx"
 	"ott-tracker/internal/ist"
 	"ott-tracker/internal/sources"
 )
@@ -35,6 +36,9 @@ func setupSync(t *testing.T, env map[string]string) *db.Store {
 	s := setup(t)
 	oldEnv, oldRunner := getenv, newRunner
 	getenv = func(k string) string { return env[k] }
+	oldBad := syncBadTokens
+	syncBadTokens = httpx.NewLimiter(10, 5)
+	t.Cleanup(func() { syncBadTokens = oldBad })
 	clock := fixedNow
 	now = func() time.Time { clock = clock.Add(time.Minute); return clock }
 	newRunner = func(store *db.Store) *catalogsync.Runner {
@@ -185,5 +189,25 @@ func TestEnvRunner(t *testing.T) {
 	r := envRunner(s)
 	if !r.TMDB.Configured() || !r.Watchmode.Configured() || r.Ours == nil || len(r.Secrets) != 3 || r.Secrets[2] != syncToken {
 		t.Fatalf("runner = %+v", r)
+	}
+}
+
+// Wrong-token calls to the sync route are limited in their own bucket, and never block the valid token.
+func TestSyncBadTokensAreLimitedSeparately(t *testing.T) {
+	setupSync(t, map[string]string{"SYNC_TOKEN": syncToken})
+	now = func() time.Time { return fixedNow }
+	codes := map[int]int{}
+	for range 20 {
+		rec := post("", "Authorization", "Bearer wrong")
+		codes[rec.Code]++
+		if rec.Code == http.StatusTooManyRequests && (errCode(t, rec) != "rate_limited" || rec.Header().Get("Retry-After") == "") {
+			t.Fatalf("429 without the rate_limited envelope or Retry-After: %v %s", rec.Header(), rec.Body)
+		}
+	}
+	if codes[http.StatusTooManyRequests] == 0 || codes[http.StatusUnauthorized] == 0 {
+		t.Fatalf("bad-token responses %v", codes)
+	}
+	if rec := post("", bearer...); rec.Code != http.StatusOK {
+		t.Fatalf("valid call after the flood: %d %s", rec.Code, rec.Body)
 	}
 }

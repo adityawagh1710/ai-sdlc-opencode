@@ -1,13 +1,35 @@
 #!/usr/bin/env bash
 # Restore drill for the documented procedure (docs/deployment.md "Restore"):
-#   scripts/restore-drill.sh [docker compose options, e.g. -p ott]
+#   scripts/restore-drill.sh -p ott-ci -f compose.yaml -f compose.ci.yaml
+#   scripts/restore-drill.sh --live [docker compose options]
 # SNAPSHOT=releases-YYYY-MM-DD.db picks a snapshot; the default is the newest,
 # which on a running install is yesterday's or today's.
-# It marks the live database after the snapshot was taken, restores the
-# snapshot, and checks the app comes back healthy without the marker.
+# It marks the database, restores the snapshot over it, and checks the app
+# comes back healthy without the marker, so everything written since the
+# snapshot is lost: any project but ott-ci needs --live. If a step fails from
+# stopping app and scheduler on, they are started again on exit.
 set -euo pipefail
 
+live=0
+if [[ "${1:-}" == "--live" ]]; then
+  live=1
+  shift
+fi
 compose=(docker compose "$@")
+
+project="${COMPOSE_PROJECT_NAME:-ott-upcomings}"
+args=("$@")
+for i in "${!args[@]}"; do
+  case "${args[$i]}" in
+  -p | --project-name) project="${args[$((i + 1))]:-}" ;;
+  --project-name=*) project="${args[$i]#--project-name=}" ;;
+  esac
+done
+if [[ "$project" != "ott-ci" && "$live" != 1 ]]; then
+  echo "restore-drill: this replaces project $project's database with a snapshot, losing everything written since." >&2
+  echo "restore-drill: run it on the ott-ci verification stack, or pass --live first to drill this project." >&2
+  exit 2
+fi
 port="${APP_PORT:-3000}"
 marker="restore-drill-$(date +%s)"
 
@@ -37,10 +59,12 @@ echo "restore-drill: restoring $snapshot"
 sql "db.prepare(\"INSERT INTO meta (key, value) VALUES ('restore_drill', ?)\").run('$marker')"
 
 # The documented procedure.
+trap '"${compose[@]}" start app scheduler >/dev/null 2>&1 || true' EXIT
 "${compose[@]}" stop app scheduler
 "${compose[@]}" run --rm --no-deps --entrypoint sh app -c \
   "cp /app/data/backups/$snapshot /app/data/releases.db && rm -f /app/data/releases.db-wal /app/data/releases.db-shm"
 "${compose[@]}" start app scheduler
+trap - EXIT
 
 wait_healthy
 left="$(sql "process.stdout.write(String(db.prepare(\"SELECT count(*) AS n FROM meta WHERE key = 'restore_drill'\").get().n))")"

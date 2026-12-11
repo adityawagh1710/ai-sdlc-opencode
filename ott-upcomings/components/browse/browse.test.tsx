@@ -117,3 +117,11 @@ test('only the first row of posters loads eagerly, in grid and list views', () =
     expect(html.match(/loading="lazy"/g) ?? []).toHaveLength(2)
   }
 })
+
+test('genre and language selects show All when the URL holds several values', () => {
+  const state = { ...DEFAULT_STATE, genre: ['drama', 'thriller'], language: ['hi', 'ta'] }
+  const html = render(<FilterBar state={state} />)
+  expect(html).not.toMatch(/<option value="drama" selected="">/)
+  expect(html).not.toMatch(/<option value="hi" selected="">/)
+  expect(html.match(/<option value="" selected="">All/g)?.length).toBeGreaterThanOrEqual(2)
+})

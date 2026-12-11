@@ -79,13 +79,21 @@ func dialSMTP(ctx context.Context, u *url.URL) (*smtp.Client, error) {
 	return c, nil
 }
 
-// deliver runs the SMTP dialogue. Errors carry the failing step and reply
-// code only, never the server's text, which can echo the recipient.
+// deliver runs the SMTP dialogue. Off loopback, smtp:// must upgrade with
+// STARTTLS unless the URL sets starttls=optional (a relay on a private
+// network, such as the bundled Mailpit). Errors carry the failing step and
+// reply code only, never the server's text, which can echo the recipient.
 func deliver(c *smtp.Client, u *url.URL, from, to string, body []byte) error {
 	host := u.Hostname()
-	if ok, _ := c.Extension("STARTTLS"); ok && u.Scheme == "smtp" && !isLoopback(host) {
-		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
-			return errors.New("mail: smtp: STARTTLS failed")
+	if u.Scheme == "smtp" && !isLoopback(host) {
+		offered, _ := c.Extension("STARTTLS")
+		if !offered && u.Query().Get("starttls") != "optional" {
+			return errors.New("mail: smtp: server does not offer STARTTLS")
+		}
+		if offered {
+			if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+				return errors.New("mail: smtp: STARTTLS failed")
+			}
 		}
 	}
 	if u.User != nil {

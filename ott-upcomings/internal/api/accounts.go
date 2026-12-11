@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"strconv"
@@ -71,10 +72,17 @@ func accountRequest(w http.ResponseWriter, r *http.Request) (config.Auth, *db.St
 	return c, store, true
 }
 
+// decodeBody decodes the JSON body into v: 413 when too large, invalid_param
+// naming the field when a field has the wrong type, invalid_body otherwise
+// (including a body that is not an object at all).
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(r.Body)
+	var typeErr *json.UnmarshalTypeError
 	if err := dec.Decode(v); httpx.TooLarge(err) {
 		httpx.RejectTooLarge(w)
+		return false
+	} else if errors.As(err, &typeErr) && typeErr.Field != "" {
+		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam, fmt.Sprintf("%q has the wrong type.", typeErr.Field))
 		return false
 	} else if err != nil {
 		httpx.Error(w, http.StatusBadRequest, CodeInvalidBody, "The request body is not valid JSON.")
@@ -217,7 +225,9 @@ func LogoutAll(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := auth.RevokeAllSessions(r.Context(), store.Writer, s.UserID); err != nil {
+	ctx, cancel := httpx.DBContext(r)
+	defer cancel()
+	if err := auth.RevokeAllSessions(ctx, store.Writer, s.UserID); err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}

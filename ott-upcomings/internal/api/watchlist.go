@@ -180,7 +180,8 @@ func GetPlatforms(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string][]string{"platforms": list})
 }
 
-// PutPlatforms handles PUT /api/me/platforms {platforms: [...]}, replacing the list.
+// PutPlatforms handles PUT /api/me/platforms {platforms: [...]}, replacing the
+// list; a body without a platforms array is rejected and changes nothing.
 func PutPlatforms(w http.ResponseWriter, r *http.Request) {
 	store, s, ok := userRequest(w, r)
 	if !ok {
@@ -190,6 +191,10 @@ func PutPlatforms(w http.ResponseWriter, r *http.Request) {
 		Platforms []string `json:"platforms"`
 	}
 	if !decodeBody(w, r, &body) {
+		return
+	}
+	if body.Platforms == nil {
+		httpx.Error(w, http.StatusBadRequest, httpx.CodeInvalidParam, "Send platforms as a list of catalog platforms.")
 		return
 	}
 	ctx, cancel := httpx.DBContext(r)

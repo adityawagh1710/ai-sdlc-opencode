@@ -110,3 +110,22 @@ test('setTitleLists records picker changes and messages only once the store is r
   expect(getWatchlistState().otherIds.has(5)).toBe(false)
   expect(getWatchlistState().message).toBe('x')
 })
+
+test('a refresh while a toggle is in flight keeps its optimistic state, and keeps a rollback message', async () => {
+  let finish: (r: Response) => void = () => {}
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => (finish = resolve))),
+  )
+  hydrateWatchlist([5])
+  const adding = toggleWatchlist(7)
+  hydrateWatchlist([5])
+  expect(getWatchlistState().ids.has(7)).toBe(true)
+  finish(new Response(JSON.stringify({ error: { code: 'internal' } }), { status: 500 }))
+  expect(await adding).toBe('failed')
+  const message = getWatchlistState().message
+  expect(message).toMatch(/Couldn't add/)
+  hydrateWatchlist([5])
+  expect(getWatchlistState().message).toBe(message)
+  expect(getWatchlistState().ids.has(7)).toBe(false)
+})

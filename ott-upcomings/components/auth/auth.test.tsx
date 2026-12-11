@@ -135,6 +135,18 @@ describe('AuthFlow', () => {
     expect(screen.queryByRole('group')).toBeNull()
   })
 
+  test('a failed sign-up keeps the email, display name and consent', async () => {
+    mockFetch({ status: 429, body: { error: { code: 'rate_limited' } } })
+    render(<AuthFlow mode="signup" />)
+    fireEvent.change(screen.getByLabelText(/Display name/), { target: { value: 'Asha' } })
+    fireEvent.click(screen.getByRole('checkbox'))
+    await submitEmail('asha@example.com')
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('asha@example.com')
+    expect((screen.getByLabelText(/Display name/) as HTMLInputElement).value).toBe('Asha')
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+  })
+
   test('a correct code goes to the account page and refreshes server views', async () => {
     const calls = mockFetch({ status: 202 }, { status: 200, body: { user: { email: 'asha@example.com' } } })
     render(<AuthFlow mode="signin" />)
@@ -164,6 +176,36 @@ describe('AuthFlow', () => {
         .join(''),
     ).toBe('')
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  test('after a wrong code, focus is back on the first box', async () => {
+    mockFetch({ status: 202 }, { status: 400, body: { error: { code: 'invalid_code' } } })
+    render(<AuthFlow mode="signin" />)
+    await submitEmail()
+    box(5).focus()
+    await act(async () => {
+      fireEvent.paste(box(0), { clipboardData: { getData: () => '000000' } })
+    })
+    expect(document.activeElement).toBe(box(0))
+  })
+
+  test('a failed resend leaves focus on the Resend button', async () => {
+    vi.useFakeTimers()
+    mockFetch({ status: 202 }, { status: 500 })
+    render(<AuthFlow mode="signin" />)
+    await submitEmail()
+    for (let i = 0; i < RESEND_SECONDS; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(1000)
+      })
+    }
+    const resend = screen.getByRole('button', { name: /Resend code/ })
+    resend.focus()
+    await act(async () => {
+      fireEvent.click(resend)
+    })
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(document.activeElement).toBe(resend)
   })
 
   test('resend is available after 30 seconds and restarts the timer', async () => {

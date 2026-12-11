@@ -23,8 +23,10 @@ const (
 	// Next finishes forwarding it instead of failing with EPIPE and a 500.
 	MaxDrainBytes = 10 << 20
 	MaxQueryBytes = 2 << 10
-	DBTimeout     = 5 * time.Second
 )
+
+// DBTimeout bounds a request's database work; a variable so tests can shorten it.
+var DBTimeout = 5 * time.Second
 
 // Error codes used in the envelope.
 const (

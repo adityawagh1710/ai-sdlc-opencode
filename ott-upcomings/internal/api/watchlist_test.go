@@ -200,3 +200,44 @@ func TestWatchlistRange(t *testing.T) {
 		t.Fatalf("62-day window: %d %s", w.Code, w.Body)
 	}
 }
+
+// A PUT without a platforms list is rejected and keeps the saved list; an explicit empty list clears it and returns [].
+func TestPutPlatformsNeedsAList(t *testing.T) {
+	_, tok := setupUser(t)
+	if w := call(PutPlatforms, "PUT", `{"platforms":["netflix"]}`, tok); w.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	for _, body := range []string{`{}`, `{"platforms":null}`} {
+		if w := call(PutPlatforms, "PUT", body, tok); w.Code != http.StatusBadRequest || errCode(t, w) != httpx.CodeInvalidParam {
+			t.Fatalf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+	if w := call(GetPlatforms, "GET", "", tok); strings.TrimSpace(w.Body.String()) != `{"platforms":["netflix"]}` {
+		t.Fatalf("saved list changed: %s", w.Body)
+	}
+	if w := call(PutPlatforms, "PUT", `{"platforms":[]}`, tok); w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"platforms":[]}` {
+		t.Fatalf("empty list: %d %s", w.Code, w.Body)
+	}
+}
+
+// A body field of the wrong JSON type is invalid_param, like the same mistake in a query string; malformed JSON stays invalid_body.
+func TestWronglyTypedBodyFieldIsInvalidParam(t *testing.T) {
+	_, tok := setupUser(t)
+	for name, c := range map[string]struct {
+		h    func(http.ResponseWriter, *http.Request)
+		body string
+		code string
+	}{
+		"watchlist string id":  {PutWatchlist, `{"title_id":"abc"}`, httpx.CodeInvalidParam},
+		"reminders string id":  {PutReminders, `{"title_id":"abc","offsets":["1d"]}`, httpx.CodeInvalidParam},
+		"reminders bad offset": {PutReminders, `{"title_id":42,"offsets":"1d"}`, httpx.CodeInvalidParam},
+		"not json":             {PutWatchlist, `{"title_id":`, CodeInvalidBody},
+		"top-level string":     {PutWatchlist, `"abc"`, CodeInvalidBody},
+		"top-level array":      {PutWatchlist, `[1]`, CodeInvalidBody},
+		"top-level number":     {PutReminders, `42`, CodeInvalidBody},
+	} {
+		if w := call(c.h, "PUT", c.body, tok); w.Code != http.StatusBadRequest || errCode(t, w) != c.code {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+}

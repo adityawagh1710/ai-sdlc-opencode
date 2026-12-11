@@ -37,6 +37,17 @@ func NotModified(r *http.Request, etag string) bool {
 	return false
 }
 
+// WildcardMatch reports whether If-None-Match lists "*", which matches only a
+// resource that exists.
+func WildcardMatch(r *http.Request) bool {
+	for _, tag := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+		if strings.TrimSpace(tag) == "*" {
+			return true
+		}
+	}
+	return false
+}
+
 // WriteNotModified sends 304 with the validator and caching headers only.
 func WriteNotModified(w http.ResponseWriter, etag string) {
 	h := w.Header()

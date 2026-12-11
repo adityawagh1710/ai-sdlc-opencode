@@ -144,15 +144,20 @@ func (r *Runner) Run(ctx context.Context, mode string) (Summary, error) {
 			WHERE id = ? AND status = 'running'`, ts(start), *prev)
 	}
 
-	stopBeat := r.heartbeat(ctx, sum.RunID)
 	budget := r.Budget
 	if budget <= 0 {
 		budget = DefaultBudget
 	}
-	runCtx, cancel := context.WithTimeout(ctx, budget)
+	budgetCtx, cancel := context.WithTimeout(ctx, budget)
+	runCtx, lose := context.WithCancelCause(budgetCtx)
+	stopBeat := r.heartbeat(ctx, sum.RunID, func() { lose(errLockLost) })
 	counts, errs := r.execute(runCtx, start, &sum)
-	cancel()
+	if errors.Is(context.Cause(runCtx), errLockLost) {
+		errs = append(errs, errLockLost.Error())
+	}
 	stopBeat()
+	lose(nil)
+	cancel()
 
 	sum.Inserted, sum.Updated, sum.Staled = counts.Inserted, counts.Updated, counts.Staled
 	if len(errs) > 0 {
@@ -163,8 +168,12 @@ func (r *Runner) Run(ctx context.Context, mode string) (Summary, error) {
 	return sum, r.finish(context.WithoutCancel(ctx), &sum, end)
 }
 
-// heartbeat extends the lock every HeartbeatEvery until stopped.
-func (r *Runner) heartbeat(ctx context.Context, runID int64) func() {
+// errLockLost stops a run whose heartbeat found the lock held by another run.
+var errLockLost = errors.New("run stopped: lock lost to another run")
+
+// heartbeat extends the lock every HeartbeatEvery until stopped, calling lost
+// once if the lock has passed to another run.
+func (r *Runner) heartbeat(ctx context.Context, runID int64, lost func()) func() {
 	every := r.Heartbeat
 	if every <= 0 {
 		every = HeartbeatEvery
@@ -182,7 +191,10 @@ func (r *Runner) heartbeat(ctx context.Context, runID int64) func() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				_, _ = Heartbeat(ctx, r.Store.Writer, runID, r.now())
+				if held, err := Heartbeat(ctx, r.Store.Writer, runID, r.now()); err == nil && !held {
+					lost()
+					return
+				}
 			}
 		}
 	}()

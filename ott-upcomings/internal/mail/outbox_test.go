@@ -165,3 +165,70 @@ func TestEnqueueLinksTheUser(t *testing.T) {
 		t.Error("row linked to a missing user accepted")
 	}
 }
+
+// cancelAfterFirst sends normally but cancels the run's context once the first send is done.
+type cancelAfterFirst struct {
+	fakeSender
+	cancel context.CancelFunc
+}
+
+func (c *cancelAfterFirst) Send(ctx context.Context, m Message) error {
+	err := c.fakeSender.Send(ctx, m)
+	c.cancel()
+	return err
+}
+
+// cancelMidSend abandons the send: it cancels the run's context and fails with its error.
+type cancelMidSend struct {
+	cancel context.CancelFunc
+}
+
+func (c *cancelMidSend) Send(ctx context.Context, _ Message) error {
+	c.cancel()
+	return ctx.Err()
+}
+
+// A send cut off by the run's own cancellation has an unknown outcome: it is left
+// to its lease and then marked failed, never retried.
+func TestSendCutOffByCancellationIsNotRetried(t *testing.T) {
+	s := openStore(t)
+	enqueueOne(t, s)
+	ctx, cancel := context.WithCancel(context.Background())
+	res, err := Deliver(ctx, s.Writer, &cancelMidSend{cancel: cancel}, t0, 10)
+	if !errors.Is(err, context.Canceled) || res != (Result{}) {
+		t.Fatalf("cut-off run: %+v %v", res, err)
+	}
+	next := &fakeSender{}
+	if res, err := Deliver(context.Background(), s.Writer, next, t0.Add(sendLease), 10); err != nil || res != (Result{Failed: 1}) || len(next.sent) != 0 {
+		t.Fatalf("next run: %+v %v, %d resent", res, err, len(next.sent))
+	}
+}
+
+// A run that stops after one send records it, and leaves the rows it never reached pending for the next run.
+func TestDeliverStoppedEarlyKeepsUnattemptedRowsQueued(t *testing.T) {
+	s := openStore(t)
+	for range 3 {
+		enqueueOne(t, s)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	f := &cancelAfterFirst{cancel: cancel}
+	res, err := Deliver(ctx, s.Writer, f, t0, 10)
+	if !errors.Is(err, context.Canceled) || res.Sent != 1 {
+		t.Fatalf("stopped run: %+v %v", res, err)
+	}
+	states := map[string]int{}
+	for _, st := range []string{"sent", "pending"} {
+		var n int
+		if err := s.Writer.QueryRow(`SELECT COUNT(*) FROM email_outbox WHERE status = ?`, st).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		states[st] = n
+	}
+	if states["sent"] != 1 || states["pending"] != 2 {
+		t.Fatalf("after the stopped run: %v", states)
+	}
+	next := &fakeSender{}
+	if res, err := Deliver(context.Background(), s.Writer, next, t0.Add(sendLease), 10); err != nil || res != (Result{Sent: 2}) {
+		t.Fatalf("next run: %+v %v", res, err)
+	}
+}
