@@ -2,19 +2,15 @@ package reminders
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 )
 
 func openStore(t *testing.T) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "r.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	return s
 }
 

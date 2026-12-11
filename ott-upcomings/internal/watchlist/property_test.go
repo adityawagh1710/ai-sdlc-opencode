@@ -3,12 +3,11 @@ package watchlist
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"testing"
 
-	"ott-tracker/internal/db"
-
 	"pgregory.net/rapid"
+
+	"ott-tracker/internal/db/dbtest"
 )
 
 // After any sequence of adds, removals, reminder sets and list deletions, a
@@ -16,11 +15,7 @@ import (
 // cleared once the title is on none of the user's lists.
 func TestPropertyRemindersOnlyWhileListed(t *testing.T) {
 	ctx := context.Background()
-	s, err := db.Open(ctx, filepath.Join(t.TempDir(), "p.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	exec := func(q string, args ...any) {
 		if _, err := s.Writer.ExecContext(ctx, q, args...); err != nil {
 			t.Fatal(q, err)

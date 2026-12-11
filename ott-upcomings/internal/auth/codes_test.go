@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,6 +13,7 @@ import (
 	"pgregory.net/rapid"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 )
 
 var (
@@ -23,11 +23,7 @@ var (
 
 func openStore(t testing.TB) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "auth.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	return s
 }
 

@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"ott-tracker/internal/auth"
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 	"ott-tracker/internal/mail"
 )
 
@@ -27,11 +27,7 @@ func (nopSender) Send(context.Context, mail.Message) error { return nil }
 
 func openStore(t *testing.T) *db.Store {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "acct.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	return s
 }
 

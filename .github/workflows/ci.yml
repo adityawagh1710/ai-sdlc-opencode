@@ -23,6 +23,22 @@ env:
   NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # Marks a pull request docs-only when every changed file is documentation
+  # (scripts/ci-changes.mjs); the heavy jobs then skip. Pushes always run everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Classify the pull request's files
+        id: classify
+        if: github.event_name == 'pull_request'
+        run: git diff --name-only -z HEAD^1 HEAD | node scripts/ci-changes.mjs >> "$GITHUB_OUTPUT"
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -51,6 +67,8 @@ jobs:
       - run: npm run lint:go
 
   unit:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -71,6 +89,8 @@ jobs:
         run: npm run coverage:go
 
   perf-signed-out:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -110,6 +130,8 @@ jobs:
           retention-days: 7
 
   perf-signed-in:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -141,10 +163,11 @@ jobs:
           path: ott-upcomings/.lighthouseci/reports
           retention-days: 7
 
-  # Keeps the required check name; passes only when every part succeeded.
+  # Keeps the required check name; passes when every part succeeded, or every
+  # part was skipped because the pull request is docs-only.
   perf:
     if: always()
-    needs: [perf-signed-out, perf-signed-in]
+    needs: [changes, perf-signed-out, perf-signed-in]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -152,11 +175,13 @@ jobs:
         working-directory: .
     steps:
       - name: All perf jobs succeeded
-        if: ${{ !(needs.perf-signed-out.result == 'success' && needs.perf-signed-in.result == 'success') }}
+        if: ${{ !((needs.perf-signed-out.result == 'success' && needs.perf-signed-in.result == 'success') || (needs.changes.outputs.docs_only == 'true' && needs.perf-signed-out.result == 'skipped' && needs.perf-signed-in.result == 'skipped')) }}
         run: echo "A perf job did not succeed" && exit 1
       - run: echo "All perf jobs succeeded"
 
   e2e-shard:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -206,10 +231,11 @@ jobs:
             ott-upcomings/test-results
           retention-days: 7
 
-  # Keeps the required check name; passes only when every part succeeded.
+  # Keeps the required check name; passes when every shard succeeded, or every
+  # shard was skipped because the pull request is docs-only.
   e2e:
     if: always()
-    needs: [e2e-shard]
+    needs: [changes, e2e-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -217,11 +243,13 @@ jobs:
         working-directory: .
     steps:
       - name: All e2e jobs succeeded
-        if: ${{ !(needs.e2e-shard.result == 'success') }}
+        if: ${{ !(needs.e2e-shard.result == 'success' || (needs.changes.outputs.docs_only == 'true' && needs.e2e-shard.result == 'skipped')) }}
         run: echo "A e2e job did not succeed" && exit 1
       - run: echo "All e2e jobs succeeded"
 
   docker:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:

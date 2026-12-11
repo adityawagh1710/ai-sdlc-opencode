@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"pgregory.net/rapid"
 
 	"ott-tracker/internal/db"
+	"ott-tracker/internal/db/dbtest"
 	"ott-tracker/internal/textnorm"
 )
 
@@ -28,11 +28,7 @@ type fx struct {
 
 func newFx(t *testing.T) *fx {
 	t.Helper()
-	s, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "q.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t)
 	return &fx{t: t, s: s, id: map[string]int64{}}
 }
 
