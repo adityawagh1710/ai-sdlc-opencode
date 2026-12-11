@@ -30,6 +30,7 @@ type TitleSummary struct {
 	Languages      []string  `json:"languages"`
 	Genres         []string  `json:"genres"`
 	PosterURL      *string   `json:"poster_url"`
+	BackdropURL    *string   `json:"backdrop_url"`
 	Popularity     float64   `json:"popularity"`
 	MetadataSource string    `json:"metadata_source"`
 	Releases       []Release `json:"releases"`
@@ -314,10 +315,10 @@ func List(ctx context.Context, r *sql.DB, q Query, now time.Time) (ListResult, e
 	return res, rrows.Err()
 }
 
-// loadTitles loads summary columns for ids, in any order.
+// loadTitles loads summary columns for ids, in any order. A title without a poster
+// uses its backdrop as the card image, so cards show art rather than the placeholder.
 func loadTitles(ctx context.Context, r *sql.DB, ids []any, fn func(TitleSummary)) error {
-	// Titles without a poster show their backdrop on cards rather than the placeholder.
-	q := "SELECT t.id, t.name, t.type, t.season, COALESCE(t.poster_url, t.backdrop_url), t.popularity, t.metadata_source " + // #nosec G202 -- fixed SQL fragments only; all request values are bound parameters
+	q := "SELECT t.id, t.name, t.type, t.season, COALESCE(t.poster_url, t.backdrop_url), t.backdrop_url, t.popularity, t.metadata_source " + // #nosec G202 -- fixed SQL fragments only; all request values are bound parameters
 		"FROM titles t WHERE t.id IN (" + placeholders(len(ids)) + ")"
 	rows, err := r.QueryContext(ctx, q, ids...)
 	if err != nil {
@@ -326,10 +327,11 @@ func loadTitles(ctx context.Context, r *sql.DB, ids []any, fn func(TitleSummary)
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var it TitleSummary
-		if err := rows.Scan(&it.ID, &it.Name, &it.Type, &it.Season, &it.PosterURL, &it.Popularity, &it.MetadataSource); err != nil {
+		if err := rows.Scan(&it.ID, &it.Name, &it.Type, &it.Season, &it.PosterURL, &it.BackdropURL, &it.Popularity, &it.MetadataSource); err != nil {
 			return err
 		}
 		it.PosterURL = SafeURL(URLImage, it.PosterURL)
+		it.BackdropURL = SafeURL(URLImage, it.BackdropURL)
 		it.Languages, it.Genres, it.Releases = []string{}, []string{}, []Release{}
 		fn(it)
 	}

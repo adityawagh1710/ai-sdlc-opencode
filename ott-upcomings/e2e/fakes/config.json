@@ -11,5 +11,6 @@
   "uiSyncPort": 3306,
   "stalePort": 3307,
   "jobsToken": "e2e-jobs-token-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
-  "remindPort": 3308
+  "remindPort": 3308,
+  "carouselPort": 3309
 }

@@ -97,12 +97,10 @@ export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority =
   )
 }
 
-export function CardSkeleton({ hero = false }: { hero?: boolean }) {
+export function CardSkeleton() {
   return (
     <div aria-hidden="true" className="grid gap-3">
-      <Skeleton
-        className={hero ? 'aspect-video motion-reduce:animate-none' : 'aspect-[2/3] motion-reduce:animate-none'}
-      />
+      <Skeleton className="aspect-[2/3] motion-reduce:animate-none" />
       <Skeleton className="h-5 w-3/4 motion-reduce:animate-none" />
     </div>
   )
