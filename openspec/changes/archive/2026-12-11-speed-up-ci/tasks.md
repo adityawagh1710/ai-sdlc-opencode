@@ -36,5 +36,5 @@ Each task is test-first: write the test, confirm it fails on the current code, i
   - `perf` and `e2e` need `changes` and accept a skip only together with `docs_only == 'true'`.
 
   Confirm the test fails, then change `ci.yml` until it passes.
-- [ ] 4.2 Run lint, format check, typecheck, the Vitest suite with coverage, and `npm run coverage:go` locally. Open the pull request. CI must be green with every job running, since the pull request changes code, and the `changes` job must output `docs_only=false`.
+- [x] 4.2 Run lint, format check, typecheck, the Vitest suite with coverage, and `npm run coverage:go` locally. Open the pull request. CI must be green with every job running, since the pull request changes code, and the `changes` job must output `docs_only=false`.
 - [ ] 4.3 After the merge, on the archive pull request for this change (docs-only), confirm that the `changes` job outputs `docs_only=true`, that unit, e2e, perf and docker are skipped, and that every required check reports success.
