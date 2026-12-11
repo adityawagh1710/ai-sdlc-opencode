@@ -68,3 +68,17 @@ test('several titles become slides; only slide 1 has images, later slides keep p
   expect(html.match(/aspect-\[2\/3\]/g)).toHaveLength(3)
   expect(html.match(/line-clamp-2/g)).toHaveLength(3)
 })
+
+test('carousel slides mark their backdrops for zoom', () => {
+  const backdrops = imgs(render(<Hero titles={[title(1), title(2), title(3)]} now={NOW} />)).filter((img) =>
+    img.includes('backdrop-'),
+  )
+  expect(backdrops.length).toBeGreaterThan(0)
+  expect(backdrops.every((img) => img.includes('data-hero-zoom'))).toBe(true)
+})
+
+test('a single-title banner does not zoom its backdrop', () => {
+  const [backdrop] = imgs(render(<Hero titles={[title(1)]} now={NOW} />)).filter((img) => img.includes('backdrop-'))
+  expect(backdrop).toBeDefined()
+  expect(backdrop).not.toContain('data-hero-zoom')
+})

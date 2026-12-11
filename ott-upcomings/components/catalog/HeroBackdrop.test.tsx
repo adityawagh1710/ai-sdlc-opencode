@@ -23,3 +23,13 @@ test('a backdrop without priority loads lazily', () => {
   expect(img).toContain('loading="lazy"')
   expect(img).not.toContain('fetchPriority="high"')
 })
+
+test('a backdrop is not marked for zoom unless asked', () => {
+  const [img] = imgs(render(<HeroBackdrop src={SRC} priority />))
+  expect(img).not.toContain('data-hero-zoom')
+})
+
+test('a zoom backdrop marks its image for the carousel zoom', () => {
+  const [img] = imgs(render(<HeroBackdrop src={SRC} priority zoom />))
+  expect(img).toContain('data-hero-zoom')
+})
