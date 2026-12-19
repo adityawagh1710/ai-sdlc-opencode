@@ -39,10 +39,11 @@ test('signin submit button shows a spinner and aria-busy while pending', async (
 
   await page.goto('/signin')
   await page.getByLabel('Email').fill('reader@example.com')
-  const submit = page.getByRole('button', { name: 'Email me a code' })
+  const submit = page.locator('form button[type="submit"]')
   await submit.click()
   await expect(submit).toHaveAttribute('aria-busy', 'true')
   await expect(submit).toBeDisabled()
+  await expect(submit).toHaveText(/Sending…/)
   await expect(submit.locator('[data-slot="spinner"]')).toBeVisible()
   release()
   await expect(page.getByText(/6-digit code is on its way/)).toBeVisible()
