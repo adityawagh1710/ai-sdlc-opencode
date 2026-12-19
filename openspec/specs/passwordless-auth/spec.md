@@ -65,7 +65,7 @@ Codes SHALL meet all of these rules:
 ### Requirement: Verify a code
 `POST /api/auth/verify-code` SHALL accept `email` and `code`, and compare codes in constant time.
 - **Success:** the code is consumed, a pending account becomes active, a new session starts, and the response is `200` with the user profile.
-- **Failure:** every reason (wrong, expired, used, unknown email, locked) returns the same `400` `invalid_code` response.
+- **Failure:** every reason (wrong, expired, used, unknown email, locked) returns the same `400` `invalid_code` response, performing the same MAC computation work so timing does not distinguish non-matching states.
 
 #### Scenario: Correct code
 - **WHEN** a user enters the correct, unexpired code
@@ -74,6 +74,10 @@ Codes SHALL meet all of these rules:
 #### Scenario: Fifth wrong attempt
 - **WHEN** a code receives its fifth wrong attempt
 - **THEN** that code is invalidated, and even the correct code no longer works
+
+#### Scenario: Non-matching states return uniform failure
+- **WHEN** verification fails because the code is used, expired, attempt-locked, key-mismatched, or for an unknown email
+- **THEN** the response is `400` `invalid_code` after computing a MAC
 
 ### Requirement: Abuse limits on code requests
 Code emails SHALL be limited to:
@@ -133,7 +137,7 @@ Email and code SHALL never appear in the URL, and error messages SHALL be generi
 - **WHEN** a screen-reader user reaches the code screen
 - **THEN** the group is labelled "6-digit code", and each box announces its position
 ### Requirement: Secret rotation
-The server secret SHALL be rotatable without signing anyone out of a pending code or breaking sent unsubscribe links. With `AUTH_SECRET_PREVIOUS` set, codes and unsubscribe tokens SHALL be issued with the current secret and accepted when they verify under either secret. `AUTH_SECRET_PREVIOUS` SHALL be at least 32 bytes and differ from `AUTH_SECRET`, or the app SHALL refuse to start.
+The server secret SHALL rotate without breaking pending codes or sent unsubscribe links. When `AUTH_SECRET_PREVIOUS` is set, tokens SHALL be issued with the current secret and accepted under either. `AUTH_SECRET_PREVIOUS` MUST be at least 32 bytes and differ from `AUTH_SECRET`. Updates to `AUTH_SECRET_PREVIOUS` or mail settings SHALL take effect without changing `AUTH_SECRET`.
 
 #### Scenario: Code issued before rotation
 - **WHEN** a code is issued, the operator moves the old secret to `AUTH_SECRET_PREVIOUS` and sets a new `AUTH_SECRET`, and the user then enters the code within 10 minutes
@@ -146,6 +150,10 @@ The server secret SHALL be rotatable without signing anyone out of a pending cod
 #### Scenario: Invalid previous secret
 - **WHEN** `AUTH_SECRET_PREVIOUS` equals `AUTH_SECRET` or is shorter than 32 bytes
 - **THEN** the app refuses to start and names the variable
+
+#### Scenario: Previous secret or mail config changes without changing AUTH_SECRET
+- **WHEN** `AUTH_SECRET_PREVIOUS`, `SMTP_URL`, `EMAIL_API_KEY`, or `EMAIL_FROM` changes while `AUTH_SECRET` stays the same
+- **THEN** subsequent auth requests rebuild the auth service with the updated configuration
 
 ### Requirement: Sign-in screens recover from errors in place
 After an error on the email step, the fields SHALL keep what the user entered. After a wrong code, the code boxes SHALL be cleared and focus SHALL return to the first box.

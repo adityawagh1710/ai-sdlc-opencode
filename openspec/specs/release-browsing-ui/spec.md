@@ -174,11 +174,11 @@ Posters SHALL use a fixed 2:3 ratio, responsive `srcset` sizes, lazy loading bel
 - **THEN** only the first slide's images are requested before the user or the carousel moves to another slide, and no later slide image has high priority
 
 ### Requirement: Loading, empty and error states
-Pages SHALL stream: the page frame and skeletons shaped like the final layout appear first, then content replaces them. Content that is ready within 100 ms SHALL instead render in the initial HTML without a skeleton, because a streamed reveal delays the largest contentful paint. Empty results SHALL show a friendly message with a "clear filters" action. API failures SHALL show a retryable error state without technical details.
+Pages SHALL stream layout-matched shimmer skeletons when reads exceed 100 ms, and render directly without a skeleton when ready within 100 ms. Client navigations SHALL show a non-blocking top progress bar without adding `app/loading.tsx`. In-flight search suggestions, filter transitions, and mutating controls SHALL show subtle pending feedback (`aria-busy` / spinner / dimming) without shifting layout. Empty results SHALL offer "Clear filters", and failures SHALL show a retryable error.
 
 #### Scenario: Slow catalog read
 - **WHEN** the catalog read for a page takes longer than 100 ms
-- **THEN** the page frame and a layout-matched skeleton are sent first, and the content replaces the skeleton when it arrives
+- **THEN** the page frame and a layout-matched shimmer skeleton are sent first, and the content replaces the skeleton when it arrives
 
 #### Scenario: Fast catalog read
 - **WHEN** the catalog read for a page completes within 100 ms
@@ -191,6 +191,22 @@ Pages SHALL stream: the page frame and skeletons shaped like the final layout ap
 #### Scenario: API unavailable
 - **WHEN** the catalog API fails
 - **THEN** the page shows an error state with a "Try again" button, and no stack trace or status code text
+
+#### Scenario: Client navigation pending
+- **WHEN** a user activates an internal link whose destination takes time to respond (such as `/title/[id]`)
+- **THEN** a thin top progress bar appears using `transform` animation without shifting page layout or blocking interaction
+
+#### Scenario: Search suggestion request in flight
+- **WHEN** the search box is waiting for `/api/releases/suggest` to respond
+- **THEN** an inline spinner appears inside the search input slot without changing the input's width
+
+#### Scenario: Mutating control pending
+- **WHEN** a user submits an auth, watchlist, list, or account action that is in flight
+- **THEN** the control sets `aria-busy="true"`, stays disabled until completion, and shows an inline spinner without shifting button layout
+
+#### Scenario: Reduced motion disables loader animation
+- **WHEN** the OS setting "reduce motion" is enabled
+- **THEN** shimmer skeletons, spinners, and the navigation progress bar remain visible as static indicators with animations disabled
 
 ### Requirement: Freshness and attribution
 Every page SHALL show "Last updated <relative time>", with the IST timestamp as a tooltip, taken from the catalog's `last_updated`. Every page footer SHALL credit TMDB, and JustWatch for availability data (plus Watchmode when that source is enabled), using the wording each provider requires.
