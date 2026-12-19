@@ -266,26 +266,33 @@ func TestLimiterBoundedBuckets(t *testing.T) {
 		t.Fatal("active lost its rate-limit state when idle entry existed")
 	}
 
-	// When all buckets are fresh, adding another evicts the oldest key.
+	// When all buckets are fresh, adding another evicts the oldest key ("other" at t1+100ms),
+	// leaving "active" (refreshed at t1+200ms) rate-limited.
 	t2 := t1.Add(300 * time.Millisecond)
 	l.Allow("newest", t2)
 	if l.Len() != 3 {
 		t.Fatalf("expected 3 buckets after LRU eviction, got %d", l.Len())
 	}
+	if ok, _ := l.Allow("active", t2); ok {
+		t.Fatal("active bucket was evicted instead of oldest")
+	}
+	if ok, _ := l.Allow("other", t2); !ok {
+		t.Fatal("oldest bucket 'other' was not evicted")
+	}
 }
 
 func TestLimiterBoundedProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		cap := rapid.IntRange(1, 20).Draw(t, "cap")
+		maxCap := rapid.IntRange(1, 20).Draw(t, "cap")
 		l := NewLimiter(60, 2)
-		l.maxBuckets = cap
+		l.maxBuckets = maxCap
 		now := time.Unix(0, 0)
 		for i := 0; i < rapid.IntRange(1, 100).Draw(t, "n"); i++ {
 			now = now.Add(time.Duration(rapid.Int64Range(0, int64(30*time.Second)).Draw(t, "gap")))
-			key := fmt.Sprintf("k-%d", rapid.IntRange(0, cap*5).Draw(t, "key"))
+			key := fmt.Sprintf("k-%d", rapid.IntRange(0, maxCap*5).Draw(t, "key"))
 			l.Allow(key, now)
-			if l.Len() > cap {
-				t.Fatalf("bucket count %d exceeded cap %d", l.Len(), cap)
+			if l.Len() > maxCap {
+				t.Fatalf("bucket count %d exceeded cap %d", l.Len(), maxCap)
 			}
 		}
 	})

@@ -75,23 +75,21 @@ func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 
 // evictForNew frees at least one slot before inserting a new key. Caller holds l.mu.
 func (l *Limiter) evictForNew(now time.Time) {
-	for k, b := range l.buckets {
-		if now.Sub(b.last) > IdleExpiry {
-			delete(l.buckets, k)
-		}
-	}
-	if len(l.buckets) < l.maxBuckets {
-		return
-	}
 	var oldestKey string
 	var oldestTime time.Time
 	first := true
+	evictedIdle := false
 	for k, b := range l.buckets {
+		if now.Sub(b.last) > IdleExpiry {
+			delete(l.buckets, k)
+			evictedIdle = true
+			continue
+		}
 		if first || b.last.Before(oldestTime) {
 			oldestKey, oldestTime, first = k, b.last, false
 		}
 	}
-	if !first {
+	if !evictedIdle && !first {
 		delete(l.buckets, oldestKey)
 	}
 }

@@ -77,14 +77,22 @@ func TestSanitizeReferenceURL(t *testing.T) {
 			t.Errorf("unsafe reference URL %q accepted as %q", u, *got)
 		}
 	}
+	if got := sanitizeReferenceURL(ptr("  https://variety.com/2026/news/1  ")); got == nil || *got != "https://variety.com/2026/news/1" {
+		t.Errorf("trimmed valid reference URL failed: %v", got)
+	}
 	if sanitizeReferenceURL(nil) != nil {
 		t.Error("nil not nil")
 	}
 }
 
 func TestSanitizeReferenceURLProperty(t *testing.T) {
+	allowedList := linkhosts.Hosts()
+	allowedSet := make(map[string]bool, len(allowedList))
+	for _, h := range allowedList {
+		allowedSet[strings.ToLower(h)] = true
+	}
 	schemes := []string{"https", "http", "javascript", "data", "ftp", ""}
-	hosts := append(linkhosts.Hosts(), "evil.example", "variety.com.evil.example", "")
+	hosts := append(allowedList, "evil.example", "variety.com.evil.example", "")
 	rapid.Check(t, func(t *rapid.T) {
 		var raw string
 		if rapid.Bool().Draw(t, "structured") {
@@ -100,7 +108,8 @@ func TestSanitizeReferenceURLProperty(t *testing.T) {
 		if got == nil {
 			return
 		}
-		if !linkhosts.Allowed(*got) {
+		u, err := url.Parse(*got)
+		if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.Opaque != "" || !allowedSet[strings.ToLower(u.Hostname())] {
 			t.Fatalf("unsafe reference output %q from %q", *got, raw)
 		}
 	})

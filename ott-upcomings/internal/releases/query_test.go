@@ -326,6 +326,22 @@ func TestGet(t *testing.T) {
 	if d, err = Get(context.Background(), f.s.Reader, f.id["m1"], now); err != nil || d.Cast == nil || len(d.Cast) != 0 {
 		t.Fatalf("bad cast json not tolerated: %v %v", d.Cast, err)
 	}
+	// Unsafe reference_url is nulled by Get(); valid allow-listed https URL passes through.
+	if _, err := f.s.Writer.Exec(`UPDATE release_sources SET reference_url = 'javascript:alert(1)'
+		WHERE release_id = (SELECT id FROM releases WHERE title_id = ? AND source = 'ours') AND source = 'ours'`, f.id["multi"]); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = Get(context.Background(), f.s.Reader, f.id["multi"], now); err != nil || d.Releases[0].ReferenceURL != nil {
+		t.Fatalf("unsafe reference_url leaked from Get(): %+v %v", d.Releases[0].ReferenceURL, err)
+	}
+	const validRef = "https://about.netflix.com/en/news/sample"
+	if _, err := f.s.Writer.Exec(`UPDATE release_sources SET reference_url = ?
+		WHERE release_id = (SELECT id FROM releases WHERE title_id = ? AND source = 'ours') AND source = 'ours'`, validRef, f.id["multi"]); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = Get(context.Background(), f.s.Reader, f.id["multi"], now); err != nil || d.Releases[0].ReferenceURL == nil || *d.Releases[0].ReferenceURL != validRef {
+		t.Fatalf("valid reference_url dropped by Get(): %+v %v", d.Releases[0].ReferenceURL, err)
+	}
 }
 
 func TestSuggest(t *testing.T) {

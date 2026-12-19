@@ -41,8 +41,9 @@ type Service struct {
 	Sender mail.Sender
 	Now    func() time.Time
 
-	workerOnce sync.Once
-	wake       chan struct{}
+	workerMu sync.Mutex
+	closed   bool
+	wake     chan struct{}
 }
 
 // SignupInput is the validated-on-entry body of POST /api/auth/signup.
@@ -212,18 +213,40 @@ func decoyWork(ctx context.Context, tx *sql.Tx, k Keys, email string) error {
 // kick wakes the delivery worker, starting it on first use. Wakes coalesce, so
 // a burst of sign-ups runs one delivery pass rather than one goroutine each.
 func (s *Service) kick() {
-	s.workerOnce.Do(func() {
+	s.workerMu.Lock()
+	if s.closed {
+		s.workerMu.Unlock()
+		return
+	}
+	if s.wake == nil {
 		s.wake = make(chan struct{}, 1)
-		go s.deliverLoop()
-	})
+		go s.deliverLoop(s.wake)
+	}
+	ch := s.wake
+	s.workerMu.Unlock()
 	select {
-	case s.wake <- struct{}{}:
+	case ch <- struct{}{}:
 	default:
 	}
 }
 
-func (s *Service) deliverLoop() {
-	for range s.wake {
+// Close stops the background delivery worker if it has been started. It is safe
+// to call multiple times or concurrently with kick.
+func (s *Service) Close() {
+	s.workerMu.Lock()
+	defer s.workerMu.Unlock()
+	if s.closed {
+		return
+	}
+	s.closed = true
+	if s.wake != nil {
+		close(s.wake)
+		s.wake = nil
+	}
+}
+
+func (s *Service) deliverLoop(wake <-chan struct{}) {
+	for range wake {
 		for {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			res, err := mail.Deliver(ctx, s.DB, s.Sender, s.Now(), deliverBatch)

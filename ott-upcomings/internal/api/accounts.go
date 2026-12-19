@@ -37,7 +37,7 @@ type svcKey struct {
 	db             *sql.DB
 	secretHash     [32]byte
 	prevSecretHash [32]byte
-	smtpURL        string
+	smtpURLHash    [32]byte
 	emailKeyHash   [32]byte
 	emailFrom      string
 }
@@ -53,7 +53,7 @@ func authServiceKey(store *db.Store, c config.Auth) svcKey {
 		db:             store.Writer,
 		secretHash:     sha256.Sum256(c.Secret),
 		prevSecretHash: sha256.Sum256(c.PreviousSecret),
-		smtpURL:        c.SMTPURL,
+		smtpURLHash:    sha256.Sum256([]byte(c.SMTPURL)),
 		emailKeyHash:   sha256.Sum256([]byte(c.EmailAPIKey)),
 		emailFrom:      c.EmailFrom,
 	}
@@ -61,9 +61,10 @@ func authServiceKey(store *db.Store, c config.Auth) svcKey {
 
 func authService(store *db.Store, c config.Auth) *auth.Service {
 	svcMu.Lock()
-	defer svcMu.Unlock()
 	key := authServiceKey(store, c)
+	var old *auth.Service
 	if svcCache == nil || svcCacheID != key {
+		old = svcCache
 		svcCache = &auth.Service{
 			DB:     store.Writer,
 			Keys:   auth.Keys{Current: c.Secret, Previous: c.PreviousSecret},
@@ -72,7 +73,12 @@ func authService(store *db.Store, c config.Auth) *auth.Service {
 		}
 		svcCacheID = key
 	}
-	return svcCache
+	svc := svcCache
+	svcMu.Unlock()
+	if old != nil {
+		old.Close()
+	}
+	return svc
 }
 
 // newSender is a seam so tests can capture emails.

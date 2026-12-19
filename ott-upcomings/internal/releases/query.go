@@ -396,12 +396,16 @@ func Suggest(ctx context.Context, r *sql.DB, raw string) ([]Suggestion, error) {
 	return out, rows.Err()
 }
 
-// sanitizeReferenceURL returns raw when it is an allow-listed https reference URL, else nil.
+// sanitizeReferenceURL returns a trimmed allow-listed https reference URL, else nil.
 func sanitizeReferenceURL(raw *string) *string {
-	if raw == nil || !linkhosts.Allowed(*raw) {
+	if raw == nil {
 		return nil
 	}
-	return raw
+	trimmed := strings.TrimSpace(*raw)
+	if !linkhosts.Allowed(trimmed) {
+		return nil
+	}
+	return &trimmed
 }
 
 // Get returns one title with all of its releases, including released and stale ones.

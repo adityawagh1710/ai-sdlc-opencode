@@ -43,6 +43,7 @@ func (s *Service) VerifyAndSignIn(ctx context.Context, rawEmail, code, oldToken,
 		return SignIn{}, false, err
 	}
 	if locked {
+		dummyMAC(s.Keys, email, code)
 		slog.Info("auth: verification failed", "email", MaskEmail(email), "locked", true)
 		return SignIn{}, false, nil
 	}
