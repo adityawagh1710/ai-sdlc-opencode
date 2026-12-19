@@ -268,3 +268,66 @@ func TestCodesAreUniform(t *testing.T) {
 		t.Errorf("leading-3-digit chi-square %.1f > 1250 (df 999)", x)
 	}
 }
+
+func TestVerifyCodeRejectsNonMatchingStates(t *testing.T) {
+	s := openStore(t)
+	email := "asha@example.com"
+	var dummyCalls int
+	oldHook := onDummyMAC
+	onDummyMAC = func() { dummyCalls++ }
+	t.Cleanup(func() { onDummyMAC = oldHook })
+
+	keysWithPrev := Keys{Current: testKeys.Current, Previous: []byte(strings.Repeat("p", 32))}
+
+	// Unknown email.
+	if verify(t, s, keysWithPrev, "unknown@example.com", "123456", t0) {
+		t.Fatal("unknown email accepted")
+	}
+	// Expired code.
+	code := issue(t, s, keysWithPrev, email, t0)
+	if verify(t, s, keysWithPrev, email, code, t0.Add(CodeTTL+time.Second)) {
+		t.Fatal("expired code accepted")
+	}
+	// Attempt-locked code.
+	if _, err := s.Writer.Exec(`UPDATE login_codes SET attempts = ? WHERE email = ?`, MaxCodeAttempts, email); err != nil {
+		t.Fatal(err)
+	}
+	if verify(t, s, keysWithPrev, email, code, t0.Add(time.Minute)) {
+		t.Fatal("attempt-locked code accepted")
+	}
+	// Mismatched key_id.
+	if _, err := s.Writer.Exec(`UPDATE login_codes SET attempts = 0, key_id = ? WHERE email = ?`, codeKeyID+1, email); err != nil {
+		t.Fatal(err)
+	}
+	if verify(t, s, keysWithPrev, email, code, t0.Add(time.Minute)) {
+		t.Fatal("key-mismatched code accepted")
+	}
+	// Used code.
+	code2 := issue(t, s, keysWithPrev, email, t0)
+	if !verify(t, s, keysWithPrev, email, code2, t0.Add(time.Minute)) {
+		t.Fatal("valid code rejected")
+	}
+	if verify(t, s, keysWithPrev, email, code2, t0.Add(2*time.Minute)) {
+		t.Fatal("used code accepted")
+	}
+	if dummyCalls != 5 {
+		t.Fatalf("expected 5 dummy MAC calls across non-matching states, got %d", dummyCalls)
+	}
+
+	// Address-locked VerifyAndSignIn also runs dummy MAC.
+	svc := &Service{DB: s.Writer, Keys: keysWithPrev, Now: func() time.Time { return t0 }}
+	for range VerifyFailCap.Max {
+		if err := inTx(t, s, func(tx *sql.Tx) (error, error) {
+			return nil, RecordVerifyFailure(context.Background(), tx, keysWithPrev, email, t0)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := dummyCalls
+	if _, ok, err := svc.VerifyAndSignIn(context.Background(), email, code2, "", ""); err != nil || ok {
+		t.Fatalf("locked address accepted or errored: ok=%v err=%v", ok, err)
+	}
+	if dummyCalls != before+1 {
+		t.Fatalf("expected locked VerifyAndSignIn to run dummy MAC, got delta %d", dummyCalls-before)
+	}
+}

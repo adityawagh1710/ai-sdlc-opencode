@@ -147,3 +147,28 @@ test('a failed suggestion fetch is not cached: the same query asks again', async
   expect(fetchMock).toHaveBeenCalledTimes(2)
   expect(onResult).toHaveBeenLastCalledWith('code', [s(1)])
 })
+
+test('onPending toggles true while a fetch is in flight and false on resolve or cancel', async () => {
+  let resolveFetch: (v: ReturnType<typeof s>[]) => void = () => {}
+  const pending: boolean[] = []
+  const suggester = createSuggester({
+    fetcher: () =>
+      new Promise((resolve) => {
+        resolveFetch = resolve
+      }),
+    onResult: vi.fn(),
+    onPending: (p) => pending.push(p),
+  })
+  suggester.input('code')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(pending).toEqual([true])
+  resolveFetch([s(1)])
+  await Promise.resolve()
+  expect(pending).toEqual([true, false])
+
+  suggester.input('next')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(pending).toEqual([true, false, true])
+  suggester.cancel()
+  expect(pending).toEqual([true, false, true, false])
+})

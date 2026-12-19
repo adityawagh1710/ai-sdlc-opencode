@@ -4,6 +4,7 @@ import { Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createSuggester, fetchSuggestions, normalizeQuery, type Suggestion } from '@/lib/search/suggest'
+import { Spinner } from '../ui/spinner'
 
 export function suggestionLabel(s: Suggestion): string {
   return s.season ? `${s.name} · Season ${s.season}` : s.name
@@ -26,6 +27,7 @@ export function SearchBox() {
   const [items, setItems] = useState<Suggestion[]>([])
   const [active, setActive] = useState(-1)
   const [open, setOpen] = useState(false)
+  const [pending, setPending] = useState(false)
   const suggester = useRef<ReturnType<typeof createSuggester> | null>(null)
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export function SearchBox() {
         setItems(next)
         setActive(-1)
       },
+      onPending: setPending,
     })
     suggester.current = s
     return () => s.cancel()
@@ -111,8 +114,14 @@ export function SearchBox() {
         onKeyDown={onKeyDown}
         onFocus={() => setOpen(true)}
         onBlur={close}
-        className="h-10 w-full rounded-full border border-border bg-muted pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-busy={pending}
+        className="h-10 w-full rounded-full border border-border bg-muted pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
+      {pending && (
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+          <Spinner />
+        </span>
+      )}
       <ul
         id={listId}
         role="listbox"

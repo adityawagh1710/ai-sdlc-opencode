@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/auth/client'
 
 export const MAX_LIST_NAME = 60
@@ -51,7 +52,8 @@ export function ListNameForm({ action, submit, initial = '', label }: Props) {
           aria-describedby={error ? `list-name-${action}-error` : undefined}
           onChange={(e) => setName(e.target.value)}
         />
-        <Button type="submit" disabled={busy || name.trim() === ''}>
+        <Button type="submit" disabled={busy || name.trim() === ''} aria-busy={busy}>
+          {busy && <Spinner />}
           {action}
         </Button>
       </div>

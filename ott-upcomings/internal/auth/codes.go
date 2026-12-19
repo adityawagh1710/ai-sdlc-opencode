@@ -33,6 +33,19 @@ type Keys struct {
 // onCompare is a test hook counting guesses that reach the MAC comparison.
 var onCompare func()
 
+// onDummyMAC is a test hook counting decoy MAC computations on non-matching states.
+var onDummyMAC func()
+
+func dummyMAC(k Keys, email, code string) {
+	if onDummyMAC != nil {
+		onDummyMAC()
+	}
+	_ = codeMAC(k.Current, email, code)
+	if len(k.Previous) > 0 {
+		_ = codeMAC(k.Previous, email, code)
+	}
+}
+
 // GenerateCode returns 6 uniformly random decimal digits from crypto/rand.
 func GenerateCode() (string, error) {
 	n, err := rand.Int(rand.Reader, codeSpace)
@@ -70,7 +83,8 @@ func IssueCode(ctx context.Context, tx *sql.Tx, k Keys, email string, now time.T
 // VerifyCode checks code for email inside tx (opened with BEGIN IMMEDIATE, so
 // concurrent guesses are serialised). A match consumes the code; a miss counts
 // an attempt, and the fifth miss invalidates it. Every failure reason returns
-// false, and an unknown email still computes a MAC so timing does not reveal it.
+// false, and unknown, used, expired, attempt-locked, and mismatched-key states
+// still compute dummy MACs so timing does not distinguish them.
 func VerifyCode(ctx context.Context, tx *sql.Tx, k Keys, email, code string, now time.Time) (bool, error) {
 	var (
 		stored   []byte
@@ -82,13 +96,14 @@ func VerifyCode(ctx context.Context, tx *sql.Tx, k Keys, email, code string, now
 	err := tx.QueryRowContext(ctx, `SELECT code_hmac, key_id, expires_at, attempts, used_at FROM login_codes WHERE email = ?`, email).
 		Scan(&stored, &keyID, &expires, &attempts, &used)
 	if errors.Is(err, sql.ErrNoRows) {
-		_ = codeMAC(k.Current, email, code)
+		dummyMAC(k, email, code)
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("auth: verify code: %w", err)
 	}
 	if used.Valid || attempts >= MaxCodeAttempts || expires <= now.UTC().Format(timeLayout) || keyID != codeKeyID {
+		dummyMAC(k, email, code)
 		return false, nil
 	}
 	if onCompare != nil {

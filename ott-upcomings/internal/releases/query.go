@@ -10,6 +10,7 @@ import (
 
 	"ott-tracker/internal/db"
 	"ott-tracker/internal/ist"
+	"ott-tracker/internal/linkhosts"
 )
 
 // Release is one platform availability of a title.
@@ -395,6 +396,18 @@ func Suggest(ctx context.Context, r *sql.DB, raw string) ([]Suggestion, error) {
 	return out, rows.Err()
 }
 
+// sanitizeReferenceURL returns a trimmed allow-listed https reference URL, else nil.
+func sanitizeReferenceURL(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if !linkhosts.Allowed(trimmed) {
+		return nil
+	}
+	return &trimmed
+}
+
 // Get returns one title with all of its releases, including released and stale ones.
 func Get(ctx context.Context, r *sql.DB, id int64, now time.Time) (TitleDetail, error) {
 	var d TitleDetail
@@ -448,6 +461,7 @@ func Get(ctx context.Context, r *sql.DB, id int64, now time.Time) (TitleDetail, 
 			return d, err
 		}
 		rd.Status = DeriveStatus(status, rd.DatePrecision, rd.ReleaseDate, todayStart)
+		rd.ReferenceURL = sanitizeReferenceURL(rd.ReferenceURL)
 		rd.Sources = []string{}
 		if sources != "" {
 			rd.Sources = strings.Split(sources, ",")

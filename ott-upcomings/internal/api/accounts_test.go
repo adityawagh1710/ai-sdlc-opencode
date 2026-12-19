@@ -294,3 +294,51 @@ func TestLogoutAllTimesOutOnALockedWriter(t *testing.T) {
 		t.Fatalf("locked writer: %d %s after %v", w.Code, w.Body, time.Since(start))
 	}
 }
+
+func TestAuthServiceCacheKeyRebuildsOnConfigChange(t *testing.T) {
+	s, _ := setupAccounts(t)
+	t.Cleanup(func() {
+		svcMu.Lock()
+		old := svcCache
+		svcCache = nil
+		svcCacheID = svcKey{}
+		svcMu.Unlock()
+		if old != nil {
+			old.Close()
+		}
+	})
+	base := config.Auth{
+		Secret:         []byte(strings.Repeat("a", 32)),
+		PreviousSecret: []byte(strings.Repeat("b", 32)),
+		SMTPURL:        "smtp://127.0.0.1:1025",
+		EmailAPIKey:    "initial-key",
+		EmailFrom:      "noreply@example.com",
+	}
+	first := authService(s, base)
+	if got := authService(s, base); got != first {
+		t.Fatal("identical config rebuilt authService")
+	}
+	variants := []config.Auth{
+		{Secret: []byte(strings.Repeat("d", 32)), PreviousSecret: base.PreviousSecret, SMTPURL: base.SMTPURL, EmailAPIKey: base.EmailAPIKey, EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: []byte(strings.Repeat("c", 32)), SMTPURL: base.SMTPURL, EmailAPIKey: base.EmailAPIKey, EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: nil, SMTPURL: base.SMTPURL, EmailAPIKey: base.EmailAPIKey, EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: "smtp://127.0.0.1:2025", EmailAPIKey: base.EmailAPIKey, EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: base.SMTPURL, EmailAPIKey: "", EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: base.SMTPURL, EmailAPIKey: "new-key", EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: base.SMTPURL, EmailAPIKey: "new-key", EmailFrom: "other@example.com"},
+	}
+	prev := first
+	for i, cfg := range variants {
+		next := authService(s, cfg)
+		if next == prev {
+			t.Fatalf("variant %d did not rebuild authService", i)
+		}
+		if string(next.Keys.Previous) != string(cfg.PreviousSecret) {
+			t.Fatalf("variant %d PreviousSecret mismatch: got %q want %q", i, next.Keys.Previous, cfg.PreviousSecret)
+		}
+		if cached := authService(s, cfg); cached != next {
+			t.Fatalf("variant %d repeat call rebuilt authService", i)
+		}
+		prev = next
+	}
+}

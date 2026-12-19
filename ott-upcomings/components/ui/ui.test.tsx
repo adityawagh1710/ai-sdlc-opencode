@@ -40,6 +40,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select'
+import { Skeleton } from './skeleton'
+import { Spinner } from './spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from './toast'
 
@@ -171,4 +173,20 @@ test('a toast renders title, description and close', () => {
   )
   expect(screen.getAllByText('Saved').length).toBeGreaterThan(0)
   expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+})
+
+test('skeleton uses shimmer class and spinner is decorative and reduced-motion safe', () => {
+  const { container } = render(
+    <>
+      <Skeleton className="h-4 w-12" />
+      <Spinner className="size-3" />
+    </>,
+  )
+  const skel = container.querySelector('[data-slot="skeleton"]')
+  expect(skel?.className).toContain('skeleton-shimmer')
+  expect(skel?.className).not.toContain('animate-pulse')
+  const spin = container.querySelector('[data-slot="spinner"]')
+  expect(spin?.getAttribute('aria-hidden')).toBe('true')
+  expect(spin?.getAttribute('class')).toContain('animate-spin')
+  expect(spin?.getAttribute('class')).toContain('motion-reduce:animate-none')
 })

@@ -11,6 +11,8 @@ test('server render is a labelled, collapsed combobox inside a GET search form',
   for (const attr of ['role="search"', 'action="/browse"', 'method="get"']) expect(form).toContain(attr)
   expect(html).toContain('role="combobox"')
   expect(html).toContain('aria-expanded="false"')
+  expect(html).toContain('aria-busy="false"')
+  expect(html).toContain('pr-9')
   expect(html).toContain('name="q"')
   expect(html).toMatch(/<label[^>]*>Search titles<\/label>/)
   expect(html).toMatch(/role="listbox"[^>]*hidden=""/)

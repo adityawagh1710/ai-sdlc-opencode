@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,24 +32,53 @@ const (
 // authLimiter is the cheap per-IP first filter in front of the DB-backed limits (design 5).
 var authLimiter = httpx.NewLimiter(30, 30)
 
-// The Service owns the email worker, so one is kept per database and secret.
+// The Service owns the email worker, so one is kept per database and config.
+type svcKey struct {
+	db             *sql.DB
+	secretHash     [32]byte
+	prevSecretHash [32]byte
+	smtpURLHash    [32]byte
+	emailKeyHash   [32]byte
+	emailFrom      string
+}
+
 var (
-	svcMu    sync.Mutex
-	svcCache *auth.Service
+	svcMu      sync.Mutex
+	svcCache   *auth.Service
+	svcCacheID svcKey
 )
 
+func authServiceKey(store *db.Store, c config.Auth) svcKey {
+	return svcKey{
+		db:             store.Writer,
+		secretHash:     sha256.Sum256(c.Secret),
+		prevSecretHash: sha256.Sum256(c.PreviousSecret),
+		smtpURLHash:    sha256.Sum256([]byte(c.SMTPURL)),
+		emailKeyHash:   sha256.Sum256([]byte(c.EmailAPIKey)),
+		emailFrom:      c.EmailFrom,
+	}
+}
+
 func authService(store *db.Store, c config.Auth) *auth.Service {
+	key := authServiceKey(store, c)
 	svcMu.Lock()
-	defer svcMu.Unlock()
-	if svcCache == nil || svcCache.DB != store.Writer || string(svcCache.Keys.Current) != string(c.Secret) {
+	var old *auth.Service
+	if svcCache == nil || svcCacheID != key {
+		old = svcCache
 		svcCache = &auth.Service{
 			DB:     store.Writer,
 			Keys:   auth.Keys{Current: c.Secret, Previous: c.PreviousSecret},
 			Sender: newSender(c),
 			Now:    func() time.Time { return now() },
 		}
+		svcCacheID = key
 	}
-	return svcCache
+	svc := svcCache
+	svcMu.Unlock()
+	if old != nil {
+		old.Close()
+	}
+	return svc
 }
 
 // newSender is a seam so tests can capture emails.

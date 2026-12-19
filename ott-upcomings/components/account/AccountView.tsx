@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import {
   Dialog,
   DialogClose,
@@ -35,6 +36,7 @@ export function AccountView({ user, sessions: initial }: AccountViewProps) {
   const [confirmed, setConfirmed] = useState(false)
   const [sessions, setSessions] = useState(initial)
   const [name, setName] = useState(user.display_name ?? '')
+  const [savingName, setSavingName] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean }>()
 
   useEffect(() => {
@@ -64,7 +66,9 @@ export function AccountView({ user, sessions: initial }: AccountViewProps) {
 
   const saveName = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSavingName(true)
     const res = await api<{ user: Profile }>('PATCH', '/api/me', { display_name: name })
+    setSavingName(false)
     setMessage(res.ok ? { text: 'Saved.' } : { text: res.error, error: true })
     if (res.ok) router.refresh()
   }
@@ -97,7 +101,10 @@ export function AccountView({ user, sessions: initial }: AccountViewProps) {
             Display name
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className={field} />
           </label>
-          <Button type="submit">Save</Button>
+          <Button type="submit" disabled={savingName} aria-busy={savingName}>
+            {savingName && <Spinner />}
+            Save
+          </Button>
         </form>
         <p aria-live="polite" role={message?.error ? 'alert' : undefined} className="min-h-5 text-sm">
           {message?.text}

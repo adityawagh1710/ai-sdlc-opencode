@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { api, type Profile } from '@/lib/auth/client'
 import { NOTICE_VERSION } from '@/lib/privacy'
 import { OtpInput } from './OtpInput'
@@ -96,7 +97,8 @@ export function AuthFlow({ mode, returnTo = '/account' }: AuthFlowProps) {
           {emailState.error}
         </p>
       )}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending} aria-busy={sending}>
+        {sending && <Spinner />}
         {sending ? 'Sending…' : 'Email me a code'}
       </Button>
     </form>
@@ -169,7 +171,8 @@ function CodeStep({ email, returnTo }: { email: string; returnTo: string }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={() => verify(code)} disabled={busy || code.length < 6}>
+        <Button type="button" onClick={() => verify(code)} disabled={busy || code.length < 6} aria-busy={busy}>
+          {busy && <Spinner />}
           {busy ? 'Checking…' : 'Continue'}
         </Button>
         <Button type="button" variant="link" onClick={resend} disabled={wait > 0}>

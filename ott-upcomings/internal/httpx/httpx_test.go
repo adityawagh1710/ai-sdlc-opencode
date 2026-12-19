@@ -239,6 +239,65 @@ func TestLimiterProperty(t *testing.T) {
 	})
 }
 
+func TestLimiterBoundedBuckets(t *testing.T) {
+	l := NewLimiter(60, 1)
+	l.maxBuckets = 3
+	t0 := time.Unix(1000, 0)
+
+	// Idle entry is evicted first, leaving active rate-limited key intact.
+	if ok, _ := l.Allow("idle", t0); !ok {
+		t.Fatal("idle denied")
+	}
+	t1 := t0.Add(IdleExpiry + time.Second)
+	if ok, _ := l.Allow("active", t1); !ok {
+		t.Fatal("active denied")
+	}
+	if ok, _ := l.Allow("other", t1.Add(100*time.Millisecond)); !ok {
+		t.Fatal("other denied")
+	}
+	// Adding a 4th key must evict "idle", not "active".
+	if ok, _ := l.Allow("new", t1.Add(200*time.Millisecond)); !ok {
+		t.Fatal("new denied")
+	}
+	if l.Len() != 3 {
+		t.Fatalf("expected 3 buckets, got %d", l.Len())
+	}
+	if ok, _ := l.Allow("active", t1.Add(200*time.Millisecond)); ok {
+		t.Fatal("active lost its rate-limit state when idle entry existed")
+	}
+
+	// When all buckets are fresh, adding another evicts the oldest key ("other" at t1+100ms),
+	// leaving "active" (refreshed at t1+200ms) rate-limited.
+	t2 := t1.Add(300 * time.Millisecond)
+	l.Allow("newest", t2)
+	if l.Len() != 3 {
+		t.Fatalf("expected 3 buckets after LRU eviction, got %d", l.Len())
+	}
+	if ok, _ := l.Allow("active", t2); ok {
+		t.Fatal("active bucket was evicted instead of oldest")
+	}
+	if ok, _ := l.Allow("other", t2); !ok {
+		t.Fatal("oldest bucket 'other' was not evicted")
+	}
+}
+
+func TestLimiterBoundedProperty(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		maxCap := rapid.IntRange(1, 20).Draw(t, "cap")
+		l := NewLimiter(60, 2)
+		l.maxBuckets = maxCap
+		now := time.Unix(0, 0)
+		for i := 0; i < rapid.IntRange(1, 100).Draw(t, "n"); i++ {
+			now = now.Add(time.Duration(rapid.Int64Range(0, int64(30*time.Second)).Draw(t, "gap")))
+			key := fmt.Sprintf("k-%d", rapid.IntRange(0, maxCap*5).Draw(t, "key"))
+			l.Allow(key, now)
+			if l.Len() > maxCap {
+				t.Fatalf("bucket count %d exceeded cap %d", l.Len(), maxCap)
+			}
+		}
+	})
+}
+
 func TestETag(t *testing.T) {
 	a := ETag(3, "2026-12-09", "platform=netflix&")
 	if !strings.HasPrefix(a, `W/"v3-20261209-`) {
@@ -297,5 +356,36 @@ func TestTooLarge(t *testing.T) {
 	RejectTooLarge(rec)
 	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), `"code":"payload_too_large"`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func BenchmarkLimiterSteadyState(b *testing.B) {
+	l := NewLimiter(60, 10)
+	now := time.Unix(1_000_000, 0)
+	keys := make([]string, 256)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("10.0.0.%d", i)
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		l.Allow(keys[i%len(keys)], now.Add(time.Duration(i)*time.Millisecond))
+	}
+}
+
+func BenchmarkLimiterFlood(b *testing.B) {
+	l := NewLimiter(60, 10)
+	now := time.Unix(1_000_000, 0)
+	// Pre-fill to DefaultMaxBuckets so every benchmark iteration exercises eviction.
+	for i := 0; i < DefaultMaxBuckets; i++ {
+		l.Allow(fmt.Sprintf("seed-%d", i), now.Add(time.Duration(i)*time.Microsecond))
+	}
+	keys := make([]string, 4096)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("flood-%d", i)
+	}
+	base := now.Add(time.Second)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		l.Allow(keys[i%len(keys)], base.Add(time.Duration(i)*time.Microsecond))
 	}
 }
