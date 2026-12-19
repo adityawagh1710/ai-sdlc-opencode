@@ -239,6 +239,58 @@ func TestLimiterProperty(t *testing.T) {
 	})
 }
 
+func TestLimiterBoundedBuckets(t *testing.T) {
+	l := NewLimiter(60, 1)
+	l.maxBuckets = 3
+	t0 := time.Unix(1000, 0)
+
+	// Idle entry is evicted first, leaving active rate-limited key intact.
+	if ok, _ := l.Allow("idle", t0); !ok {
+		t.Fatal("idle denied")
+	}
+	t1 := t0.Add(IdleExpiry + time.Second)
+	if ok, _ := l.Allow("active", t1); !ok {
+		t.Fatal("active denied")
+	}
+	if ok, _ := l.Allow("other", t1.Add(100*time.Millisecond)); !ok {
+		t.Fatal("other denied")
+	}
+	// Adding a 4th key must evict "idle", not "active".
+	if ok, _ := l.Allow("new", t1.Add(200*time.Millisecond)); !ok {
+		t.Fatal("new denied")
+	}
+	if l.Len() != 3 {
+		t.Fatalf("expected 3 buckets, got %d", l.Len())
+	}
+	if ok, _ := l.Allow("active", t1.Add(200*time.Millisecond)); ok {
+		t.Fatal("active lost its rate-limit state when idle entry existed")
+	}
+
+	// When all buckets are fresh, adding another evicts the oldest key.
+	t2 := t1.Add(300 * time.Millisecond)
+	l.Allow("newest", t2)
+	if l.Len() != 3 {
+		t.Fatalf("expected 3 buckets after LRU eviction, got %d", l.Len())
+	}
+}
+
+func TestLimiterBoundedProperty(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		cap := rapid.IntRange(1, 20).Draw(t, "cap")
+		l := NewLimiter(60, 2)
+		l.maxBuckets = cap
+		now := time.Unix(0, 0)
+		for i := 0; i < rapid.IntRange(1, 100).Draw(t, "n"); i++ {
+			now = now.Add(time.Duration(rapid.Int64Range(0, int64(30*time.Second)).Draw(t, "gap")))
+			key := fmt.Sprintf("k-%d", rapid.IntRange(0, cap*5).Draw(t, "key"))
+			l.Allow(key, now)
+			if l.Len() > cap {
+				t.Fatalf("bucket count %d exceeded cap %d", l.Len(), cap)
+			}
+		}
+	})
+}
+
 func TestETag(t *testing.T) {
 	a := ETag(3, "2026-12-09", "platform=netflix&")
 	if !strings.HasPrefix(a, `W/"v3-20261209-`) {

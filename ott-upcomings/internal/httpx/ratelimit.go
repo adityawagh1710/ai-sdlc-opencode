@@ -11,6 +11,9 @@ import (
 // IdleExpiry drops buckets unused for this long.
 const IdleExpiry = 10 * time.Minute
 
+// DefaultMaxBuckets caps the number of tracked keys in an in-memory Limiter.
+const DefaultMaxBuckets = 10_000
+
 type bucket struct {
 	tokens float64
 	last   time.Time
@@ -19,16 +22,22 @@ type bucket struct {
 // Limiter is an in-memory token bucket per key (client IP). It is safe for
 // concurrent use; production runs one Go process, so state is shared.
 type Limiter struct {
-	mu      sync.Mutex
-	rate    float64 // tokens per second
-	burst   float64
-	buckets map[string]*bucket
-	calls   int
+	mu         sync.Mutex
+	rate       float64 // tokens per second
+	burst      float64
+	maxBuckets int
+	buckets    map[string]*bucket
+	calls      int
 }
 
 // NewLimiter allows perMinute requests per minute with the given burst.
 func NewLimiter(perMinute, burst int) *Limiter {
-	return &Limiter{rate: float64(perMinute) / 60, burst: float64(burst), buckets: map[string]*bucket{}}
+	return &Limiter{
+		rate:       float64(perMinute) / 60,
+		burst:      float64(burst),
+		maxBuckets: DefaultMaxBuckets,
+		buckets:    map[string]*bucket{},
+	}
 }
 
 // Allow takes one token for key at now. When denied it returns how long until
@@ -46,6 +55,9 @@ func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 	}
 	b, ok := l.buckets[key]
 	if !ok || now.Sub(b.last) > IdleExpiry {
+		if !ok && l.maxBuckets > 0 && len(l.buckets) >= l.maxBuckets {
+			l.evictForNew(now)
+		}
 		b = &bucket{tokens: l.burst, last: now}
 		l.buckets[key] = b
 	}
@@ -59,6 +71,29 @@ func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 	}
 	wait := time.Duration((1 - b.tokens) / l.rate * float64(time.Second))
 	return false, wait
+}
+
+// evictForNew frees at least one slot before inserting a new key. Caller holds l.mu.
+func (l *Limiter) evictForNew(now time.Time) {
+	for k, b := range l.buckets {
+		if now.Sub(b.last) > IdleExpiry {
+			delete(l.buckets, k)
+		}
+	}
+	if len(l.buckets) < l.maxBuckets {
+		return
+	}
+	var oldestKey string
+	var oldestTime time.Time
+	first := true
+	for k, b := range l.buckets {
+		if first || b.last.Before(oldestTime) {
+			oldestKey, oldestTime, first = k, b.last, false
+		}
+	}
+	if !first {
+		delete(l.buckets, oldestKey)
+	}
 }
 
 // Len reports how many buckets are held (for tests).

@@ -268,3 +268,32 @@ func TestCodesAreUniform(t *testing.T) {
 		t.Errorf("leading-3-digit chi-square %.1f > 1250 (df 999)", x)
 	}
 }
+
+func TestVerifyCodeRejectsNonMatchingStates(t *testing.T) {
+	s := openStore(t)
+	email := "asha@example.com"
+	// Unknown email.
+	if verify(t, s, testKeys, "unknown@example.com", "123456", t0) {
+		t.Fatal("unknown email accepted")
+	}
+	// Expired code.
+	code := issue(t, s, testKeys, email, t0)
+	if verify(t, s, testKeys, email, code, t0.Add(CodeTTL+time.Second)) {
+		t.Fatal("expired code accepted")
+	}
+	// Mismatched key_id.
+	if _, err := s.Writer.Exec(`UPDATE login_codes SET key_id = ? WHERE email = ?`, codeKeyID+1, email); err != nil {
+		t.Fatal(err)
+	}
+	if verify(t, s, testKeys, email, code, t0.Add(time.Minute)) {
+		t.Fatal("key-mismatched code accepted")
+	}
+	// Used code.
+	code2 := issue(t, s, testKeys, email, t0)
+	if !verify(t, s, testKeys, email, code2, t0.Add(time.Minute)) {
+		t.Fatal("valid code rejected")
+	}
+	if verify(t, s, testKeys, email, code2, t0.Add(2*time.Minute)) {
+		t.Fatal("used code accepted")
+	}
+}

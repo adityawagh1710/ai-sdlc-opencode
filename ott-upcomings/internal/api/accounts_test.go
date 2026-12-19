@@ -294,3 +294,31 @@ func TestLogoutAllTimesOutOnALockedWriter(t *testing.T) {
 		t.Fatalf("locked writer: %d %s after %v", w.Code, w.Body, time.Since(start))
 	}
 }
+
+func TestAuthServiceCacheKeyRebuildsOnConfigChange(t *testing.T) {
+	s, _ := setupAccounts(t)
+	base := config.Auth{
+		Secret:         []byte(strings.Repeat("a", 32)),
+		PreviousSecret: []byte(strings.Repeat("b", 32)),
+		SMTPURL:        "smtp://127.0.0.1:1025",
+		EmailFrom:      "noreply@example.com",
+	}
+	first := authService(s, base)
+	if got := authService(s, base); got != first {
+		t.Fatal("identical config rebuilt authService")
+	}
+	variants := []config.Auth{
+		{Secret: base.Secret, PreviousSecret: []byte(strings.Repeat("c", 32)), SMTPURL: base.SMTPURL, EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: "smtp://127.0.0.1:2025", EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: base.SMTPURL, EmailAPIKey: "new-key", EmailFrom: base.EmailFrom},
+		{Secret: base.Secret, PreviousSecret: base.PreviousSecret, SMTPURL: base.SMTPURL, EmailFrom: "other@example.com"},
+	}
+	prev := first
+	for i, cfg := range variants {
+		next := authService(s, cfg)
+		if next == prev {
+			t.Fatalf("variant %d did not rebuild authService", i)
+		}
+		prev = next
+	}
+}

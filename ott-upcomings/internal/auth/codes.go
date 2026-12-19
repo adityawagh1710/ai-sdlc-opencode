@@ -89,6 +89,7 @@ func VerifyCode(ctx context.Context, tx *sql.Tx, k Keys, email, code string, now
 		return false, fmt.Errorf("auth: verify code: %w", err)
 	}
 	if used.Valid || attempts >= MaxCodeAttempts || expires <= now.UTC().Format(timeLayout) || keyID != codeKeyID {
+		_ = codeMAC(k.Current, email, code)
 		return false, nil
 	}
 	if onCompare != nil {
