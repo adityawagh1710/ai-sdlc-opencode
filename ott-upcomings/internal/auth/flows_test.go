@@ -188,3 +188,27 @@ func TestSignupRejections(t *testing.T) {
 		t.Errorf("rejected requests wrote rows: %+v", c)
 	}
 }
+
+func TestServiceKickAndCloseAreRaceSafe(t *testing.T) {
+	s := openStore(t)
+	for range 200 {
+		svc := &Service{DB: s.Writer, Keys: testKeys, Sender: newCapture(), Now: func() time.Time { return t0 }}
+		var wg sync.WaitGroup
+		wg.Add(3)
+		go func() {
+			defer wg.Done()
+			svc.kick()
+		}()
+		go func() {
+			defer wg.Done()
+			svc.Close()
+		}()
+		go func() {
+			defer wg.Done()
+			svc.Close()
+		}()
+		wg.Wait()
+		// Subsequent kicks after Close must be no-ops.
+		svc.kick()
+	}
+}

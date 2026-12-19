@@ -214,18 +214,16 @@ func decoyWork(ctx context.Context, tx *sql.Tx, k Keys, email string) error {
 // a burst of sign-ups runs one delivery pass rather than one goroutine each.
 func (s *Service) kick() {
 	s.workerMu.Lock()
+	defer s.workerMu.Unlock()
 	if s.closed {
-		s.workerMu.Unlock()
 		return
 	}
 	if s.wake == nil {
 		s.wake = make(chan struct{}, 1)
 		go s.deliverLoop(s.wake)
 	}
-	ch := s.wake
-	s.workerMu.Unlock()
 	select {
-	case ch <- struct{}{}:
+	case s.wake <- struct{}{}:
 	default:
 	}
 }

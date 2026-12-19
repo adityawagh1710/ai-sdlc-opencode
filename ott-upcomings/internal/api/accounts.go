@@ -60,8 +60,8 @@ func authServiceKey(store *db.Store, c config.Auth) svcKey {
 }
 
 func authService(store *db.Store, c config.Auth) *auth.Service {
-	svcMu.Lock()
 	key := authServiceKey(store, c)
+	svcMu.Lock()
 	var old *auth.Service
 	if svcCache == nil || svcCacheID != key {
 		old = svcCache

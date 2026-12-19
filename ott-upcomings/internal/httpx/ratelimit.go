@@ -15,18 +15,25 @@ const IdleExpiry = 10 * time.Minute
 const DefaultMaxBuckets = 10_000
 
 type bucket struct {
+	key    string
 	tokens float64
 	last   time.Time
+	prev   *bucket
+	next   *bucket
 }
 
 // Limiter is an in-memory token bucket per key (client IP). It is safe for
 // concurrent use; production runs one Go process, so state is shared.
+// Buckets are kept in an intrusive LRU list (oldest at head, newest at tail)
+// so idle sweeps and capacity eviction stay O(1) without extra allocations.
 type Limiter struct {
 	mu         sync.Mutex
 	rate       float64 // tokens per second
 	burst      float64
 	maxBuckets int
 	buckets    map[string]*bucket
+	head       *bucket // least recently used
+	tail       *bucket // most recently used
 	calls      int
 }
 
@@ -40,6 +47,48 @@ func NewLimiter(perMinute, burst int) *Limiter {
 	}
 }
 
+func (l *Limiter) removeNode(b *bucket) {
+	if b.prev != nil {
+		b.prev.next = b.next
+	} else {
+		l.head = b.next
+	}
+	if b.next != nil {
+		b.next.prev = b.prev
+	} else {
+		l.tail = b.prev
+	}
+	b.prev = nil
+	b.next = nil
+}
+
+func (l *Limiter) pushTail(b *bucket) {
+	b.prev = l.tail
+	b.next = nil
+	if l.tail != nil {
+		l.tail.next = b
+	} else {
+		l.head = b
+	}
+	l.tail = b
+}
+
+func (l *Limiter) moveToTail(b *bucket) {
+	if l.tail == b {
+		return
+	}
+	l.removeNode(b)
+	l.pushTail(b)
+}
+
+func (l *Limiter) sweepExpired(now time.Time) {
+	for l.head != nil && now.Sub(l.head.last) > IdleExpiry {
+		old := l.head
+		l.removeNode(old)
+		delete(l.buckets, old.key)
+	}
+}
+
 // Allow takes one token for key at now. When denied it returns how long until
 // a token is available.
 func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
@@ -47,23 +96,39 @@ func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 	defer l.mu.Unlock()
 	l.calls++
 	if l.calls%1024 == 0 {
-		for k, b := range l.buckets {
-			if now.Sub(b.last) > IdleExpiry {
-				delete(l.buckets, k)
-			}
-		}
+		l.sweepExpired(now)
 	}
 	b, ok := l.buckets[key]
-	if !ok || now.Sub(b.last) > IdleExpiry {
-		if !ok && l.maxBuckets > 0 && len(l.buckets) >= l.maxBuckets {
-			l.evictForNew(now)
+	if !ok {
+		if l.maxBuckets > 0 && len(l.buckets) >= l.maxBuckets {
+			l.sweepExpired(now)
+			if len(l.buckets) >= l.maxBuckets && l.head != nil {
+				// Reuse the oldest evicted bucket node to avoid allocating under floods.
+				b = l.head
+				l.removeNode(b)
+				delete(l.buckets, b.key)
+				b.key = key
+				b.tokens = l.burst
+				b.last = now
+				l.buckets[key] = b
+				l.pushTail(b)
+			}
 		}
-		b = &bucket{tokens: l.burst, last: now}
-		l.buckets[key] = b
-	}
-	if elapsed := now.Sub(b.last).Seconds(); elapsed > 0 {
-		b.tokens = math.Min(l.burst, b.tokens+elapsed*l.rate)
+		if b == nil {
+			b = &bucket{key: key, tokens: l.burst, last: now}
+			l.buckets[key] = b
+			l.pushTail(b)
+		}
+	} else if now.Sub(b.last) > IdleExpiry {
+		b.tokens = l.burst
 		b.last = now
+		l.moveToTail(b)
+	} else {
+		if elapsed := now.Sub(b.last).Seconds(); elapsed > 0 {
+			b.tokens = math.Min(l.burst, b.tokens+elapsed*l.rate)
+			b.last = now
+		}
+		l.moveToTail(b)
 	}
 	if b.tokens >= 1 {
 		b.tokens--
@@ -71,27 +136,6 @@ func (l *Limiter) Allow(key string, now time.Time) (bool, time.Duration) {
 	}
 	wait := time.Duration((1 - b.tokens) / l.rate * float64(time.Second))
 	return false, wait
-}
-
-// evictForNew frees at least one slot before inserting a new key. Caller holds l.mu.
-func (l *Limiter) evictForNew(now time.Time) {
-	var oldestKey string
-	var oldestTime time.Time
-	first := true
-	evictedIdle := false
-	for k, b := range l.buckets {
-		if now.Sub(b.last) > IdleExpiry {
-			delete(l.buckets, k)
-			evictedIdle = true
-			continue
-		}
-		if first || b.last.Before(oldestTime) {
-			oldestKey, oldestTime, first = k, b.last, false
-		}
-	}
-	if !evictedIdle && !first {
-		delete(l.buckets, oldestKey)
-	}
 }
 
 // Len reports how many buckets are held (for tests).

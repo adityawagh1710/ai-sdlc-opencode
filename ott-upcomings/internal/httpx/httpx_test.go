@@ -358,3 +358,34 @@ func TestTooLarge(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func BenchmarkLimiterSteadyState(b *testing.B) {
+	l := NewLimiter(60, 10)
+	now := time.Unix(1_000_000, 0)
+	keys := make([]string, 256)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("10.0.0.%d", i)
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		l.Allow(keys[i%len(keys)], now.Add(time.Duration(i)*time.Millisecond))
+	}
+}
+
+func BenchmarkLimiterFlood(b *testing.B) {
+	l := NewLimiter(60, 10)
+	now := time.Unix(1_000_000, 0)
+	// Pre-fill to DefaultMaxBuckets so every benchmark iteration exercises eviction.
+	for i := 0; i < DefaultMaxBuckets; i++ {
+		l.Allow(fmt.Sprintf("seed-%d", i), now.Add(time.Duration(i)*time.Microsecond))
+	}
+	keys := make([]string, 4096)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("flood-%d", i)
+	}
+	base := now.Add(time.Second)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		l.Allow(keys[i%len(keys)], base.Add(time.Duration(i)*time.Microsecond))
+	}
+}
