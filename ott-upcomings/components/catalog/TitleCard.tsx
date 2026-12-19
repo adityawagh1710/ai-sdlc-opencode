@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { formatRelease, platformInfo, PLATFORMS, type Release, type TitleSummary } from '../../app/_preview/types'
 import { earliestUpcoming } from '../../lib/catalog/group'
+import { NavProgress } from '../layout/NavProgress'
 import { Skeleton } from '../ui/skeleton'
 import { WatchlistToggle } from '../watchlist/WatchlistToggle'
 import { Countdown } from './Countdown'
@@ -81,6 +82,7 @@ export function TitleCard({ title, now, headingLevel: Heading = 'h2', priority =
         <Heading className="text-base font-semibold leading-tight group-hover:text-signal-ink">
           {seasonLabel(title)}
         </Heading>
+        <NavProgress />
       </Link>
       <WatchlistToggle titleId={title.id} titleName={seasonLabel(title)} className="absolute top-2 right-2" />
       {actions && <div className="absolute top-2 left-2 flex gap-2">{actions}</div>}

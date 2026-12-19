@@ -67,6 +67,7 @@ export function normalizeQuery(raw: string): string | null {
 interface SuggesterOptions {
   fetcher: (q: string, signal: AbortSignal) => Promise<Suggestion[]>
   onResult: (q: string, items: Suggestion[]) => void
+  onPending?: (pending: boolean) => void
   delayMs?: number
 }
 
@@ -78,7 +79,12 @@ export interface Suggester {
 // createSuggester debounces typing, aborts any in-flight request when a newer
 // one starts, serves repeats from a small LRU and reports only the latest
 // query's result.
-export function createSuggester({ fetcher, onResult, delayMs = SUGGEST_DELAY_MS }: SuggesterOptions): Suggester {
+export function createSuggester({
+  fetcher,
+  onResult,
+  onPending,
+  delayMs = SUGGEST_DELAY_MS,
+}: SuggesterOptions): Suggester {
   const cache = new Lru<Suggestion[]>(CACHE_SIZE)
   let timer: ReturnType<typeof setTimeout> | null = null
   let inflight: AbortController | null = null
@@ -86,13 +92,17 @@ export function createSuggester({ fetcher, onResult, delayMs = SUGGEST_DELAY_MS 
   function cancel() {
     if (timer !== null) clearTimeout(timer)
     timer = null
-    inflight?.abort()
-    inflight = null
+    if (inflight !== null) {
+      inflight.abort()
+      inflight = null
+      onPending?.(false)
+    }
   }
 
   async function run(q: string) {
     const controller = new AbortController()
     inflight = controller
+    onPending?.(true)
     try {
       const items = await fetcher(q, controller.signal)
       cache.set(q, items)
@@ -100,7 +110,10 @@ export function createSuggester({ fetcher, onResult, delayMs = SUGGEST_DELAY_MS 
     } catch {
       if (!controller.signal.aborted) onResult(q, [])
     } finally {
-      if (inflight === controller) inflight = null
+      if (inflight === controller) {
+        inflight = null
+        onPending?.(false)
+      }
     }
   }
 

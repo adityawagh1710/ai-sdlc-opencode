@@ -7,6 +7,7 @@ import { Attribution } from '@/components/catalog/Attribution'
 import { AccountLink } from '@/components/layout/AccountLink'
 import { HeaderHeight, SITE_HEADER_ID } from '@/components/layout/HeaderHeight'
 import { LastUpdated } from '@/components/layout/LastUpdated'
+import { NavProgress } from '@/components/layout/NavProgress'
 import { SearchBox } from '@/components/layout/SearchBox'
 import { ThemeMenu } from '@/components/layout/ThemeMenu'
 import { BookmarkSprite } from '@/components/watchlist/BookmarkSprite'
@@ -49,22 +50,26 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               className="text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
             >
               OTT <span className="text-signal-ink">Upcoming</span>
+              <NavProgress />
             </Link>
             <nav aria-label="Main">
               <ul className="flex gap-1">
                 <li>
                   <Link href="/" className={navLink}>
                     Home
+                    <NavProgress />
                   </Link>
                 </li>
                 <li>
                   <Link href="/browse" className={navLink}>
                     Browse
+                    <NavProgress />
                   </Link>
                 </li>
                 <li>
                   <Link href="/calendar" className={navLink}>
                     Calendar
+                    <NavProgress />
                   </Link>
                 </li>
               </ul>
